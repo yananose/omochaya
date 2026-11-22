@@ -220,6 +220,9 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Mover.Plan<C, Mapper, float> By<C>(this C self, float p) where C : struct, Mover.ICarrier<float> => new(self, true, default, p);
 
+        /// <summary></summary>
+        public static void Set<C>(this C self, float p, XY _ = default) where C : struct, Mover.ICarrier<float> => To(self, p).SetEnd();
+
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public readonly struct Mapper : Mover.IMapper<float>
@@ -256,31 +259,32 @@ namespace Omochaya
     {
 #if STORY_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, XY, Vector2> To<C>(this C self, Vector2 p = default, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, _, p);
+        public static Mover.Plan<C, XY, Vector2> To<C>(this C self, Vector2 p, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, _, p);
         public static Mover.Plan<C, X_, Vector2> To<C>(this C self, float x, bool isDelta = false, X_ _ = default) where C : struct, IXY => new(self, isDelta, _, new(x, 0));
         public static Mover.Plan<C, _Y, Vector2> To<C>(this C self, float y, bool isDelta = false, _Y _ = default) where C : struct, IXY => new(self, isDelta, _, new(0, y));
         public static Mover.Plan<C, XY, Vector2> To<C>(this C self, float x, float y, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, _, new(x, y));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, XY, Vector2> By<C>(this C self, Vector2 p = default, XY _ = default) where C : struct, IXY => To(self, p, true);
+        public static Mover.Plan<C, XY, Vector2> By<C>(this C self, Vector2 p, XY _ = default) where C : struct, IXY => To(self, p, true);
         public static Mover.Plan<C, X_, Vector2> By<C>(this C self, float x, X_ _ = default) where C : struct, IXY => To(self, x:x, true);
         public static Mover.Plan<C, _Y, Vector2> By<C>(this C self, float y, _Y _ = default) where C : struct, IXY => To(self, y:y, true);
         public static Mover.Plan<C, XY, Vector2> By<C>(this C self, float x, float y, XY _ = default) where C : struct, IXY => To(self, x, y, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, Vector2 p = default, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.XY), p);
+        public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, Vector2 p, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.XY), p);
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, float x, bool isDelta = false, X_ _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.X_), new(x, 0));
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, float y, bool isDelta = false, _Y _ = default) where C : struct, IXY => new(self, isDelta, new(Comb._Y), new(0, y));
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, float x, float y, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.XY), new(x, y));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, Vector2 p = default, XY _ = default) where C : struct, IXY => To(self, p, true);
+        public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, Vector2 p, XY _ = default) where C : struct, IXY => To(self, p, true);
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, float x, X_ _ = default) where C : struct, IXY => To(self, x:x, true);
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, float y, _Y _ = default) where C : struct, IXY => To(self, y:y, true);
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, float x, float y, XY _ = default) where C : struct, IXY => To(self, x, y, true);
 #endif
 
         /// <summary></summary>
+        public static void Set<C>(this C self, Vector2 p, XY _ = default) where C : struct, IXY => To(self, p).SetEnd();
         public static void Set<C>(this C self, float x, X_ _ = default) where C : struct, IXY => To(self, x:x).SetEnd();
         public static void Set<C>(this C self, float y, _Y _ = default) where C : struct, IXY => To(self, y:y).SetEnd();
 
@@ -395,51 +399,62 @@ namespace Omochaya
     {
 #if STORY_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, XYZ, Vector3> To<C>(this C self, Vector3 p = default, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, p);
+        public static Mover.Plan<C, XYZ, Vector3> To<C>(this C self, Vector3 p, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, p);
         public static Mover.Plan<C, X__, Vector3> To<C>(this C self, float x, bool isDelta = false, X__ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, 0, 0));
         public static Mover.Plan<C, _Y_, Vector3> To<C>(this C self, float y, bool isDelta = false, _Y_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(0, y, 0));
         public static Mover.Plan<C, __Z, Vector3> To<C>(this C self, float z, bool isDelta = false, __Z _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(0, 0, z));
         public static Mover.Plan<C, XY_, Vector3> To<C>(this C self, float x, float y, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, y, 0));
+        public static Mover.Plan<C, XY_, Vector3> To<C>(this C self, float xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(xy, xy, 0));
+        public static Mover.Plan<C, XY_, Vector3> To<C>(this C self, Vector2 xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(xy.x, xy.y, 0));
         public static Mover.Plan<C, _YZ, Vector3> To<C>(this C self, float y, float z, bool isDelta = false, _YZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(0, y, z));
         public static Mover.Plan<C, X_Z, Vector3> To<C>(this C self, float x, float z, bool isDelta = false, X_Z _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, 0, z));
         public static Mover.Plan<C, XYZ, Vector3> To<C>(this C self, float x, float y, float z, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, y, z));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, XYZ, Vector3> By<C>(this C self, Vector3 p = default, XYZ _ = default) where C : struct, IXYZ => To(self, p, true);
+        public static Mover.Plan<C, XYZ, Vector3> By<C>(this C self, Vector3 p, XYZ _ = default) where C : struct, IXYZ => To(self, p, true);
         public static Mover.Plan<C, X__, Vector3> By<C>(this C self, float x, X__ _ = default) where C : struct, IXYZ => To(self, x:x, true);
         public static Mover.Plan<C, _Y_, Vector3> By<C>(this C self, float y, _Y_ _ = default) where C : struct, IXYZ => To(self, y:y, true);
         public static Mover.Plan<C, __Z, Vector3> By<C>(this C self, float z, __Z _ = default) where C : struct, IXYZ => To(self, z:z, true);
         public static Mover.Plan<C, XY_, Vector3> By<C>(this C self, float x, float y, XY_ _ = default) where C : struct, IXYZ => To(self, x:x, y:y, true);
+        public static Mover.Plan<C, XY_, Vector3> By<C>(this C self, float xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
+        public static Mover.Plan<C, XY_, Vector3> By<C>(this C self, Vector2 xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
         public static Mover.Plan<C, _YZ, Vector3> By<C>(this C self, float y, float z, _YZ _ = default) where C : struct, IXYZ => To(self, y:y, z:z, true);
         public static Mover.Plan<C, X_Z, Vector3> By<C>(this C self, float x, float z, X_Z _ = default) where C : struct, IXYZ => To(self, x:x, z:z, true);
         public static Mover.Plan<C, XYZ, Vector3> By<C>(this C self, float x, float y, float z, XYZ _ = default) where C : struct, IXYZ => To(self, x, y, z, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, Vector3 p = default, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XYZ), p);
+        public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, Vector3 p, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XYZ), p);
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, bool isDelta = false, X__ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.X__), new(x, 0, 0));
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float y, bool isDelta = false, _Y_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb._Y_), new(0, y, 0));
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float z, bool isDelta = false, __Z _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.__Z), new(0, 0, z));
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, float y, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XY_), new(x, y, 0));
+        public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XY_), new(xy, xy, 0));
+        public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, Vector2 xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XY_), new(xy.x, xy.y, 0));
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float y, float z, bool isDelta = false, _YZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb._YZ), new(0, y, z));
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, float z, bool isDelta = false, X_Z _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.X_Z), new(x, 0, z));
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, float y, float z, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XYZ), new(x, y, z));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, Vector3 p = default, XYZ _ = default) where C : struct, IXYZ => To(self, p, true);
+        public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, Vector3 p, XYZ _ = default) where C : struct, IXYZ => To(self, p, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, X__ _ = default) where C : struct, IXYZ => To(self, x:x, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float y, _Y_ _ = default) where C : struct, IXYZ => To(self, y:y, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float z, __Z _ = default) where C : struct, IXYZ => To(self, z:z, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, float y, XY_ _ = default) where C : struct, IXYZ => To(self, x:x, y:y, true);
+        public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
+        public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, Vector2 xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float y, float z, _YZ _ = default) where C : struct, IXYZ => To(self, y:y, z:z, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, float z, X_Z _ = default) where C : struct, IXYZ => To(self, x:x, z:z, true);
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, float y, float z, XYZ _ = default) where C : struct, IXYZ => To(self, x, y, z, true);
 #endif
 
         /// <summary></summary>
+        public static void Set<C>(this C self, Vector3 p, XYZ _ = default) where C : struct, IXYZ => To(self, p).SetEnd();
         public static void Set<C>(this C self, float x, X__ _ = default) where C : struct, IXYZ => To(self, x:x).SetEnd();
         public static void Set<C>(this C self, float y, _Y_ _ = default) where C : struct, IXYZ => To(self, y:y).SetEnd();
         public static void Set<C>(this C self, float z, __Z _ = default) where C : struct, IXYZ => To(self, z:z).SetEnd();
         public static void Set<C>(this C self, float x, float y, XY_ _ = default) where C : struct, IXYZ => To(self, x:x, y:y).SetEnd();
+        public static void Set<C>(this C self, float xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy).SetEnd();
+        public static void Set<C>(this C self, Vector2 xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy).SetEnd();
         public static void Set<C>(this C self, float y, float z, _YZ _ = default) where C : struct, IXYZ => To(self, y:y, z:z).SetEnd();
         public static void Set<C>(this C self, float x, float z, X_Z _ = default) where C : struct, IXYZ => To(self, x:x, z:z).SetEnd();
 
@@ -571,7 +586,7 @@ namespace Omochaya
     {
 #if STORY_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, RGBA, Color> To<C>(this C self, Color p = default, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, p);
+        public static Mover.Plan<C, RGBA, Color> To<C>(this C self, in Color p, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, p);
         public static Mover.Plan<C, R___, Color> To<C>(this C self, float r, bool isDelta = false, R___ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, 0, 0));
         public static Mover.Plan<C, _G__, Color> To<C>(this C self, float g, bool isDelta = false, _G__ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, g, 0, 0));
         public static Mover.Plan<C, __B_, Color> To<C>(this C self, float b, bool isDelta = false, __B_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, 0, b, 0));
@@ -586,10 +601,11 @@ namespace Omochaya
         public static Mover.Plan<C, R_BA, Color> To<C>(this C self, float r, float b, float a, bool isDelta = false, R_BA _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, b, a));
         public static Mover.Plan<C, RG_A, Color> To<C>(this C self, float r, float g, float a, bool isDelta = false, RG_A _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, 0, a));
         public static Mover.Plan<C, RGB_, Color> To<C>(this C self, float r, float g, float b, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, b, 0));
+        public static Mover.Plan<C, RGB_, Color> To<C>(this C self, float rgb, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(rgb, rgb, rgb, 0));
         public static Mover.Plan<C, RGBA, Color> To<C>(this C self, float r, float g, float b, float a, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, b, a));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, RGBA, Color> By<C>(this C self, Color p = default, RGBA _ = default) where C : struct, IRGBA => To(self, p, true);
+        public static Mover.Plan<C, RGBA, Color> By<C>(this C self, in Color p, RGBA _ = default) where C : struct, IRGBA => To(self, p, true);
         public static Mover.Plan<C, R___, Color> By<C>(this C self, float r, R___ _ = default) where C : struct, IRGBA => To(self, r:r, true);
         public static Mover.Plan<C, _G__, Color> By<C>(this C self, float g, _G__ _ = default) where C : struct, IRGBA => To(self, g:g, true);
         public static Mover.Plan<C, __B_, Color> By<C>(this C self, float b, __B_ _ = default) where C : struct, IRGBA => To(self, b:b, true);
@@ -604,10 +620,11 @@ namespace Omochaya
         public static Mover.Plan<C, R_BA, Color> By<C>(this C self, float r, float b, float a, R_BA _ = default) where C : struct, IRGBA => To(self, r:r, b:b, a:a, true);
         public static Mover.Plan<C, RG_A, Color> By<C>(this C self, float r, float g, float a, RG_A _ = default) where C : struct, IRGBA => To(self, r:r, g:g, a:a, true);
         public static Mover.Plan<C, RGB_, Color> By<C>(this C self, float r, float g, float b, RGB_ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, b:b, true);
+        public static Mover.Plan<C, RGB_, Color> By<C>(this C self, float rgb, RGB_ _ = default) where C : struct, IRGBA => To(self, rgb:rgb, true);
         public static Mover.Plan<C, RGBA, Color> By<C>(this C self, float r, float g, float b, float a, RGBA _ = default) where C : struct, IRGBA => To(self, r, g, b, a, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, Mapper, Color> To<C>(this C self, Color p = default, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGBA), p);
+        public static Mover.Plan<C, Mapper, Color> To<C>(this C self, in Color p, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGBA), p);
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, bool isDelta = false, R___ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.R___), new(r, 0, 0, 0));
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float g, bool isDelta = false, _G__ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb._G__), new(0, g, 0, 0));
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float b, bool isDelta = false, __B_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.__B_), new(0, 0, b, 0));
@@ -622,10 +639,11 @@ namespace Omochaya
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float b, float a, bool isDelta = false, R_BA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.R_BA), new(r, 0, b, a));
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, float a, bool isDelta = false, RG_A _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RG_A), new(r, g, 0, a));
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, float b, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGB_), new(r, g, b, 0));
+        public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float rgb, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGB_), new(rgb, rgb, rgb, 0));
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, float b, float a, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGBA), new(r, g, b, a));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, Mapper, Color> By<C>(this C self, Color p = default, RGBA _ = default) where C : struct, IRGBA => To(self, p, true);
+        public static Mover.Plan<C, Mapper, Color> By<C>(this C self, in Color p, RGBA _ = default) where C : struct, IRGBA => To(self, p, true);
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, R___ _ = default) where C : struct, IRGBA => To(self, r:r, true);
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float g, _G__ _ = default) where C : struct, IRGBA => To(self, g:g, true);
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float b, __B_ _ = default) where C : struct, IRGBA => To(self, b:b, true);
@@ -640,11 +658,13 @@ namespace Omochaya
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float b, float a, R_BA _ = default) where C : struct, IRGBA => To(self, r:r, b:b, a:a, true);
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, float a, RG_A _ = default) where C : struct, IRGBA => To(self, r:r, g:g, a:a, true);
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, float b, RGB_ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, b:b, true);
+        public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float rgb, RGB_ _ = default) where C : struct, IRGBA => To(self, rgb:rgb, true);
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, float b, float a, RGBA _ = default) where C : struct, IRGBA => To(self, r, g, b, a, true);
 #endif
 
 
         /// <summary></summary>
+        public static void Set<C>(this C self, in Color p, RGBA _ = default) where C : struct, IRGBA => To(self, p).SetEnd();
         public static void Set<C>(this C self, float r, R___ _ = default) where C : struct, IRGBA => To(self, r:r).SetEnd();
         public static void Set<C>(this C self, float g, _G__ _ = default) where C : struct, IRGBA => To(self, g:g).SetEnd();
         public static void Set<C>(this C self, float b, __B_ _ = default) where C : struct, IRGBA => To(self, b:b).SetEnd();
@@ -659,6 +679,7 @@ namespace Omochaya
         public static void Set<C>(this C self, float r, float b, float a, R_BA _ = default) where C : struct, IRGBA => To(self, r:r, b:b, a:a).SetEnd();
         public static void Set<C>(this C self, float r, float g, float a, RG_A _ = default) where C : struct, IRGBA => To(self, r:r, g:g, a:a).SetEnd();
         public static void Set<C>(this C self, float r, float g, float b, RGB_ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, b:b).SetEnd();
+        public static void Set<C>(this C self, float rgb, RGB_ _ = default) where C : struct, IRGBA => To(self, rgb:rgb).SetEnd();
 
         internal enum Comb
         {
@@ -861,13 +882,15 @@ namespace Omochaya
     {
 #if STORY_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, XYWH, Rect> To<C>(this C self, Rect p = default, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, p);
+        public static Mover.Plan<C, XYWH, Rect> To<C>(this C self, in Rect p, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, p);
         public static Mover.Plan<C, X___, Rect> To<C>(this C self, float x, bool isDelta = false, X___ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, 0, 0));
         public static Mover.Plan<C, _Y__, Rect> To<C>(this C self, float y, bool isDelta = false, _Y__ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, y, 0, 0));
         public static Mover.Plan<C, __W_, Rect> To<C>(this C self, float w, bool isDelta = false, __W_ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, w, 0));
         public static Mover.Plan<C, ___H, Rect> To<C>(this C self, float h, bool isDelta = false, ___H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, 0, h));
         public static Mover.Plan<C, XY__, Rect> To<C>(this C self, float x, float y, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, y, 0, 0));
+        public static Mover.Plan<C, XY__, Rect> To<C>(this C self, Vector2 xy, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(xy.x, xy.y, 0, 0));
         public static Mover.Plan<C, __WH, Rect> To<C>(this C self, float w, float h, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, w, h));
+        public static Mover.Plan<C, __WH, Rect> To<C>(this C self, Vector2 wh, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, wh.x, wh.y));
         public static Mover.Plan<C, X_W_, Rect> To<C>(this C self, float x, float w, bool isDelta = false, X_W_ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, w, 0));
         public static Mover.Plan<C, _Y_H, Rect> To<C>(this C self, float y, float h, bool isDelta = false, _Y_H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, y, 0, h));
         public static Mover.Plan<C, X__H, Rect> To<C>(this C self, float x, float h, bool isDelta = false, X__H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, 0, h));
@@ -879,13 +902,15 @@ namespace Omochaya
         public static Mover.Plan<C, XYWH, Rect> To<C>(this C self, float x, float y, float w, float h, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, y, w, h));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, XYWH, Rect> By<C>(this C self, Rect p = default, XYWH _ = default) where C : struct, IXYWH => To(self, p, true);
+        public static Mover.Plan<C, XYWH, Rect> By<C>(this C self, in Rect p, XYWH _ = default) where C : struct, IXYWH => To(self, p, true);
         public static Mover.Plan<C, X___, Rect> By<C>(this C self, float x, X___ _ = default) where C : struct, IXYWH => To(self, x:x, true);
         public static Mover.Plan<C, _Y__, Rect> By<C>(this C self, float y, _Y__ _ = default) where C : struct, IXYWH => To(self, y:y, true);
         public static Mover.Plan<C, __W_, Rect> By<C>(this C self, float w, __W_ _ = default) where C : struct, IXYWH => To(self, w:w, true);
         public static Mover.Plan<C, ___H, Rect> By<C>(this C self, float h, ___H _ = default) where C : struct, IXYWH => To(self, h:h, true);
         public static Mover.Plan<C, XY__, Rect> By<C>(this C self, float x, float y, XY__ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, true);
+        public static Mover.Plan<C, XY__, Rect> By<C>(this C self, Vector2 xy, XY__ _ = default) where C : struct, IXYWH => To(self, xy:xy, true);
         public static Mover.Plan<C, __WH, Rect> By<C>(this C self, float w, float h, __WH _ = default) where C : struct, IXYWH => To(self, w:w, h:h, true);
+        public static Mover.Plan<C, __WH, Rect> By<C>(this C self, Vector2 wh, __WH _ = default) where C : struct, IXYWH => To(self, wh:wh, true);
         public static Mover.Plan<C, X_W_, Rect> By<C>(this C self, float x, float w, X_W_ _ = default) where C : struct, IXYWH => To(self, x:x, w:w, true);
         public static Mover.Plan<C, _Y_H, Rect> By<C>(this C self, float y, float h, _Y_H _ = default) where C : struct, IXYWH => To(self, y:y, h:h, true);
         public static Mover.Plan<C, X__H, Rect> By<C>(this C self, float x, float h, X__H _ = default) where C : struct, IXYWH => To(self, x:x, h:h, true);
@@ -897,13 +922,15 @@ namespace Omochaya
         public static Mover.Plan<C, XYWH, Rect> By<C>(this C self, float x, float y, float w, float h, XYWH _ = default) where C : struct, IXYWH => To(self, x, y, w, h, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
-        public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, Rect p = default, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XYWH), p);
+        public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, in Rect p, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XYWH), p);
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, bool isDelta = false, X___ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X___), new(x, 0, 0, 0));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float y, bool isDelta = false, _Y__ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb._Y__), new(0, y, 0, 0));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float w, bool isDelta = false, __W_ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.__W_), new(0, 0, w, 0));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float h, bool isDelta = false, ___H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.___H), new(0, 0, 0, h));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float y, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XY__), new(x, y, 0, 0));
+        public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, Vector2 xy, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XY__), new(xy.x, xy.y, 0, 0));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float w, float h, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.__WH), new(0, 0, w, h));
+        public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, Vector2 wh, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.__WH), new(0, 0, wh.x, wh.y));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float w, bool isDelta = false, X_W_ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X_W_), new(x, 0, w, 0));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float y, float h, bool isDelta = false, _Y_H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb._Y_H), new(0, y, 0, h));
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float h, bool isDelta = false, X__H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X__H), new(x, 0, 0, h));
@@ -915,13 +942,15 @@ namespace Omochaya
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float y, float w, float h, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XYWH), new(x, y, w, h));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
-        public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, Rect p = default, XYWH _ = default) where C : struct, IXYWH => To(self, p, true);
+        public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, in Rect p, XYWH _ = default) where C : struct, IXYWH => To(self, p, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, X___ _ = default) where C : struct, IXYWH => To(self, x:x, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float y, _Y__ _ = default) where C : struct, IXYWH => To(self, y:y, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float w, __W_ _ = default) where C : struct, IXYWH => To(self, w:w, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float h, ___H _ = default) where C : struct, IXYWH => To(self, h:h, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float y, XY__ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, true);
+        public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, Vector2 xy, XY__ _ = default) where C : struct, IXYWH => To(self, xy:xy, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float w, float h, __WH _ = default) where C : struct, IXYWH => To(self, w:w, h:h, true);
+        public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, Vector2 wh, __WH _ = default) where C : struct, IXYWH => To(self, wh:wh, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float w, X_W_ _ = default) where C : struct, IXYWH => To(self, x:x, w:w, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float y, float h, _Y_H _ = default) where C : struct, IXYWH => To(self, y:y, h:h, true);
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float h, X__H _ = default) where C : struct, IXYWH => To(self, x:x, h:h, true);
@@ -935,12 +964,15 @@ namespace Omochaya
 
 
         /// <summary></summary>
+        public static void Set<C>(this C self, in Rect p, XYWH _ = default) where C : struct, IXYWH => To(self, p).SetEnd();
         public static void Set<C>(this C self, float x, X___ _ = default) where C : struct, IXYWH => To(self, x:x).SetEnd();
         public static void Set<C>(this C self, float y, _Y__ _ = default) where C : struct, IXYWH => To(self, y:y).SetEnd();
         public static void Set<C>(this C self, float w, __W_ _ = default) where C : struct, IXYWH => To(self, w:w).SetEnd();
         public static void Set<C>(this C self, float h, ___H _ = default) where C : struct, IXYWH => To(self, h:h).SetEnd();
         public static void Set<C>(this C self, float x, float y, XY__ _ = default) where C : struct, IXYWH => To(self, x:x, y:y).SetEnd();
+        public static void Set<C>(this C self, Vector2 xy, XY__ _ = default) where C : struct, IXYWH => To(self, xy:xy).SetEnd();
         public static void Set<C>(this C self, float w, float h, __WH _ = default) where C : struct, IXYWH => To(self, w:w, h:h).SetEnd();
+        public static void Set<C>(this C self, Vector2 wh, __WH _ = default) where C : struct, IXYWH => To(self, wh:wh).SetEnd();
         public static void Set<C>(this C self, float x, float w, X_W_ _ = default) where C : struct, IXYWH => To(self, x:x, w:w).SetEnd();
         public static void Set<C>(this C self, float y, float h, _Y_H _ = default) where C : struct, IXYWH => To(self, y:y, h:h).SetEnd();
         public static void Set<C>(this C self, float x, float h, X__H _ = default) where C : struct, IXYWH => To(self, x:x, h:h).SetEnd();

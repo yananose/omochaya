@@ -435,7 +435,8 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal Stepper(float interval, ref double start)
             {
-                prev = this.start = start;
+                AdjustStart(ref start);
+                this.prev = this.start = start;
                 this.interval = interval;
                 this.seek = 0f;
                 start = this.start + interval;
@@ -496,6 +497,17 @@ namespace Omochaya
                     updater.Update(ease.Calc(Now));
                 }
                 return true;
+            }
+
+            internal static void AdjustStart(ref double start)
+            {
+                // Proceedでスキップされる start を補正する
+                var timeAsDouble = default(TS).TimeAsDouble;
+                var diff = timeAsDouble - start;
+                double delta = default(TS).DeltaTime;
+                if (diff <= delta * 1.25) { return; }
+                Dev.LogWarning(string.Format(Messages.Warnings.AdjustedUnexecutedFrames, diff));
+                start = timeAsDouble;
             }
         }
 
@@ -711,8 +723,8 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Component GetOwner(Component self, Component owner)
         {
-            if (self == null) { return null; }
-            if (owner != null) { return owner; }
+            if (self == null) { return null; } // 自身が存在しない（偽装null含め）ならオーナーなし（タスク生成すらしないほうがいいが）
+            if (owner is not null) { return owner; }
             if (self.TryGetComponent<ITaskOwner>(out var other)) { return (Component)other; }
             return self;
         }
@@ -864,7 +876,7 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Carrier(CS self, Component owner) 
             { 
-                this.self = self; 
+                this.self = self;
                 this.owner = Story.GetOwner(self, owner); 
             }
 
@@ -1061,6 +1073,7 @@ namespace Omochaya.HiddenStory
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる（インライン化するとeaseごとに生成されるので）
             internal Creator(in Plan<C, M, T> plan, in TimeArg timeArg, ref double start)
             {
+                Story.Stepper<TS>.AdjustStart(ref start);
                 this.plan = plan;
                 this.timeArg = timeArg;
                 this.start = start;

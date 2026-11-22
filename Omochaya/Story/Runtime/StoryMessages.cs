@@ -66,6 +66,7 @@ namespace Omochaya.HiddenStory
             internal const string TimeRewoundA = "巻き戻ってるので実行しない(A)：{0}";
             internal const string TimeRewoundB = "巻き戻ってるので実行しない(B)：{0}";
             internal const string SkippedUnexecutedFrames = "実行してないフレームがあったので飛ばす：{0}";
+            internal const string AdjustedUnexecutedFrames = "1フレーム以上過去の開始時刻が指定されたので補正する：{0}";
             internal const string MovementDurationChanged = "移動期間が変化しました。";
         }
 
@@ -160,6 +161,7 @@ namespace Omochaya.HiddenStory
             internal const string TimeRewoundA = "Time has rewound, execution skipped (A): {0}";
             internal const string TimeRewoundB = "Time has rewound, execution skipped (B): {0}";
             internal const string SkippedUnexecutedFrames = "Skipping unexecuted frames: {0}";
+            internal const string AdjustedUnexecutedFrames = ": {0}";
             internal const string MovementDurationChanged = "Movement duration has changed.";
         }
 

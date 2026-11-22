@@ -39,7 +39,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public bool CheckInvalid() => Index < 0;
+        public readonly bool CheckInvalid() => Index < 0;
     }
 
     struct ManualTaskTop : ITaskTop
@@ -56,7 +56,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public bool CheckInvalid()
+        public readonly bool CheckInvalid()
         {
             var topIndex = Index;
             if (topIndex < 0) { return true; }
@@ -131,7 +131,7 @@ namespace Omochaya.HiddenStory
             return count | this.type;
         }
 
-        internal ref T Get(int offset) => ref this.tops[offset & ~TaskManager.BAND_TYPE_MASK];
+        internal readonly ref T Get(int offset) => ref this.tops[offset & ~TaskManager.BAND_TYPE_MASK];
 
         internal void Compact()
         {

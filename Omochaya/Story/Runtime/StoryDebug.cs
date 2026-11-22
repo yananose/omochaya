@@ -219,6 +219,8 @@ Dev.LoopBreak.Check(index.ToString());
 
         internal static class HiddenPool<T> { internal static string Name = string.Format("[Hidden] {0}", Type<T>.Name); }
 
+        internal static class AnyPool<T> { internal static string Name = string.Format("[Any] {0}", Type<T>.Name); }
+
         internal static class StateMachinePool<S> { internal static string Name = string.Format("[StateMachine] {0}", Type<S>.Name); }
 
         internal static string FormatMemorySize(int bytes)
@@ -310,6 +312,7 @@ Dev.LoopBreak.Check(index.ToString());
             if (info.IsPinned) { return Messages.DebugInfo.StatePinned; }
             if (info.Owner is null) { return Messages.DebugInfo.OwnerNull; }
             if (info.ShouldCancel) { return Messages.DebugInfo.StateDead; }
+            if (info.IsPaused) { return info.Owner.name + " [paused]"; }
             return info.Owner.name;
         }
         static readonly string[] bandLabels = {"Manual | ", "Auto | ", "Late | ", "Fixed | ", "(3) | ", "(4) | ", "(5) | ", "(6) | "};

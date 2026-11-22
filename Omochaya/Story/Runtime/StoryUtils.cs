@@ -236,7 +236,13 @@ namespace Omochaya
         /// 実行中のいずれかのタスクが外部から強制キャンセル（<c>Stop()</c>）されても、残りのタスクを道連れにしてキャンセルすることはありません。
         /// ゲームのキャラクター制御（例：足の移動と腕の振りを独立して実行する）などを想定し、それぞれが独立して完了・中断するのを最後まで待機します。
         /// </remarks>
-        public static async Task With(this Task self, Task other)
+        public static Task With(this Task self, Task other)
+        {
+            if (!self.IsValid) { return other; }
+            if (!other.IsValid) { return self; }
+            return With2(self, other);
+        }
+        static async Task With2(Task self, Task other)
         {
             TaskCancelMode = CancelMode.Drop;
             while (true)
@@ -452,7 +458,13 @@ namespace Omochaya
         // タスク内ではこのメソッドを使うより以下の書き方をしたほうが無駄がありません。
         // await self;
         // await other;
-        public static async Task Then(this Task self, Task other)
+        public static Task Then(this Task self, Task other)
+        {
+            if (!self.IsValid) { return other; }
+            if (!other.IsValid) { return self; }
+            return Then2(self, other);
+        }
+        static async Task Then2(Task self, Task other)
         {
             TaskCancelMode = CancelMode.Drop;
             TaskManager.Shared.TryKeep(ref other.Info());

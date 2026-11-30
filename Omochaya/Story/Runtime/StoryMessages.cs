@@ -89,15 +89,15 @@ namespace Omochaya.HiddenStory
             internal const string TaskMonitor_StatTotal = "Total: {0}";
 
             // Pool Monitor 関連
-            internal const string PoolMonitor_PlayModeOnly = "Playモードに入ると、生成されたプールのリアルタイム状況が表示されます。";
-            internal const string PoolMonitor_ColActive = "Active";
-            internal const string PoolMonitor_ColWorst = "Worst";
-            internal const string PoolMonitor_ColFree = "Free";
-            internal const string PoolMonitor_ColMemory = "Total Memory";
-            internal const string PoolMonitor_ColName = "Pool Name";
-            internal const string PoolMonitor_StatCount = "Pool Count: {0}";
-            internal const string PoolMonitor_StatUsage = "Memory Usage: {0:P}";
-            internal const string PoolMonitor_StatMemory = "Total Memory: {0}";
+            internal const string PieceMonitor_PlayModeOnly = "Playモードに入ると、生成されたプールのリアルタイム状況が表示されます。";
+            internal const string PieceMonitor_ColActive = "Active";
+            internal const string PieceMonitor_ColWorst = "Worst";
+            internal const string PieceMonitor_ColCapacity = "Capacity";
+            internal const string PieceMonitor_ColMemory = "Total Memory";
+            internal const string PieceMonitor_ColName = "Pool Name";
+            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
+            internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
+            internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
 
         // ------------------------------------------------------------------------
@@ -184,15 +184,15 @@ namespace Omochaya.HiddenStory
             internal const string TaskMonitor_StatTotal = "Total: {0}";
 
             // Pool Monitor
-            internal const string PoolMonitor_PlayModeOnly = "Real-time pool status will be displayed when entering Play Mode.";
-            internal const string PoolMonitor_ColActive = "Active";
-            internal const string PoolMonitor_ColWorst = "Worst";
-            internal const string PoolMonitor_ColFree = "Free";
-            internal const string PoolMonitor_ColMemory = "Total Memory";
-            internal const string PoolMonitor_ColName = "Pool Name";
-            internal const string PoolMonitor_StatCount = "Pool Count: {0}";
-            internal const string PoolMonitor_StatUsage = "Memory Usage: {0:P}";
-            internal const string PoolMonitor_StatMemory = "Total Memory: {0}";
+            internal const string PieceMonitor_PlayModeOnly = "Real-time pool status will be displayed when entering Play Mode.";
+            internal const string PieceMonitor_ColActive = "Active";
+            internal const string PieceMonitor_ColWorst = "Worst";
+            internal const string PieceMonitor_ColCapacity = "Capacity";
+            internal const string PieceMonitor_ColMemory = "Total Memory";
+            internal const string PieceMonitor_ColName = "Pool Name";
+            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
+            internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
+            internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
 
         // ------------------------------------------------------------------------

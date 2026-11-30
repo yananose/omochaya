@@ -383,67 +383,46 @@ namespace Omochaya
         public static async Task<R> Until<R>(this Task<R> a, Task<R> b)
         {
             TaskCancelMode = CancelMode.DontThrow;
-            var memory = PoolMemory.Alloc<R>();
-            try
-            {
-                await Until(
-                    UntilResult(a, memory),
-                    UntilResult(b, memory));
-                if (IsCanceled) { return default; }
-                // ここでは a も b も確実に終わっているハズ
-                return memory.Get<R>();
-            }
-            finally
-            {
-                memory.Free();
-            }
+            using var handle = Piece.Ref.Handle.Alloc<R>();
+            await Until(
+                UntilResult(a, handle),
+                UntilResult(b, handle));
+            if (IsCanceled) { return default; }
+            // ここでは a も b も確実に終わっているハズ
+            return handle.Get<R>();
         }
-        static async Task UntilResult<R>(Task<R> task, PoolMemory weakMemory)
+        static async Task UntilResult<R>(Task<R> task, Piece.Ref.Handle weak)
         {
             TaskCancelMode = CancelMode.Drop;
             var result = await task;
-            weakMemory.Get<R>() = result;
+            weak.Get<R>() = result;
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
         public static async Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c)
         {
             TaskCancelMode = CancelMode.DontThrow;
-            var memory = PoolMemory.Alloc<R>();
-            try
-            {
-                await Until(
-                    UntilResult(a, memory),
-                    UntilResult(b, memory),
-                    UntilResult(c, memory));
-                if (IsCanceled) { return default; }
-                return memory.Get<R>();
-            }
-            finally
-            {
-                memory.Free();
-            }
+            using var handle = Piece.Ref.Handle.Alloc<R>();
+            await Until(
+                UntilResult(a, handle),
+                UntilResult(b, handle),
+                UntilResult(c, handle));
+            if (IsCanceled) { return default; }
+            return handle.Get<R>();
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
         public static async Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)
         {
             TaskCancelMode = CancelMode.DontThrow;
-            var memory = PoolMemory.Alloc<R>();
-            try
-            {
-                await Until(
-                    UntilResult(a, memory),
-                    UntilResult(b, memory),
-                    UntilResult(c, memory),
-                    UntilResult(d, memory));
-                if (IsCanceled) { return default; }
-                return memory.Get<R>();
-            }
-            finally
-            {
-                memory.Free();
-            }
+            using var handle = Piece.Ref.Handle.Alloc<R>();
+            await Until(
+                UntilResult(a, handle),
+                UntilResult(b, handle),
+                UntilResult(c, handle),
+                UntilResult(d, handle));
+            if (IsCanceled) { return default; }
+            return handle.Get<R>();
         }
 
         /// <summary>Suspends the execution until the task completes or the specified timeout duration elapses.</summary>

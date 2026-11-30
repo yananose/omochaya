@@ -63,7 +63,7 @@ namespace Omochaya.HiddenStory
 
             if (Caller.IsEmpty)
             {
-                var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+                var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
                 if (!pool.UnsafeGet(topIndex).ShouldCancel) { return false; } // 完全に未使用ならここで ShouldCancel をチェック。未使用なのでチェインにはなってない。
             }
             else if (Caller.IsValid) { return false; } // 一度でも MoveNext されていれば ShouldCancel は次の MoveNext でチェックする。仮に放置されても呼び出したタスクが消えれば消える
@@ -108,23 +108,23 @@ namespace Omochaya.HiddenStory
 
         // methods
 
-        internal void Expand(int count) => Story.Pool.Expand(ref this.tops, count);
+        internal void Expand(int count) => Piece.Pool.Expand(ref this.tops, count);
 
         internal int Add(int index)
         {
             var count = this.count;
             if (this.tops == null)
             {
-                Story.Pool.Expand(
+                Piece.Pool.Expand(
                     ref this.tops,
-                    Story.Pool.GetNeedCountAtCreate(Unsafe.SizeOf<T>()));
+                    Piece.Pool.GetNeedCountAtCreate(Unsafe.SizeOf<T>()));
             }
             else if (0 < count && this.tops[count - 1].Index == -1) { count--; } // 最後が空いてたら入れる（頻度次第だが後で詰め直すよりここで判定したほうがマシなはず）
             else if (count == this.tops.Length)
             {
-                Story.Pool.Expand(
+                Piece.Pool.Expand(
                     ref this.tops,
-                    Story.Pool.GetNeedCountAtExpand(count, Unsafe.SizeOf<T>()));
+                    Piece.Pool.GetNeedCountAtExpand(count, Unsafe.SizeOf<T>()));
             }
             this.tops[count] = new T { Index = index };
             this.count = count + 1;
@@ -145,7 +145,7 @@ namespace Omochaya.HiddenStory
             }
 
             // 詰める
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             for (var i=rawOffset+1; i<end; ++i)
             {
                 var top = this.tops[i];

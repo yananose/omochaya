@@ -133,32 +133,44 @@ namespace Omochaya.HiddenStory
     readonly struct StateMachine
     {
         // inner classes
-        internal abstract class StateMachinePool : PoolCore
-        {
-            internal abstract void MoveNext(int index);
-        }
- 
-        // fields
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
         internal
 #endif
-        readonly StateMachinePool pool;
+        interface INode
+        {
+            void UnsafeFree(int index);
+            void MoveNext(int index);
+            void Expand(int count);
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            string Name { get; }
+#endif
+        }
+
+        // fields
+        readonly INode node;
         readonly int index;
 
         // constructors
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        StateMachine(StateMachinePool pool, int index) { this.pool = pool; this.index = index; }
+        StateMachine(INode node, int index)
+        {
+            this.node = node;
+            this.index = index;
+        }
 
         // methods
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void Warmup(int count) => this.pool.Expand(count);
+        internal void Warmup(int count) => this.node.Expand(count);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void Free() => this.pool.UnsafeFree(this.index);
+        internal void Free() => this.node.UnsafeFree(this.index);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void MoveNext() => this.pool.MoveNext(this.index);
+        internal void MoveNext() => this.node.MoveNext(this.index);
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+        internal string Name => this.node?.Name;
+#endif
 
 // ↓↓↓↓↓↓ ここからステートマシンのジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
@@ -167,22 +179,67 @@ namespace Omochaya.HiddenStory
         // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
         internal static StateMachine Alloc<S>(in S value) where S : struct, IAsyncStateMachine
         {
-            var pool = StateMachinePool<S>.Shared;
-            return new StateMachine(pool, pool.Alloc(value));
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
+            {
+                // linked list
+                var mono = Piece.Stock<MonoNode<S>>.Rent();
+                mono.Set(value);
+                return new(mono, -1);
+            }
+            else
+            {
+                // array
+                var pool = StateMachinePool<S>.Shared;
+                return new(pool, pool.Alloc(value));
+            }
         }
 
-        // inner classes
-
-        internal class StateMachinePool<S> : StateMachinePool
+        sealed class MonoNode<S> : Piece.IUnsafeHandleable<MonoNode<S>>, INode
             where S : struct, IAsyncStateMachine
         {
+            // fields
+            S origin;
+
+            // properties
+            MonoNode<S> Piece.IStockable<MonoNode<S>>.Next { get; set; }
+
+            // constructors
+            public MonoNode() {}
+
+            // methods
+            public void Set(in S origin) => this.origin = origin;
+            public void UnsafeFree(int _)
+            {
+                this.origin = default; // 参照を含む構造体なのでクリアが必要
+                Piece.Stock<MonoNode<S>>.Return(this);
+            }
+            void INode.MoveNext(int _) => this.origin.MoveNext();
+            void INode.Expand(int _) => Dev.LogWarning("不要です");
+
+            // for debug
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            string INode.Name => Dev.Type<S>.Name;
+
+            [UnityEngine.Scripting.Preserve]
+            public static string GetOriginName() => Dev.StateMachineStock<S>.Name;
+#endif
+        }
+
+        public // TaskWarmupper のため
+        sealed class StateMachinePool<S> : Piece.PoolCore, INode
+            where S : struct, IAsyncStateMachine
+        {
+            // statics
             internal static readonly StateMachinePool<S> Shared = new();
-            StateMachinePool() {}
 
             // fields
             S[] array;
             S origin;
-            int clearOrigin = -1;
+
+            // properties
+
+            // constructors
+            StateMachinePool() {}
 
             // methods
 
@@ -191,8 +248,8 @@ namespace Omochaya.HiddenStory
             {
                 if (count <= 0) { count = GetNeedCount(base.ItemSize + Unsafe.SizeOf<S>()); }
                 var copy = this.array == null;
-                Story.Pool.Expand(ref this.array, count);
-                if (copy) { this.array[0] = this.origin; this.clearOrigin = 0; }
+                Piece.Pool.Expand(ref this.array, count);
+                if (copy) { this.array[0] = this.origin; }
                 return count;
             }
 
@@ -215,23 +272,14 @@ namespace Omochaya.HiddenStory
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public override void UnsafeFree(int index)
+            public void UnsafeFree(int index)
             {
-                base.UnsafeFree(index);
-                if (this.array == null) { this.origin = default; }
-                else
-                {
-                    this.array[index] = default;
-                    if (this.clearOrigin == index) // trueになることはほぼない
-                    {
-                        this.origin = default;
-                        this.clearOrigin = -1;
-                    }
-                }
+                UnsafeFreeOnly(index);
+                // 純粋な構造体の配列なので = default は不要。
             }
 
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
-            internal override void MoveNext(int index)
+            void INode.MoveNext(int index)
             {
                 var array = this.array;
                 if (array == null) { this.origin.MoveNext(); }
@@ -242,8 +290,6 @@ namespace Omochaya.HiddenStory
                 if (array == null)
                 {
                     this.array[index] = this.origin;
-                    this.origin = default;
-                    this.clearOrigin = -1;
                     return;
                 }
 
@@ -253,7 +299,10 @@ namespace Omochaya.HiddenStory
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PoolName => Dev.StateMachinePool<S>.Name;
+            string INode.Name => Dev.Type<S>.Name;
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override string PieceName => Dev.StateMachinePool<S>.Name;
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public override int TotalBytes => (base.ItemSize + Unsafe.SizeOf<S>()) * Length + Unsafe.SizeOf<StateMachinePool<S>>();

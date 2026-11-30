@@ -178,7 +178,7 @@ namespace Omochaya
             // fields
 
             /// <summary>The unique pool identifier of this task.</summary>
-            public readonly Pool.Id Id;
+            public readonly Piece.Pool.Id Id;
 
             // properties
 
@@ -193,7 +193,7 @@ namespace Omochaya
             public bool IsValid
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => !IsEmpty && Pool<TaskInfo, TaskInfo2>.Shared.IsValid(this.Id);
+                get => !IsEmpty && Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(this.Id);
             }
 
             /// <summary>Gets a value indicating whether this task is marked or requested for cancellation.</summary>
@@ -205,7 +205,7 @@ namespace Omochaya
 
             // constructors
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public Task(Pool.Id id)
+            public Task(Piece.Pool.Id id)
             {
                 this.Id = id;
             }
@@ -270,7 +270,7 @@ namespace Omochaya
 
             /// <summary>Creates a task handle directly from a raw pool index without validation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static Task UnsafeCreate(int index) => new Task(Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(index));
+            public static Task UnsafeCreate(int index) => new Task(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(index));
 
             // for awaiter（利用者による呼び出し禁止）
 
@@ -317,7 +317,7 @@ namespace Omochaya
             // properties
 
             /// <summary>The unique pool identifier of this task.</summary>
-            public Pool.Id Id
+            public Piece.Pool.Id Id
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 get => this.rawTask.Id;
@@ -522,7 +522,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ref TaskInfo Info(this Story.Task self)
         {
-            if (Story.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(self.Id.Index); }
+            if (Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(self.Id.Index); }
             else { return ref TaskInfo.Invalid; }
         }
 
@@ -531,7 +531,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ref TaskInfo2 Info2(this Story.Task self)
         {
-            if (Story.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(self.Id.Index); }
+            if (Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(self.Id.Index); }
             else { return ref TaskInfo2.Invalid; }
         }
     }
@@ -756,7 +756,7 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-        public StringBuilder GetMethodName(StringBuilder sb) => Dev.ToString(sb, this.stateMachine.pool);
+        public StringBuilder GetMethodName(StringBuilder sb) => sb.Append(this.stateMachine.Name);
         public string GetMethodName() => GetMethodName(new StringBuilder()).ToString();
 #else
         public string GetMethodName() => string.Empty;
@@ -786,7 +786,7 @@ namespace Omochaya.HiddenStory
         }
 
         // fields
-        Story.PoolMemory extra;
+        Piece.Ref.Handle extra;
         public int Prev; // 子タスクの方向
         public int Next; // 親タスクの方向
         Flags flags;
@@ -876,8 +876,11 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Free()
         {
-            this.extra.Free();
-            this.extra = default;
+            if (!this.extra.IsEmpty)
+            {
+                this.extra.Free();
+                this.extra = default;
+            }
         }
 
         // extra
@@ -887,7 +890,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ref E GetExtra<E>()
         {
-            if (!this.extra.IsValid) { this.extra = Story.PoolMemory.Alloc<E>(); }
+            if (this.extra.IsEmpty) { this.extra = Piece.Ref.Handle.Alloc<E>(); }
             return ref this.extra.Get<E>();
         }
     }

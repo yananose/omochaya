@@ -29,21 +29,21 @@ namespace Omochaya.HiddenStory
 // エディタ向け機能
 #if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR
 
-    internal interface IPoolMonitorForDebug
+    public interface IPieceMonitorForDebug
     {
-        string PoolName { get; }
+        string PieceName { get; }
 
         int ActiveCount { get; }
 
         int WorstCount { get; }
 
-        int FreeCount { get; }
+        int CapacityCount { get; }
 
         int TotalBytes { get; }
 
-        internal static readonly List<IPoolMonitorForDebug> Monitors = new();
+        internal static readonly List<IPieceMonitorForDebug> Monitors = new();
 
-        internal static void Register(IPoolMonitorForDebug monitor) => Monitors.Add(monitor);
+        internal static void Register(IPieceMonitorForDebug monitor) => Monitors.Add(monitor);
     }
 
 #if STORY_NO_DEBUG
@@ -117,7 +117,7 @@ namespace Omochaya.HiddenStory
             static void TaskListAdd(List<Story.Task> outTasks, int index)
             {
                 if (index < 0) { return; }
-                var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+                var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
                 ref var info = ref pool.UnsafeGet(index);
                 var sortKey = ((long)info.Offset + 1) << 32;
 Dev.LoopBreak.Init();
@@ -149,8 +149,8 @@ Dev.LoopBreak.Check(index.ToString());
 
         internal static bool EnableTaskTracking = false;
 
-        internal static void PoolMonitorRegister(IPoolMonitorForDebug monitor)
-            => IPoolMonitorForDebug.Register(monitor);
+        internal static void PieceMonitorRegister(IPieceMonitorForDebug monitor)
+            => IPieceMonitorForDebug.Register(monitor);
 
         internal static void ValidateAwaiter<T>()
         {
@@ -167,22 +167,6 @@ Dev.LoopBreak.Check(index.ToString());
                 => Assert(++count <= 255, string.Format(Messages.Exceptions.InfiniteLoop, str, TaskManager.Shared.GetRunningInfo().GetMethodName()));
         }
 
-        internal static StringBuilder ToString(StringBuilder sb, StateMachine.StateMachinePool pool)
-        {
-            if (pool is IPoolMonitorForDebug monitor)
-            {
-                var name = monitor.PoolName;
-                var start = name.IndexOf("]");
-                if (0 < start)
-                {
-                    start++;
-                    return sb.Append(name, start, name.Length - start);
-                }
-                return sb.Append(name);
-            }
-            return sb.Append(Messages.DebugInfo.TypeUnknown);
-        }
-
         internal static string ToString(Story.Task self)
         {
             ref var info = ref self.Info();
@@ -191,7 +175,7 @@ Dev.LoopBreak.Check(index.ToString());
             var prevIndex = info.IsTop ? -1 : info2.Prev;
             var nextIndex = info2.Next;
             if (0 <= nextIndex &&
-                Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(nextIndex).IsTop) { nextIndex = -1; }
+                Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(nextIndex).IsTop) { nextIndex = -1; }
 
             var sb = new StringBuilder(256);
             GetBandAndOffset(sb, ref info, ref info2);
@@ -211,17 +195,19 @@ Dev.LoopBreak.Check(index.ToString());
             return sb.ToString();
         }
 
-        internal static class Type<T> { internal static string Name = GetTypeName(new StringBuilder(256), typeof(T)).ToString(); }
-
+        internal static class Type<T> { internal static string Name = GetTypeName(typeof(T)); }
+        internal static class UnsafePool<T> { internal static string Name = string.Format("[Pool(Unsafe)] {0}", Type<T>.Name); }
         internal static class Pool<T> { internal static string Name = string.Format("[Pool] {0}", Type<T>.Name); }
-
         internal static class Pool<HOT, COOL> { internal static string Name = string.Format("[Pool2] {0} / {1}", Type<HOT>.Name, Type<COOL>.Name); }
-
-        internal static class HiddenPool<T> { internal static string Name = string.Format("[Hidden] {0}", Type<T>.Name); }
-
-        internal static class AnyPool<T> { internal static string Name = string.Format("[Any] {0}", Type<T>.Name); }
-
-        internal static class StateMachinePool<S> { internal static string Name = string.Format("[StateMachine] {0}", Type<S>.Name); }
+        internal static class Stock<T> { internal static string Name = string.Format("[Stock] {0}", Type<T>.Name); }
+        internal static class HandleableStock<T> { internal static string Name = string.Format("[Stock(Handle)] {0}", Type<T>.Name); }
+        internal static class UnsafeHandleableStock<T> { internal static string Name = string.Format("[Stock(UsHandle)] {0}", Type<T>.Name); }
+        internal static class BodyPool<T> { internal static string Name = string.Format("[Pool(Body)] {0}", Type<T>.Name); }
+        internal static class UnsafeBodyPool<T> { internal static string Name = string.Format("[Pool(UsBody)] {0}", Type<T>.Name); }
+        internal static class StateMachinePool<S> { internal static string Name = string.Format("[SM:Pool] {0}", Type<S>.Name); }
+        internal static class StateMachineStock<S> { internal static string Name = string.Format("[SM:Stock] {0}", Type<S>.Name); }
+        internal static class PieceStock<T> { internal static string Name = string.Format("[Stock(Mono)] {0}", Type<T>.Name); }
+        internal static class UnsafePieceStock<T> { internal static string Name = string.Format("[Stock(UsMono)] {0}", Type<T>.Name); }
 
         internal static string FormatMemorySize(int bytes)
         {
@@ -262,50 +248,80 @@ Dev.LoopBreak.Check(index.ToString());
                         (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
             }
         }
-        static StringBuilder GetTypeName(StringBuilder sb, Type type)
+        static string GetTypeName(Type type)
         {
-            if (sb == null) { return null; }
+            if (type == null) { return Messages.DebugInfo.TypeUnknown; }
 
-            if (type == null) { return sb.Append(Messages.DebugInfo.TypeUnknown); }
-
-            var name = type.Name;
-            var declaringType = type.DeclaringType;
+            var sb = new StringBuilder(256);
 
             // 親クラス名（DeclaringType）があれば先に書き込む
+            var declaringType = type.DeclaringType;
             if (declaringType != null) { sb.Append(declaringType.Name).Append('.'); }
 
             // ジェネリックの型引数カウント (`1 など) を除去した有効な長さを計算
+            var name = type.Name;
             var len = name.Length;
             var backtickIndex = name.IndexOf('`');
             if (0 < backtickIndex) { len = backtickIndex; }
 
             // コンパイラ生成クラス（ステートマシン）のパース
-            if (name.StartsWith("<"))
+            var offset = 0;
+            while (true)
             {
-                // ローカル関数の場合: <<Caller>g__LocalFunction|0_0>d
-                var gIndex = name.IndexOf(">g__");
-                if (0 < gIndex && gIndex < len)
-                {
-                    var pipeIndex = name.IndexOf('|', gIndex);
-                    if (0 < pipeIndex && pipeIndex < len)
-                    {
-                        var start = gIndex + 4;
-                        var count = pipeIndex - start;
-                        return sb.Append(name, start, count);
-                    }
-                }
-                
+                var seek0 = name.IndexOf("<", offset);
+                if (seek0 < 0 || len <= seek0) { break; }
+                var seek1 = name.IndexOf(">", seek0);
+                if (seek1 < 0 || len <= seek1) { break; } // 無いはず
+
                 // 通常の非同期メソッドの場合: <MethodName>d__0
-                var dIndex = name.IndexOf(">d__");
-                if (0 < dIndex && dIndex < len)
+                if (seek1 == name.IndexOf(">d__", seek0))
                 {
-                    var count = dIndex - 1;
-                    return sb.Append(name, 1, count);
+                    if (1 < seek0) { sb.Append(" > "); }
+
+                    var start = seek0 + 1;
+                    var end = seek1;
+                    sb.Append(name, start, end - start);
+                    offset = end;
+                    continue;
+                }
+
+                // ローカル関数の場合: <<Caller>g__LocalFunction|0_0>d
+                if (seek1 == name.IndexOf(">g__", seek0))
+                {
+                    if (1 < seek0) { sb.Append(" > "); }
+
+                    // <Caller>
+                    var start = seek0;
+                    var end = seek1 + 1;
+                    sb.Append(name, start, end - start);
+                    offset = end;
+
+                    // LocalFunction
+                    start = seek1 + 4;
+                    end = name.IndexOf("|", start);
+                    if (0 < end && end < len)
+                    {
+                        sb.Append(name, start, end - start);
+                        offset = end;
+                    }
+                    continue;
+                }
+
+                // それ以外：<〜>
+                {
+                    if (1 < seek0) { sb.Append(" > "); }
+
+                    var start = seek0;
+                    var end = seek1 + 1;
+                    sb.Append(name, start, end - start);
+                    offset = end;
                 }
             }
 
             // 通常の型名、またはパース条件から外れた場合はそのまま追加
-            return sb.Append(name, 0, len);
+            if (offset == 0) { sb.Append(name, 0, len); }
+
+            return sb.ToString();
         }
         static string GetOwnerName(ref TaskInfo info)
         {
@@ -321,7 +337,7 @@ Dev.LoopBreak.Check(index.ToString());
             var offset = info.Offset;
             if (offset < 0)
             {
-                var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+                var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
 Dev.LoopBreak.Init();
                 while (offset < 0)
                 {
@@ -353,7 +369,7 @@ Dev.LoopBreak.Check("bad");
     internal class Dev : Debug
     {
         internal static bool EnableTaskTracking { get => false; set {} }
-        [Conditional("DUMMY")] internal static void PoolMonitorRegister(object monitor) {}
+        [Conditional("DUMMY")] internal static void PieceMonitorRegister(object monitor) {}
         [Conditional("DUMMY")] internal static void ValidateAwaiter<T>() {}
 
         internal static class LoopBreak
@@ -368,10 +384,18 @@ Dev.LoopBreak.Check("bad");
 
         internal static string ToString(Story.Task self) => string.Empty;
         internal static class Type<T> { internal static string Name = string.Empty; }
+        internal static class UnsafePool<T> { internal static string Name = string.Empty; }
         internal static class Pool<T> { internal static string Name = string.Empty; }
         internal static class Pool<HOT, COOL> { internal static string Name = string.Empty; }
-        internal static class HiddenPool<T> { internal static string Name = string.Empty; }
+        internal static class Stock<T> { internal static string Name = string.Empty; }
+        internal static class HandleableStock<T> { internal static string Name = string.Empty; }
+        internal static class UnsafeHandleableStock<T> { internal static string Name = string.Empty; }
+        internal static class BodyPool<T> { internal static string Name = string.Empty; }
+        internal static class UnsafeBodyPool<T> { internal static string Name = string.Empty; }
         internal static class StateMachinePool<S> { internal static string Name = string.Empty; }
+        internal static class StateMachineStock<S> { internal static string Name = string.Empty; }
+        internal static class PieceStock<T> { internal static string Name = string.Empty; }
+        internal static class UnsafePieceStock<T> { internal static string Name = string.Empty; }
 
 #endif // STORY_DEBUG || UNITY_EDITOR
 

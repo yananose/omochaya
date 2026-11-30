@@ -41,7 +41,7 @@ namespace Omochaya
         }
 
         /// <summary>Configures the capacity limits for the state machine pool associated with this task during the warmup phase.</summary>
-        public static void Custom(this Task self, int createLimitSize = Story.Pool.CREATE_LIMIT_SIZE, int expandLimitSize = Story.Pool.EXPAND_LIMIT_SIZE)
+        public static void Custom(this Task self, int createLimitSize = Piece.Pool.CREATE_LIMIT_SIZE, int expandLimitSize = Piece.Pool.EXPAND_LIMIT_SIZE)
         {
             Dev.RuntimeAssert(TaskWarmup.IsValid);
             TaskWarmup.Shared.Custom(createLimitSize, expandLimitSize);
@@ -150,7 +150,7 @@ namespace Omochaya.HiddenStory
     {
 
         // fields
-        PoolCore pool;
+        Piece.PoolCore pool;
         Type type;
         internal TaskWarmupper Parent;
         int size;

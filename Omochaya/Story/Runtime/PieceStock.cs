@@ -10,8 +10,6 @@
 // --------------------------------------------------------------------------------------------------------------------
 namespace Omochaya
 {
-    using System;
-    using System.Reflection;
     using System.Runtime.CompilerServices;
     using UnityEngine;
     using HiddenStory;
@@ -24,6 +22,7 @@ namespace Omochaya
         public interface IUnsafeHandleable<T> : IStockable<T>, IUnsafeNode where T : class { } // UnsafeHandle使用可能（世代管理なし）
         public interface IHandleable<T> : IUnsafeHandleable<T>, INode, IExistable where T : class { } // Handle使用可能（世代管理あり）
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void UnsafeFree<T>(this T self) // T は厳密であること！
             where T : class, IStockable<T>, new()
             => Stock<T>.Return(self);
@@ -40,43 +39,34 @@ namespace Omochaya
                 else { Dev.LogError($"{typeof(T)} は IStockable を実装していません"); }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static T Rent() => Shared.Rent();
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static T Rent(out int age) => Shared.Rent(out age);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void Return(T item) => Shared.Return(item);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void Clear() => Shared.Clear();
 
-            class SimpleStock : StockBase<T> { protected override T Create() => new(); }
+            class SimpleStock : StockBase<T>
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override T Create() => new();
+            }
 
             class UnsafeHandleableStock : SimpleStock
             {
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                /// <summary>Don't touch! Only for system.</summary>
-                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                protected static string TryGetName()
-                {
-                    var method = typeof(T).GetMethod(
-                        name: "GetOriginName",
-                        bindingAttr: BindingFlags.Public | BindingFlags.Static,
-                        binder: null,
-                        types: Type.EmptyTypes,
-                        modifiers: null
-                    );
-
-                    if (method == null || method.ReturnType != typeof(string))
-                    {
-                        return null;
-                    }
-
-                    return method.Invoke(null, null) as string;
-                }
-
-                static readonly string SharedName = TryGetName() ?? Dev.UnsafeHandleableStock<T>.Name;
-                public override string PieceName => SharedName;
+                public override string PieceName => Dev.UnsafeHandleableStock<T>.Name;
 #endif
             }
 
             class HandleableStock : UnsafeHandleableStock
             {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public override T Rent(out int age)
                 {
                     var item = RentInternal();
@@ -86,6 +76,7 @@ namespace Omochaya
                     return item;
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 protected override void OnRentCore(T item)
                 {
                     // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
@@ -94,6 +85,7 @@ namespace Omochaya
                     if (real.Age == 0) { real.Age = 1; }
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 protected override void ReturnCore(T item)
                 {
                     // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
@@ -103,8 +95,7 @@ namespace Omochaya
                 }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                static readonly string SharedName = TryGetName() ?? Dev.HandleableStock<T>.Name;
-                public override string PieceName => SharedName;
+                public override string PieceName => Dev.HandleableStock<T>.Name;
 #endif
             }
         }
@@ -127,15 +118,22 @@ namespace Omochaya
 #endif
 
             // methods
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public virtual T Rent() => RentInternal();
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public virtual T Rent(out int age)
             {
                 age = default;
                 return RentInternal();
             }
-            public virtual void Return(T item) => ReturnInternal(item);
-            public virtual void Clear() => ClearInternal();
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public virtual void Return(T item) => ReturnInternal(item);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public virtual void Clear() => ClearInternal();
 
             protected bool TryPop(out T item)
             {
@@ -161,14 +159,18 @@ namespace Omochaya
                 this.node = item;
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected void ClearInternal() => this.node = null;
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected T RentInternal()
             {
                 if (!TryPop(out var item)) { item = Create(); }
                 OnRentCore(item);
                 return item;
             }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected virtual void OnRentCore(T item)
             {
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
@@ -178,6 +180,7 @@ namespace Omochaya
 
             protected abstract T Create();
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected void ReturnInternal(T item)
             {
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
@@ -186,6 +189,8 @@ namespace Omochaya
                 if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); }
                 ReturnCore(item);
             }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected virtual void ReturnCore(T item)
                 => Push(item);
 

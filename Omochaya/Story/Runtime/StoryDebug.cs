@@ -20,7 +20,6 @@ namespace Omochaya.HiddenStory
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics;
     using System.Runtime.CompilerServices;
     using System.Text;
     using UnityEngine;
@@ -54,21 +53,21 @@ namespace Omochaya.HiddenStory
 
         internal static class TaskMonitorAPI
         {
-            [Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
 
-            [Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
 
-            [Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
 
-            [Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
 
-            [Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
 
-            [Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
 
-            [Conditional("DUMMY")] internal static void ExtractCreationTrace(ref string trace, Story.Task task) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void ExtractCreationTrace(ref string trace, Story.Task task) {}
 
-            [Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
         }
     }
 
@@ -194,20 +193,20 @@ Dev.LoopBreak.Check(index.ToString());
             sb.Append(GetOwnerName(ref info));
             return sb.ToString();
         }
-
-        internal static class Type<T> { internal static string Name = GetTypeName(typeof(T)); }
-        internal static class UnsafePool<T> { internal static string Name = string.Format("[Pool(Unsafe)] {0}", Type<T>.Name); }
-        internal static class Pool<T> { internal static string Name = string.Format("[Pool] {0}", Type<T>.Name); }
-        internal static class Pool<HOT, COOL> { internal static string Name = string.Format("[Pool2] {0} / {1}", Type<HOT>.Name, Type<COOL>.Name); }
-        internal static class Stock<T> { internal static string Name = string.Format("[Stock] {0}", Type<T>.Name); }
-        internal static class HandleableStock<T> { internal static string Name = string.Format("[Stock(Handle)] {0}", Type<T>.Name); }
-        internal static class UnsafeHandleableStock<T> { internal static string Name = string.Format("[Stock(UsHandle)] {0}", Type<T>.Name); }
-        internal static class BodyPool<T> { internal static string Name = string.Format("[Pool(Body)] {0}", Type<T>.Name); }
-        internal static class UnsafeBodyPool<T> { internal static string Name = string.Format("[Pool(UsBody)] {0}", Type<T>.Name); }
-        internal static class StateMachinePool<S> { internal static string Name = string.Format("[SM:Pool] {0}", Type<S>.Name); }
-        internal static class StateMachineStock<S> { internal static string Name = string.Format("[SM:Stock] {0}", Type<S>.Name); }
-        internal static class PieceStock<T> { internal static string Name = string.Format("[Stock(Mono)] {0}", Type<T>.Name); }
-        internal static class UnsafePieceStock<T> { internal static string Name = string.Format("[Stock(UsMono)] {0}", Type<T>.Name); }
+        internal static class OriginName<T> { internal static readonly string Cached = GetOriginName<T>(); }
+        internal static class Type<T> { internal static readonly string Name = GetTypeName(typeof(T)); }
+        internal static class UnsafePool<T> { internal static readonly string Name = string.Format("[Pool(Unsafe)] {0}", Type<T>.Name); }
+        internal static class Pool<T> { internal static readonly string Name = string.Format("[Pool] {0}", Type<T>.Name); }
+        internal static class Pool<HOT, COOL> { internal static readonly string Name = string.Format("[Pool2] {0} / {1}", Type<HOT>.Name, Type<COOL>.Name); }
+        internal static class Stock<T> { internal static readonly string Name = string.Format("[Stock] {0}", Type<T>.Name); }
+        internal static class HandleableStock<T> { internal static readonly string Name = OriginName<T>.Cached ?? string.Format("[Stock(Handle)] {0}", Type<T>.Name); }
+        internal static class UnsafeHandleableStock<T> { internal static readonly string Name = OriginName<T>.Cached ?? string.Format("[Stock(UsHandle)] {0}", Type<T>.Name); }
+        internal static class BodyPool<T> { internal static readonly string Name = string.Format("[Pool(Body)] {0}", Type<T>.Name); }
+        internal static class UnsafeBodyPool<T> { internal static readonly string Name = string.Format("[Pool(UsBody)] {0}", Type<T>.Name); }
+        internal static class StateMachinePool<S> { internal static readonly string Name = string.Format("[SM:Pool] {0}", Type<S>.Name); }
+        internal static class StateMachineStock<S> { internal static readonly string Name = string.Format("[SM:Stock] {0}", Type<S>.Name); }
+        internal static class PieceStock<T> { internal static readonly string Name = string.Format("[Stock(Mono)] {0}", Type<T>.Name); }
+        internal static class UnsafePieceStock<T> { internal static readonly string Name = string.Format("[Stock(UsMono)] {0}", Type<T>.Name); }
 
         internal static string FormatMemorySize(int bytes)
         {
@@ -323,6 +322,18 @@ Dev.LoopBreak.Check(index.ToString());
 
             return sb.ToString();
         }
+        static string GetOriginName<T>()
+        {
+            var method = typeof(T).GetMethod(
+                name: "GetOriginName",
+                bindingAttr: System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                binder: null,
+                types: Type.EmptyTypes,
+                modifiers: null
+            );
+            if (method == null || method.ReturnType != typeof(string)) { return null; }
+            return method.Invoke(null, null) as string;
+        }
         static string GetOwnerName(ref TaskInfo info)
         {
             if (info.IsPinned) { return Messages.DebugInfo.StatePinned; }
@@ -369,65 +380,64 @@ Dev.LoopBreak.Check("bad");
     internal class Dev : Debug
     {
         internal static bool EnableTaskTracking { get => false; set {} }
-        [Conditional("DUMMY")] internal static void PieceMonitorRegister(object monitor) {}
-        [Conditional("DUMMY")] internal static void ValidateAwaiter<T>() {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void PieceMonitorRegister(object monitor) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateAwaiter<T>() {}
 
         internal static class LoopBreak
         {
-            [Conditional("DUMMY")] internal static void Init() {}
-            [Conditional("DUMMY")] internal static void Check(string str) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void Init() {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void Check(string str) {}
         }
-
-        internal static StringBuilder ToString(StringBuilder sb, StateMachine.StateMachinePool pool) => null;
 
 #if STORY_DEBUG || UNITY_EDITOR
 
         internal static string ToString(Story.Task self) => string.Empty;
-        internal static class Type<T> { internal static string Name = string.Empty; }
-        internal static class UnsafePool<T> { internal static string Name = string.Empty; }
-        internal static class Pool<T> { internal static string Name = string.Empty; }
-        internal static class Pool<HOT, COOL> { internal static string Name = string.Empty; }
-        internal static class Stock<T> { internal static string Name = string.Empty; }
-        internal static class HandleableStock<T> { internal static string Name = string.Empty; }
-        internal static class UnsafeHandleableStock<T> { internal static string Name = string.Empty; }
-        internal static class BodyPool<T> { internal static string Name = string.Empty; }
-        internal static class UnsafeBodyPool<T> { internal static string Name = string.Empty; }
-        internal static class StateMachinePool<S> { internal static string Name = string.Empty; }
-        internal static class StateMachineStock<S> { internal static string Name = string.Empty; }
-        internal static class PieceStock<T> { internal static string Name = string.Empty; }
-        internal static class UnsafePieceStock<T> { internal static string Name = string.Empty; }
+        internal static class OriginName<T> { internal static readonly string Cached = string.Empty; }
+        internal static class Type<T> { internal static readonly string Name = string.Empty; }
+        internal static class UnsafePool<T> { internal static readonly string Name = string.Empty; }
+        internal static class Pool<T> { internal static readonly string Name = string.Empty; }
+        internal static class Pool<HOT, COOL> { internal static readonly string Name = string.Empty; }
+        internal static class Stock<T> { internal static readonly string Name = string.Empty; }
+        internal static class HandleableStock<T> { internal static readonly string Name = string.Empty; }
+        internal static class UnsafeHandleableStock<T> { internal static readonly string Name = string.Empty; }
+        internal static class BodyPool<T> { internal static readonly string Name = string.Empty; }
+        internal static class UnsafeBodyPool<T> { internal static readonly string Name = string.Empty; }
+        internal static class StateMachinePool<S> { internal static readonly string Name = string.Empty; }
+        internal static class StateMachineStock<S> { internal static readonly string Name = string.Empty; }
+        internal static class PieceStock<T> { internal static readonly string Name = string.Empty; }
+        internal static class UnsafePieceStock<T> { internal static readonly string Name = string.Empty; }
 
 #endif // STORY_DEBUG || UNITY_EDITOR
 
         internal static string FormatMemorySize(int bytes) => string.Empty;
 
-        [Conditional("DUMMY")] internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message) {}
 
         internal static class TaskMonitorAPI
         {
-            [Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
-            [Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
-            [Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
         }
     }
 
     internal class Debug
     {
-        [Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
-        [Conditional("DUMMY")] internal static void Assert(bool condition) {}
-        [Conditional("DUMMY")] internal static void Log(object message) {}
-        [Conditional("DUMMY")] internal static void LogWarning(object message) {}
-        [Conditional("DUMMY")] internal static void LogError(object message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log(object message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning(object message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError(object message) {}
 
 #if STORY_FULL_TUNE || STORY_NO_DEBUG // 製品版でパフォーマンスを重視したい時（あるいはテスト時等にデバッグを無効にしたい時）
 
-        [Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
-        [Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
-        [Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
 
 #else // 製品版でリスクヘッジしたいとき
 

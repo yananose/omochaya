@@ -1499,12 +1499,12 @@ namespace OmochayaTests
             var task = GenericCapacityTask<int>();
             task.Start(this.owner);
 
-            var monitors = Omochaya.HiddenStory.IPoolMonitorForDebug.Monitors;
+            var monitors = Omochaya.HiddenStory.IPieceMonitorForDebug.Monitors;
             if (0 < monitors.Count) // モニタがひとつも存在しない = 製品版同等のテスト
             {
                 // モニターリストから対象のステートマシンプールを探す
                 // コンパイラ生成クラス名（<GenericCapacityTask>d__...）になるため Contains で判定
-                var monitor = monitors.Find(m => m != null && m.PoolName.Contains("GenericCapacityTask"));
+                var monitor = monitors.Find(m => m != null && m.PieceName.Contains("GenericCapacityTask"));
 
                 Assert.IsNotNull(monitor, "対象のプールモニターが見つかること");
 
@@ -1539,11 +1539,11 @@ namespace OmochayaTests
                 tasks.Add(t);
             }
 
-            var monitors = Omochaya.HiddenStory.IPoolMonitorForDebug.Monitors;
+            var monitors = Omochaya.HiddenStory.IPieceMonitorForDebug.Monitors;
             if (0 < monitors.Count) // モニタがひとつも存在しない = 製品版同等のテスト
             {
                 // エディタウィンドウ側の Update を跨がずに、即座にモニターを確認する
-                var monitor = monitors.Find(m => m != null && m.PoolName.Contains("SpikeTask"));
+                var monitor = monitors.Find(m => m != null && m.PieceName.Contains("SpikeTask"));
                     
                 Assert.IsNotNull(monitor, "対象のプールモニターが見つかること");
 

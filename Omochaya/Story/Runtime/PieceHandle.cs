@@ -23,6 +23,7 @@ namespace Omochaya
         public interface INode : IUnsafeNode { bool IsValid(Pool.Id id); }
 
         // 型が確定する場合
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Free<T>(this T self, Pool.Id id)
             where T : class, INode
         {
@@ -31,6 +32,7 @@ namespace Omochaya
         }
 
         // 型が確定しない場合
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Free(this INode self, Pool.Id id)
         {
             if (!self.IsValid(id)) { return; }
@@ -60,12 +62,16 @@ namespace Omochaya
 
                     // for IStockable
                     MonoNode IStockable<MonoNode>.Next { get; set; }
+
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     public void UnsafeFree(int _)
                     {
                         this.Value = default;
                         this.UnsafeFree();
                     }
                     public int Age { get; set; }
+
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     public bool IsValid(Pool.Id id) => id.Age == this.Age;
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
@@ -106,6 +112,7 @@ namespace Omochaya
                 }
 
                 // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 Handle(MonoNode mono, Pool.Id id)
                 {
                     this.mono = mono;
@@ -114,6 +121,7 @@ namespace Omochaya
 
                 // methods
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static Handle<T> Alloc()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -128,6 +136,7 @@ namespace Omochaya
                     return new(null, Pool<T>.Shared.Alloc());
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -141,6 +150,7 @@ namespace Omochaya
                     return ref Pool<T>.Shared.Get(this.id);
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
                     if (IsEmpty) { return; }
@@ -208,6 +218,7 @@ namespace Omochaya
                 }
 
                 // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 Handle(INode node, Pool.Id id)
                 {
                     this.node = node;
@@ -218,6 +229,7 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static Handle Alloc<T>()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -232,6 +244,7 @@ namespace Omochaya
                     return new(pool, pool.Alloc());
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get<T>()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -250,6 +263,7 @@ namespace Omochaya
 
 // ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
                     if (IsEmpty) { return; }
@@ -294,6 +308,8 @@ namespace Omochaya
 
                     // for IStockable
                     MonoNode IStockable<MonoNode>.Next { get; set; }
+
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     public void UnsafeFree(int _)
                     {
                         this.Value = default;
@@ -319,6 +335,7 @@ namespace Omochaya
                 }
 
                 // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 UnsafeHandle(MonoNode mono, int index)
                 {
                     this.mono = mono;
@@ -328,6 +345,7 @@ namespace Omochaya
 
                 // methods
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static UnsafeHandle<T> Alloc()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -341,6 +359,7 @@ namespace Omochaya
                     return new(null, UnsafePool<T>.Shared.Alloc());
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -355,6 +374,7 @@ namespace Omochaya
                     return ref UnsafePool<T>.Shared.UnsafeGet(this.index);
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
                     if (IsEmpty) { return; }
@@ -416,6 +436,8 @@ namespace Omochaya
                 }
 
                 // constructors
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 UnsafeHandle(IUnsafeNode node, int index)
                 {
                     this.node = node;
@@ -426,6 +448,7 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static UnsafeHandle Alloc<T>()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -440,6 +463,7 @@ namespace Omochaya
                     return new(pool, pool.Alloc());
                 }
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get<T>()
                 {
                     // 参照を含む構造体（Stock<MonoNode>）
@@ -458,6 +482,7 @@ namespace Omochaya
 
 // ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
                     if (IsEmpty) { return; }
@@ -512,11 +537,13 @@ namespace Omochaya
 
             public static void Register(Action<T> action)
                 => Cleaner<T>.action = action;
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void Clean(T item)
             {
-                if (action != null) { action(item); }
-                else if (IsStringBuilder) { Unsafe.As<StringBuilder>(item).Clear(); }
+                if (IsStringBuilder) { Unsafe.As<StringBuilder>(item).Clear(); }
                 else if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); } // インライン展開されて他の分岐が消えるなら全部この形式にしたい気分...
+                else if (action != null) { action(item); }
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 else
                 {
@@ -534,6 +561,7 @@ namespace Omochaya
             public static readonly BodyPool<T> Shared = new();
             BodyPool() { }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Pool.Id AllocAndEnsure()
             {
                 var id = Alloc();
@@ -543,6 +571,7 @@ namespace Omochaya
             }
 
             // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public override void UnsafeFree(int index)
             {
                 Cleaner<T>.Clean(UnsafeGet(index));
@@ -566,6 +595,7 @@ namespace Omochaya
             public static readonly UnsafeBodyPool<T> Shared = new();
             UnsafeBodyPool() { }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public int AllocAndEnsure()
             {
                 var index = Alloc();
@@ -575,6 +605,7 @@ namespace Omochaya
             }
 
             // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public override void UnsafeFree(int index)
             {
                 Cleaner<T>.Clean(UnsafeGet(index));
@@ -632,6 +663,7 @@ namespace Omochaya
             }
 
             // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             Handle(T node, Pool.Id id)
             {
                 this.item = node;
@@ -640,6 +672,7 @@ namespace Omochaya
 
             // methods
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static Handle<T> Alloc()
             {
 
@@ -656,6 +689,7 @@ namespace Omochaya
                 }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get()
             {
                 // 直接扱えるクラス（Stock<T>）
@@ -669,6 +703,7 @@ namespace Omochaya
                 else { return BodyPool<T>.Shared.Get(this.id); }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
                 if (IsEmpty) { return; }
@@ -730,6 +765,7 @@ namespace Omochaya
             }
 
             // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             Handle(INode pool, Pool.Id id)
             {
                 this.node = pool;
@@ -738,6 +774,7 @@ namespace Omochaya
 
             // methods
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static Handle Alloc<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
@@ -752,6 +789,7 @@ namespace Omochaya
                 return new(pool, pool.AllocAndEnsure());
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
@@ -766,6 +804,7 @@ namespace Omochaya
                 return BodyPool<T>.Shared.Get(this.id);
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
                 if (IsEmpty) { return; }
@@ -817,6 +856,7 @@ namespace Omochaya
             }
 
             // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             UnsafeHandle(T node, int index)
             {
                 this.item = node;
@@ -826,6 +866,7 @@ namespace Omochaya
 
             // methods
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static UnsafeHandle<T> Alloc()
             {
 
@@ -842,6 +883,7 @@ namespace Omochaya
                 }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get()
             {
                 Dev.RuntimeAssert(!IsEmpty);
@@ -853,6 +895,7 @@ namespace Omochaya
                 else { return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index); }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
                 if (IsEmpty) { return; }
@@ -908,6 +951,7 @@ namespace Omochaya
             }
 
             // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             UnsafeHandle(IUnsafeNode pool, int index)
             {
                 this.node = pool;
@@ -916,6 +960,7 @@ namespace Omochaya
 
             // methods
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static UnsafeHandle Alloc<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
@@ -930,6 +975,7 @@ namespace Omochaya
                 return new(pool, pool.AllocAndEnsure());
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
@@ -944,6 +990,7 @@ namespace Omochaya
                 return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index);
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
                 if (IsEmpty) { return; }

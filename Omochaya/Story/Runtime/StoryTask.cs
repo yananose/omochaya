@@ -240,6 +240,14 @@ namespace Omochaya
                 else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
             }
 
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Keep(Task caller) => this.Info().Keep(caller);
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Keep<R>(Task<R> caller) => Keep(caller.Raw);
+
             /// <summary>Anchors the task to the currently running task's owner component.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep()
@@ -316,6 +324,13 @@ namespace Omochaya
 
             // properties
 
+            /// <summary></summary>
+            internal Task Raw
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get => this.rawTask;
+            }
+
             /// <summary>The unique pool identifier of this task.</summary>
             public Piece.Pool.Id Id
             {
@@ -368,6 +383,14 @@ namespace Omochaya
             /// <summary>Anchors the task to a specific owner component to govern its lifecycle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep(Component owner) => this.rawTask.Keep(owner);
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Keep(Task caller) => this.rawTask.Keep(caller);
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Keep<R2>(Task<R2> caller) => Keep(caller.rawTask);
 
             /// <summary>Anchors the task to the currently running task's owner component.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -728,7 +751,11 @@ namespace Omochaya.HiddenStory
             this.owner = owner;
             IsFastOwner = owner is Story.ITaskOwner;
             IsPinned = false; // ピン留めを外してオーナー依存に戻す
+            Keep(default(Story.Task)); // 呼び出し元は解除
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly void Keep(Story.Task caller) => TaskManager.Shared.SetCaller(this.Offset, caller);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

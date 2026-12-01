@@ -141,7 +141,7 @@ namespace Omochaya.HiddenStory
             while (rawOffset < end)
             {
                 if (this.tops[rawOffset].CheckInvalid()) { break; }
-                else { rawOffset++; }
+                rawOffset++;
             }
 
             // 詰める

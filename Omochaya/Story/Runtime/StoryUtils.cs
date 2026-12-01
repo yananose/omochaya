@@ -240,7 +240,10 @@ namespace Omochaya
         {
             if (!self.IsValid) { return other; }
             if (!other.IsValid) { return self; }
-            return With2(self, other);
+            var ret = With2(self, other);
+            self.Keep(ret);
+            other.Keep(ret);
+            return ret;
         }
         static async Task With2(Task self, Task other)
         {
@@ -261,7 +264,15 @@ namespace Omochaya
             }
         }
         /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
-        public static async Task With(this Task a, Task b, Task c)
+        public static Task With(this Task a, Task b, Task c)
+        {
+            var ret = With2(a, b, c);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            return ret;
+        }
+        static async Task With2(this Task a, Task b, Task c)
         {
             TaskCancelMode = CancelMode.Drop;
             while ( // 面倒なので終わったタスクへの無駄な IsValid は許容する
@@ -271,7 +282,16 @@ namespace Omochaya
         }
 
         /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
-        public static async Task With(this Task a, Task b, Task c, Task d)
+        public static Task With(this Task a, Task b, Task c, Task d)
+        {
+            var ret = With2(a, b, c, d);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            return ret;
+        }
+        static async Task With2(this Task a, Task b, Task c, Task d)
         {
             TaskCancelMode = CancelMode.Drop;
             while (
@@ -282,7 +302,17 @@ namespace Omochaya
         }
 
         /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
-        public static async Task With(this Task a, Task b, Task c, Task d, Task e)
+        public static Task With(this Task a, Task b, Task c, Task d, Task e)
+        {
+            var ret = With2(a, b, c, d, e);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            e.Keep(ret);
+            return ret;
+        }
+        static async Task With2(this Task a, Task b, Task c, Task d, Task e)
         {
             TaskCancelMode = CancelMode.Drop;
             while (
@@ -294,7 +324,18 @@ namespace Omochaya
         }
 
         /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
-        public static async Task With(this Task a, Task b, Task c, Task d, Task e, Task f)
+        public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f)
+        {
+            var ret = With2(a, b, c, d, e, f);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            e.Keep(ret);
+            f.Keep(ret);
+            return ret;
+        }
+        static async Task With2(this Task a, Task b, Task c, Task d, Task e, Task f)
         {
             TaskCancelMode = CancelMode.Drop;
             while (
@@ -307,7 +348,19 @@ namespace Omochaya
         }
 
         /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
-        public static async Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g)
+        public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g)
+        {
+            var ret = With2(a, b, c, d, e, f, g);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            e.Keep(ret);
+            f.Keep(ret);
+            g.Keep(ret);
+            return ret;
+        }
+        static async Task With2(this Task a, Task b, Task c, Task d, Task e, Task f, Task g)
         {
             TaskCancelMode = CancelMode.Drop;
             while (
@@ -321,7 +374,20 @@ namespace Omochaya
         }
 
         /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
-        public static async Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g, Task h)
+        public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g, Task h)
+        {
+            var ret = With2(a, b, c, d, e, f, g, h);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            e.Keep(ret);
+            f.Keep(ret);
+            g.Keep(ret);
+            h.Keep(ret);
+            return ret;
+        }
+        static async Task With2(this Task a, Task b, Task c, Task d, Task e, Task f, Task g, Task h)
         {
             TaskCancelMode = CancelMode.Drop;
             while (
@@ -341,7 +407,14 @@ namespace Omochaya
         /// どちらか一方が完了または中断した瞬間、もう一方のタスク（敗者）は自動的に道連れとして <c>Stop()</c> され、即座に終了します。
         /// この際、敗者のタスク内で例外はスローされず、安全に <c>finally</c> ブロックへ遷移してクリーンアップされます。
         /// </remarks>
-        public static async Task Until(this Task a, Task b)
+        public static Task Until(this Task a, Task b)
+        {
+            var ret = Until2(a, b);
+            a.Keep(ret);
+            b.Keep(ret);
+            return ret;
+        }
+        static async Task Until2(this Task a, Task b)
         {
             TaskCancelMode = CancelMode.Drop;
             while (true)
@@ -353,7 +426,15 @@ namespace Omochaya
         }
 
         /// <summary>Executes the current task until the specified interrupting task completes.</summary>
-        public static async Task Until(this Task a, Task b, Task c)
+        public static Task Until(this Task a, Task b, Task c)
+        {
+            var ret = Until2(a, b, c);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            return ret;
+        }
+        static async Task Until2(this Task a, Task b, Task c)
         {
             TaskCancelMode = CancelMode.Drop;
             while (true)
@@ -366,7 +447,16 @@ namespace Omochaya
         }
 
         /// <summary>Executes the current task until the specified interrupting task completes.</summary>
-        public static async Task Until(this Task a, Task b, Task c, Task d)
+        public static Task Until(this Task a, Task b, Task c, Task d)
+        {
+            var ret = Until2(a, b, c, d);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            return ret;
+        }
+        static async Task Until2(this Task a, Task b, Task c, Task d)
         {
             TaskCancelMode = CancelMode.Drop;
             while (true)
@@ -380,7 +470,14 @@ namespace Omochaya
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
-        public static async Task<R> Until<R>(this Task<R> a, Task<R> b)
+        public static Task<R> Until<R>(this Task<R> a, Task<R> b)
+        {
+            var ret = Until2(a, b);
+            a.Keep(ret);
+            b.Keep(ret);
+            return ret;
+        }
+        static async Task<R> Until2<R>(this Task<R> a, Task<R> b)
         {
             TaskCancelMode = CancelMode.DontThrow;
             using var handle = Piece.Ref.Handle.Alloc<R>();
@@ -399,7 +496,15 @@ namespace Omochaya
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
-        public static async Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c)
+        public static Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c)
+        {
+            var ret = Until2(a, b, c);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            return ret;
+        }
+        static async Task<R> Until2<R>(this Task<R> a, Task<R> b, Task<R> c)
         {
             TaskCancelMode = CancelMode.DontThrow;
             using var handle = Piece.Ref.Handle.Alloc<R>();
@@ -412,7 +517,16 @@ namespace Omochaya
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
-        public static async Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)
+        public static Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)
+        {
+            var ret = Until2(a, b, c, d);
+            a.Keep(ret);
+            b.Keep(ret);
+            c.Keep(ret);
+            d.Keep(ret);
+            return ret;
+        }
+        static async Task<R> Until2<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)
         {
             TaskCancelMode = CancelMode.DontThrow;
             using var handle = Piece.Ref.Handle.Alloc<R>();
@@ -441,12 +555,14 @@ namespace Omochaya
         {
             if (!self.IsValid) { return other; }
             if (!other.IsValid) { return self; }
-            return Then2(self, other);
+            var ret = Then2(self, other);
+            self.Keep(ret);
+            other.Keep(ret);
+            return ret;
         }
         static async Task Then2(Task self, Task other)
         {
             TaskCancelMode = CancelMode.Drop;
-            TaskManager.Shared.TryKeep(ref other.Info());
             await self;
             await other;
         }

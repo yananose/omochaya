@@ -183,7 +183,16 @@ Dev.LoopBreak.Check(index.ToString());
             sb.Append(" [");
             sb.Append(self.Id.Age);
             sb.Append("] | ");
-            ToDebugString(sb, prevIndex);
+
+            var offset = info.Offset;
+            if (0 <= offset && (offset & TaskManager.BAND_TYPE_MASK) == 0) // manual の先頭
+            {
+                var rawOffset = offset & ~TaskManager.BAND_TYPE_MASK;
+                var caller = TaskManager.Shared.GetCallerForDebug(rawOffset);
+                sb.AppendFormat("({0})", caller.Id.Index);
+            }
+            else { ToDebugString(sb, prevIndex); }
+
             sb.Append(" : ");
             ToDebugString(sb, nextIndex);
             sb.Append(" | ");

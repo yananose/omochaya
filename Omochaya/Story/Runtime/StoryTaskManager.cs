@@ -131,6 +131,7 @@ namespace Omochaya.HiddenStory
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var id = pool.Alloc();
             var offset = this.manualBand.Add(id.Index);
+            if (IsRunningValid) { this.manualBand[offset].Caller = new Story.Task(pool.UnsafeGetId(this.runningIndex)); } // タスク内で生成されたタスクはそのタスクが死ぬまで消えない
             pool.UnsafeGet(id.Index).Entry(in stateMachine, offset, this.defaultCancelMode);
             pool.UnsafeGet2(id.Index).Entry(id.Index);
             FrameCheck();
@@ -187,6 +188,12 @@ namespace Omochaya.HiddenStory
         {
             if (runningIndex == INVALID_INDEX) { return ref TaskInfo2.Invalid; }
             else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(runningIndex); }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void SetCaller(int offset, Story.Task caller)
+        {
+            if ((uint)offset < this.manualBand.Count) { this.manualBand[offset].Caller = caller; }
         }
 
         // 起動したフレームは AutoBand で実行しないための処理（YieldLate 等でずらした場合は同フレームも実行）
@@ -646,11 +653,11 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             // 削除要求されたタスクが起動しようとした
             if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
 
-            // 呼び出し元を設定（結局復元してる...）
-            this.manualBand[topInfo.Offset].Caller = IsRunningValid ? new Story.Task(pool.UnsafeGetId(this.runningIndex)) : default;
-
             // オーナーがいなければ設定
             TryKeep(ref rootInfo);
+
+            // 呼び出し元を設定（結局復元してる...）
+            this.manualBand[topInfo.Offset].Caller = IsRunningValid ? new Story.Task(pool.UnsafeGetId(this.runningIndex)) : default;
 
             // 実行
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
@@ -818,6 +825,8 @@ Dev.LoopBreak.Check(task.ToString());
 
         internal int TopIndexForDebug(int rawOffset) => this.manualBand[rawOffset].Index;
         internal int TopIndexForDebug(int bandNo, int rawOffset) => this.bandArray[bandNo][rawOffset].Index;
+
+        internal Story.Task GetCallerForDebug(int rawOffset) => this.manualBand[rawOffset].Caller;
 #endif
     }
 }

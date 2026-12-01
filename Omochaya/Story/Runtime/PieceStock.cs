@@ -36,20 +36,35 @@ namespace Omochaya
                 if (typeof(IHandleable<T>).IsAssignableFrom(typeof(T))) { Shared = new HandleableStock(); }
                 else if (typeof(IUnsafeHandleable<T>).IsAssignableFrom(typeof(T))) { Shared = new UnsafeHandleableStock(); }
                 else if (StockBase<T>.IsStockable) { Shared = new SimpleStock(); }
-                else { Dev.LogError($"{typeof(T)} は IStockable を実装していません"); }
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static T Rent() => Shared.Rent();
+            public static T Rent()
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                return Shared.Rent();
+            }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static T Rent(out int age) => Shared.Rent(out age);
+            public static T Rent(out int age)
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                return Shared.Rent(out age);
+            }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static void Return(T item) => Shared.Return(item);
+            public static void Return(T item)
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Shared.Return(item);
+            }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static void Clear() => Shared.Clear();
+            public static void Clear()
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Shared.Clear();
+            }
 
             class SimpleStock : StockBase<T>
             {

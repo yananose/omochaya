@@ -30,36 +30,60 @@ namespace Omochaya
         public static class Stock<T>
             where T : class, new()
         {
-            static readonly StockBase<T> Shared;
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static StockBase<T> core;
+            internal static StockBase<T> Shared
+            {
+                [MethodImpl(MethodImplOptions.NoInlining)] get => core;
+                [MethodImpl(MethodImplOptions.NoInlining)] private set => core = value;
+            }
+#else
+            internal static readonly StockBase<T> Shared;
+#endif
             static Stock()
             {
                 if (typeof(IHandleable<T>).IsAssignableFrom(typeof(T))) { Shared = new HandleableStock(); }
-                else if (typeof(IUnsafeHandleable<T>).IsAssignableFrom(typeof(T))) { Shared = new UnsafeHandleableStock(); }
                 else if (StockBase<T>.IsStockable) { Shared = new SimpleStock(); }
             }
 
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
             public static T Rent()
             {
                 Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
                 return Shared.Rent();
             }
 
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
             public static T Rent(out int age)
             {
                 Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
                 return Shared.Rent(out age);
             }
 
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
             public static void Return(T item)
             {
                 Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
                 Shared.Return(item);
             }
 
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
             public static void Clear()
             {
                 Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
@@ -72,14 +96,7 @@ namespace Omochaya
                 protected override T Create() => new();
             }
 
-            class UnsafeHandleableStock : SimpleStock
-            {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                public override string PieceName => Dev.UnsafeHandleableStock<T>.Name;
-#endif
-            }
-
-            class HandleableStock : UnsafeHandleableStock
+            class HandleableStock : SimpleStock
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public override T Rent(out int age)
@@ -108,10 +125,6 @@ namespace Omochaya
                     if (++real.Age == 0) { real.Age = 1; }
                     base.ReturnCore(item);
                 }
-
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                public override string PieceName => Dev.HandleableStock<T>.Name;
-#endif
             }
         }
 
@@ -234,7 +247,7 @@ namespace Omochaya
             public virtual string PieceName => Dev.Stock<T>.Name;
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            int IPieceMonitorForDebug.TotalBytes => 0;
+            public virtual int TotalBytes => Dev.Type<T>.Size * Capacity;
 #endif
         }
     }

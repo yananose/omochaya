@@ -164,7 +164,7 @@ namespace Omochaya.HiddenStory
         internal void Setup<S>() where S : struct, IAsyncStateMachine
         {
             Dev.Assert(this.pool == null, string.Format(Messages.Exceptions.MustWarmupImmediately, this.type));
-            this.pool = StateMachine.StateMachinePool<S>.Shared;
+            this.pool = StateMachine.Pool<S>.Shared;
             this.type = typeof(S);
             this.size = Unsafe.SizeOf<S>();
         }

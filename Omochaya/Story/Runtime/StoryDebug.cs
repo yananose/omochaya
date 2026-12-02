@@ -42,7 +42,11 @@ namespace Omochaya.HiddenStory
 
         internal static readonly List<IPieceMonitorForDebug> Monitors = new();
 
-        internal static void Register(IPieceMonitorForDebug monitor) => Monitors.Add(monitor);
+        internal static void Register(IPieceMonitorForDebug monitor)
+        {
+            Monitors.Add(monitor);
+            Debug.Log($"[PieceMonitor] registerd: {monitor.PieceName}");
+        }
     }
 
 #if STORY_NO_DEBUG
@@ -202,20 +206,20 @@ Dev.LoopBreak.Check(index.ToString());
             sb.Append(GetOwnerName(ref info));
             return sb.ToString();
         }
-        internal static class OriginName<T> { internal static readonly string Cached = GetOriginName<T>(); }
-        internal static class Type<T> { internal static readonly string Name = GetTypeName(typeof(T)); }
-        internal static class UnsafePool<T> { internal static readonly string Name = string.Format("[Pool(Unsafe)] {0}", Type<T>.Name); }
+        internal static class Type<T>
+        {
+            internal static readonly Type Inner = typeof(T).IsValueType ? null : GetInnerType<T>();
+            internal static readonly string Name = Inner == null ? GetTypeName(typeof(T)) : $"{GetTypeName(typeof(T))}:{GetTypeName(Inner)}";
+            internal static readonly int Size = typeof(T).IsValueType ? Unsafe.SizeOf<T>() : GetOriginSize<T>();
+        }
+        internal static class UnsafePool<T> { internal static readonly string Name = string.Format("[UsPool] {0}", Type<T>.Name); }
         internal static class Pool<T> { internal static readonly string Name = string.Format("[Pool] {0}", Type<T>.Name); }
         internal static class Pool<HOT, COOL> { internal static readonly string Name = string.Format("[Pool2] {0} / {1}", Type<HOT>.Name, Type<COOL>.Name); }
         internal static class Stock<T> { internal static readonly string Name = string.Format("[Stock] {0}", Type<T>.Name); }
-        internal static class HandleableStock<T> { internal static readonly string Name = OriginName<T>.Cached ?? string.Format("[Stock(Handle)] {0}", Type<T>.Name); }
-        internal static class UnsafeHandleableStock<T> { internal static readonly string Name = OriginName<T>.Cached ?? string.Format("[Stock(UsHandle)] {0}", Type<T>.Name); }
-        internal static class BodyPool<T> { internal static readonly string Name = string.Format("[Pool(Body)] {0}", Type<T>.Name); }
-        internal static class UnsafeBodyPool<T> { internal static readonly string Name = string.Format("[Pool(UsBody)] {0}", Type<T>.Name); }
+        internal static class BodyPool<T> { internal static readonly string Name = string.Format("[Pool(Inst)] {0}", Type<T>.Name); }
+        internal static class UnsafeBodyPool<T> { internal static readonly string Name = string.Format("[UsPool(Inst)] {0}", Type<T>.Name); }
         internal static class StateMachinePool<S> { internal static readonly string Name = string.Format("[SM:Pool] {0}", Type<S>.Name); }
         internal static class StateMachineStock<S> { internal static readonly string Name = string.Format("[SM:Stock] {0}", Type<S>.Name); }
-        internal static class PieceStock<T> { internal static readonly string Name = string.Format("[Stock(Mono)] {0}", Type<T>.Name); }
-        internal static class UnsafePieceStock<T> { internal static readonly string Name = string.Format("[Stock(UsMono)] {0}", Type<T>.Name); }
 
         internal static string FormatMemorySize(int bytes)
         {
@@ -331,17 +335,29 @@ Dev.LoopBreak.Check(index.ToString());
 
             return sb.ToString();
         }
-        static string GetOriginName<T>()
+        static Type GetInnerType<T>()
         {
             var method = typeof(T).GetMethod(
-                name: "GetOriginName",
+                name: "GetOriginType",
                 bindingAttr: System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
                 binder: null,
                 types: Type.EmptyTypes,
                 modifiers: null
             );
-            if (method == null || method.ReturnType != typeof(string)) { return null; }
-            return method.Invoke(null, null) as string;
+            if (method == null || method.ReturnType != typeof(Type)) { return null; }
+            return method.Invoke(null, null) as Type;
+        }
+        static int GetOriginSize<T>()
+        {
+            var method = typeof(T).GetMethod(
+                name: "GetOriginSize",
+                bindingAttr: System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                binder: null,
+                types: Type.EmptyTypes,
+                modifiers: null
+            );
+            if (method == null || method.ReturnType != typeof(int)) { return typeof(T).IsValueType ? Unsafe.SizeOf<T>() : 0; }
+            return (int)method.Invoke(null, null);
         }
         static string GetOwnerName(ref TaskInfo info)
         {
@@ -400,21 +416,20 @@ Dev.LoopBreak.Check("bad");
 
 #if STORY_DEBUG || UNITY_EDITOR
 
-        internal static string ToString(Story.Task self) => string.Empty;
-        internal static class OriginName<T> { internal static readonly string Cached = string.Empty; }
-        internal static class Type<T> { internal static readonly string Name = string.Empty; }
-        internal static class UnsafePool<T> { internal static readonly string Name = string.Empty; }
-        internal static class Pool<T> { internal static readonly string Name = string.Empty; }
-        internal static class Pool<HOT, COOL> { internal static readonly string Name = string.Empty; }
-        internal static class Stock<T> { internal static readonly string Name = string.Empty; }
-        internal static class HandleableStock<T> { internal static readonly string Name = string.Empty; }
-        internal static class UnsafeHandleableStock<T> { internal static readonly string Name = string.Empty; }
-        internal static class BodyPool<T> { internal static readonly string Name = string.Empty; }
-        internal static class UnsafeBodyPool<T> { internal static readonly string Name = string.Empty; }
-        internal static class StateMachinePool<S> { internal static readonly string Name = string.Empty; }
-        internal static class StateMachineStock<S> { internal static readonly string Name = string.Empty; }
-        internal static class PieceStock<T> { internal static readonly string Name = string.Empty; }
-        internal static class UnsafePieceStock<T> { internal static readonly string Name = string.Empty; }
+        internal static class Type<T>
+        {
+            internal static readonly Type Inner = default;
+            internal static readonly string Name = default;
+            internal static readonly int Size = default;
+        }
+        internal static class UnsafePool<T> { internal static readonly string Name = default; }
+        internal static class Pool<T> { internal static readonly string Name = default; }
+        internal static class Pool<HOT, COOL> { internal static readonly string Name = default; }
+        internal static class Stock<T> { internal static readonly string Name = default; }
+        internal static class BodyPool<T> { internal static readonly string Name = default; }
+        internal static class UnsafeBodyPool<T> { internal static readonly string Name = default; }
+        internal static class StateMachinePool<S> { internal static readonly string Name = default; }
+        internal static class StateMachineStock<S> { internal static readonly string Name = default; }
 
 #endif // STORY_DEBUG || UNITY_EDITOR
 

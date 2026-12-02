@@ -181,15 +181,13 @@ namespace Omochaya.HiddenStory
         {
             if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
             {
-                // linked list
-                var mono = Piece.Stock<MonoNode<S>>.Rent();
+                var mono = Stock<S>.Shared.Rent();
                 mono.Set(value);
                 return new(mono, -1);
             }
             else
             {
-                // array
-                var pool = StateMachinePool<S>.Shared;
+                var pool = Pool<S>.Shared;
                 return new(pool, pool.Alloc(value));
             }
         }
@@ -211,7 +209,7 @@ namespace Omochaya.HiddenStory
             public void UnsafeFree(int _)
             {
                 this.origin = default; // 参照を含む構造体なのでクリアが必要
-                Piece.Stock<MonoNode<S>>.Return(this);
+                Stock<S>.Shared.Return(this);
             }
             void INode.MoveNext(int _) => this.origin.MoveNext();
             void INode.Expand(int _) => Dev.LogWarning("不要です");
@@ -219,95 +217,124 @@ namespace Omochaya.HiddenStory
             // for debug
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             string INode.Name => Dev.Type<S>.Name;
-
-            [UnityEngine.Scripting.Preserve]
-            public static string GetOriginName() => Dev.StateMachineStock<S>.Name;
+            [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<S>();
 #endif
         }
 
-        public // TaskWarmupper のため
-        sealed class StateMachinePool<S> : Piece.PoolCore, INode
+        static class Stock<S>
             where S : struct, IAsyncStateMachine
         {
-            // statics
-            internal static readonly StateMachinePool<S> Shared = new();
-
-            // fields
-            S[] array;
-            S origin;
-
-            // properties
-
-            // constructors
-            StateMachinePool() {}
-
-            // methods
-
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
-            protected override int ExpandArray(int count)
-            {
-                if (count <= 0) { count = GetNeedCount(base.ItemSize + Unsafe.SizeOf<S>()); }
-                var copy = this.array == null;
-                Piece.Pool.Expand(ref this.array, count);
-                if (copy) { this.array[0] = this.origin; }
-                return count;
-            }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)] // StateMachine.Alloc からしか呼ばれないので
-            internal int Alloc(in S value)
-            {
-#if !STORY_NO_PRE_CAPACITY
-                if (this.array == null)
-                {
-                    var count = TaskWarmup.GetCapacity(typeof(S));
-                    if (1 < count) { Expand(count); }
-                }
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
 #endif
-                var index = Alloc();
-                if (this.array == null) { Dev.Assert(index == 0); this.origin = value; }
-                else { this.array[index] = value; }
-                return index;
-            }
 
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public void UnsafeFree(int index)
+            internal sealed class Core : Piece.StockBase<MonoNode<S>>
             {
-                UnsafeFreeOnly(index);
-                // 純粋な構造体の配列なので = default は不要。
-            }
-
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
-            void INode.MoveNext(int index)
-            {
-                var array = this.array;
-                if (array == null) { this.origin.MoveNext(); }
-                else { array[index].MoveNext(); }
-                if (this.array == array) { return; }
-                // 配列拡張時に新しい配列へ情報を反映
-
-                if (array == null)
-                {
-                    this.array[index] = this.origin;
-                    return;
-                }
-
-                this.array[index] = array[index];
-            }
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override MonoNode<S> Create() => new();
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            string INode.Name => Dev.Type<S>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PieceName => Dev.StateMachinePool<S>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => (base.ItemSize + Unsafe.SizeOf<S>()) * Length + Unsafe.SizeOf<StateMachinePool<S>>();
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.StateMachineStock<S>.Name;
+                public override int TotalBytes => (Dev.Type<S>.Size + Unsafe.SizeOf<MonoNode<S>>()/* Nextのサイズ */) * Capacity;
+#endif
+            }
+        }
+
+        public // TaskWarmupper のため
+        static class Pool<S>
+            where S : struct, IAsyncStateMachine
+        {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
 #endif
 
+            internal sealed class Core : Piece.PoolCore, INode
+            {
+                // fields
+                S[] array;
+                S origin;
+
+                // properties
+
+                // constructors
+                // Pool() {}
+
+                // methods
+
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
+                protected override int ExpandArray(int count)
+                {
+                    if (count <= 0) { count = GetNeedCount(base.ItemSize + Unsafe.SizeOf<S>()); }
+                    var copy = this.array == null;
+                    Piece.Pool.Expand(ref this.array, count);
+                    if (copy) { this.array[0] = this.origin; }
+                    return count;
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)] // StateMachine.Alloc からしか呼ばれないので
+                internal int Alloc(in S value)
+                {
+#if !STORY_NO_PRE_CAPACITY
+                    if (this.array == null)
+                    {
+                        var count = TaskWarmup.GetCapacity(typeof(S));
+                        if (1 < count) { Expand(count); }
+                    }
+#endif
+                    var index = Alloc();
+                    if (this.array == null) { Dev.Assert(index == 0); this.origin = value; }
+                    else { this.array[index] = value; }
+                    return index;
+                }
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
+                public void UnsafeFree(int index)
+                {
+                    UnsafeFreeOnly(index);
+                    // 純粋な構造体の配列なので = default は不要。
+                }
+
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
+                void INode.MoveNext(int index)
+                {
+                    var array = this.array;
+                    if (array == null) { this.origin.MoveNext(); }
+                    else { array[index].MoveNext(); }
+                    if (this.array == array) { return; }
+                    // 配列拡張時に新しい配列へ情報を反映
+
+                    if (array == null)
+                    {
+                        this.array[index] = this.origin;
+                        return;
+                    }
+
+                    this.array[index] = array[index];
+                }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                string INode.Name => Dev.Type<S>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.StateMachinePool<S>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => (base.ItemSize + Unsafe.SizeOf<S>()) * Length;
+#endif
+
+            }
         }
 
 // ↑↑↑↑↑↑ ここまでステートマシンのジェネリクスによるコードブロート対象 ↑↑↑↑↑↑

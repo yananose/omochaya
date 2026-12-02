@@ -75,8 +75,8 @@ namespace Omochaya
                     public bool IsValid(Pool.Id id) => id.Age == this.Age;
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                    [UnityEngine.Scripting.Preserve]
-                    public static string GetOriginName() => Dev.PieceStock<T>.Name;
+                    [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
+                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<T>() + Unsafe.SizeOf<MonoNode>()/* Nextのサイズ */;
 #endif
                 }
 
@@ -317,8 +317,8 @@ namespace Omochaya
                     }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                    [UnityEngine.Scripting.Preserve]
-                    public static string GetOriginName() => Dev.UnsafePieceStock<T>.Name;
+                    [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
+                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<T>() + Unsafe.SizeOf<MonoNode>()/* Nextのサイズ */;
 #endif
                 }
 
@@ -554,72 +554,82 @@ namespace Omochaya
             }
         }
 
-        class BodyPool<T> : PoolBase<PoolMeta, T>
+        static class BodyPool<T>
             where T : class, new()
         {
-            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            public static readonly BodyPool<T> Shared = new();
-            BodyPool() { }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public Pool.Id AllocAndEnsure()
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
+#endif
+            internal class Core : PoolBase<PoolMeta, T>
             {
-                var id = Alloc();
-                ref var item = ref UnsafeGet(id.Index);
-                if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
-                return id;
-            }
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public Pool.Id AllocAndEnsure()
+                {
+                    var id = Alloc();
+                    ref var item = ref UnsafeGet(id.Index);
+                    if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
+                    return id;
+                }
 
-            // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public override void UnsafeFree(int index)
-            {
-                Cleaner<T>.Clean(UnsafeGet(index));
-                UnsafeFreeOnly(index);
-            }
+                // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public override void UnsafeFree(int index)
+                {
+                    Cleaner<T>.Clean(UnsafeGet(index));
+                    UnsafeFreeOnly(index);
+                }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PieceName => Dev.BodyPool<T>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => ItemSize * Length + Unsafe.SizeOf<BodyPool<T>>();
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.BodyPool<T>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => ItemSize * Length;
 #endif
+            }
         }
 
-        class UnsafeBodyPool<T> : UnsafePoolBase<UnsafePoolMeta, T>
+        static class UnsafeBodyPool<T>
             where T : class, new()
         {
-            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            public static readonly UnsafeBodyPool<T> Shared = new();
-            UnsafeBodyPool() { }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public int AllocAndEnsure()
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
+#endif
+            internal class Core : UnsafePoolBase<UnsafePoolMeta, T>
             {
-                var index = Alloc();
-                ref var item = ref UnsafeGet(index);
-                if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
-                return index;
-            }
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public int AllocAndEnsure()
+                {
+                    var index = Alloc();
+                    ref var item = ref UnsafeGet(index);
+                    if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
+                    return index;
+                }
 
-            // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public override void UnsafeFree(int index)
-            {
-                Cleaner<T>.Clean(UnsafeGet(index));
-                UnsafeFreeOnly(index);
-            }
+                // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public override void UnsafeFree(int index)
+                {
+                    Cleaner<T>.Clean(UnsafeGet(index));
+                    UnsafeFreeOnly(index);
+                }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PieceName => Dev.UnsafeBodyPool<T>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => ItemSize * Length + Unsafe.SizeOf<UnsafeBodyPool<T>>();
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.UnsafeBodyPool<T>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => ItemSize * Length;
 #endif
+            }
         }
 
         //--------------------------------------------------------------------------------------------

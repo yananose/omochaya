@@ -150,55 +150,79 @@ namespace Omochaya
 
         // 構造体配列によるプールの実装。index管理のためABA問題は使用する側で解決すること。
         /// <summary>A standard single-type instance pool managed through static shared access.</summary>
-        public class UnsafePool<T> : UnsafePoolBase<UnsafePoolMeta, T>
+        static class UnsafePool<T>
         {
-            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            public static readonly UnsafePool<T> Shared = new();
-            UnsafePool() { }
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PieceName => Dev.UnsafePool<T>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => ItemSize * Length + Unsafe.SizeOf<UnsafePool<T>>();
+            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
+            internal static readonly Core Shared = new();
 #endif
+            internal class Core : UnsafePoolBase<UnsafePoolMeta, T>
+            {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.UnsafePool<T>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => ItemSize * Length;
+#endif
+            }
         }
 
         // 構造体配列によるプールの実装。ID管理のためABA問題は起きない。
         /// <summary>A standard single-type instance pool managed through static shared access.</summary>
-        public class Pool<T> : PoolBase<PoolMeta, T>
+        public class Pool<T>
         {
-            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            public static readonly Pool<T> Shared = new();
-            Pool() { }
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PieceName => Dev.Pool<T>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => ItemSize * Length + Unsafe.SizeOf<Pool<T>>();
+            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
+            internal static readonly Core Shared = new();
 #endif
+            internal class Core : PoolBase<PoolMeta, T>
+            {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.Pool<T>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => ItemSize * Length;
+#endif
+            }
         }
 
         /// <summary>A split-data instance pool managing hot and cool data structures for enhanced cache efficiency.</summary>
-        public class Pool<HOT, COOL> : PoolBase<PoolMeta, HOT, COOL>
+        public class Pool<HOT, COOL>
         {
-            /// <summary>The globally shared singleton instance of this split hot/cool data pool.</summary>
-            public static readonly Pool<HOT, COOL> Shared = new();
-            Pool() { }
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+            static readonly Core core = new();
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PieceName => Dev.Pool<HOT, COOL>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => ItemSize * Length + Unsafe.SizeOf<Pool<HOT, COOL>>();
+            /// <summary>The globally shared singleton instance of this split hot/cool data pool.</summary>
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
+            internal static readonly Core Shared = new();
 #endif
+            internal class Core : PoolBase<PoolMeta, HOT, COOL>
+            {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.Pool<HOT, COOL>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => ItemSize * Length;
+#endif
+            }
         }
 
         // 型によっては使わないジェネリッククラスのメソッドを拡張メソッドとすることでコードブロートを抑制
@@ -323,6 +347,9 @@ namespace Omochaya
             }
 
             // constructors
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            protected PoolCore() => Dev.PieceMonitorRegister(this);
+#endif
 
             // methods
 
@@ -351,7 +378,6 @@ namespace Omochaya
                         this.freeHead = -1;
                         oldCount = 0;
                     }
-                    Dev.PieceMonitorRegister(this);
                 }
                 newCount = ExpandArray(newCount);
                 Pool.Expand(ref this.nextFree, newCount);

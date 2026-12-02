@@ -155,7 +155,7 @@ namespace Omochaya.HiddenStory
             element.Q<Label>("Active").text = monitor.ActiveCount.ToString();
             element.Q<Label>("Worst").text = monitor.WorstCount.ToString();
             element.Q<Label>("Capacity").text = monitor.CapacityCount.ToString();
-            element.Q<Label>("Memory").text = monitor.TotalBytes == 0 ? "(ref)" : DevForEditor.FormatMemorySize(monitor.TotalBytes);
+            element.Q<Label>("Memory").text = monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : DevForEditor.FormatMemorySize(monitor.TotalBytes);
             element.Q<Label>("Name").text = monitor.PieceName;
             element.style.color = new StyleColor(0 < monitor.ActiveCount ? Color.white : Color.gray5);
         }

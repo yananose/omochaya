@@ -224,7 +224,7 @@ namespace Omochaya.HiddenStory
         static class Stock<S>
             where S : struct, IAsyncStateMachine
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
@@ -249,7 +249,7 @@ namespace Omochaya.HiddenStory
         static class Pool<S>
             where S : struct, IAsyncStateMachine
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else

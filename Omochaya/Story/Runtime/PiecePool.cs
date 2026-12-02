@@ -150,19 +150,21 @@ namespace Omochaya
 
         // 構造体配列によるプールの実装。index管理のためABA問題は使用する側で解決すること。
         /// <summary>A standard single-type instance pool managed through static shared access.</summary>
-        static class UnsafePool<T>
+        public static class UnsafePool<T>
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
 
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+            public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            internal static readonly Core Shared = new();
+            public static readonly Core Shared = new();
 #endif
-            internal class Core : UnsafePoolBase<UnsafePoolMeta, T>
+            public sealed class Core : UnsafePoolBase<UnsafePoolMeta, T>
             {
+                internal Core() {} // 外部では new させない
+
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -176,19 +178,21 @@ namespace Omochaya
 
         // 構造体配列によるプールの実装。ID管理のためABA問題は起きない。
         /// <summary>A standard single-type instance pool managed through static shared access.</summary>
-        public class Pool<T>
+        public static class Pool<T>
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
 
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+            public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            internal static readonly Core Shared = new();
+            public static readonly Core Shared = new();
 #endif
-            internal class Core : PoolBase<PoolMeta, T>
+            public sealed class Core : PoolBase<PoolMeta, T>
             {
+                internal Core() {} // 外部では new させない
+
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -201,19 +205,21 @@ namespace Omochaya
         }
 
         /// <summary>A split-data instance pool managing hot and cool data structures for enhanced cache efficiency.</summary>
-        public class Pool<HOT, COOL>
+        public static class Pool<HOT, COOL>
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
 
             /// <summary>The globally shared singleton instance of this split hot/cool data pool.</summary>
-            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+            public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
-            internal static readonly Core Shared = new();
+            public static readonly Core Shared = new();
 #endif
-            internal class Core : PoolBase<PoolMeta, HOT, COOL>
+            public sealed class Core : PoolBase<PoolMeta, HOT, COOL>
             {
+                internal Core() {} // 外部では new させない
+
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -538,7 +544,7 @@ namespace Omochaya
             /// <summary>Determines whether the specified identifier is valid within the underlying slot array.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
             public new bool IsValid(Pool.Id id)
-                => (uint)id.Index < this.Length && this.UnsafeGetSlot(id.Index).Meta.Age == id.Age;
+                => id.IsValid && (uint)id.Index < this.Length && this.UnsafeGetSlot(id.Index).Meta.Age == id.Age;
 
             /// <summary>Gets a reference to the element associated with the valid identifier.</summary>
             /// <remarks>

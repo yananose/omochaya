@@ -76,7 +76,10 @@ namespace Omochaya
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                     [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
-                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<T>() + Unsafe.SizeOf<MonoNode>()/* Nextのサイズ */;
+                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
+                        Unsafe.SizeOf<T>() +
+                        Unsafe.SizeOf<MonoNode>() + // Next のサイズ
+                        Unsafe.SizeOf<int>(); // Age のサイズ（パディングぶんは取れないけど...）
 #endif
                 }
 
@@ -107,7 +110,7 @@ namespace Omochaya
                         if (IsRefStruct<T>()) { return this.mono != null && this.mono.IsValid(this.id); }
 
                         // その他（プール）
-                        return Pool<T>.Shared.IsValid(this.id);
+                        return this.id.IsValid && Pool<T>.Shared.IsValid(this.id);
                     }
                 }
 
@@ -318,7 +321,9 @@ namespace Omochaya
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                     [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
-                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<T>() + Unsafe.SizeOf<MonoNode>()/* Nextのサイズ */;
+                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
+                        Unsafe.SizeOf<T>() +
+                        Unsafe.SizeOf<MonoNode>(); // Next のサイズ
 #endif
                 }
 
@@ -414,9 +419,9 @@ namespace Omochaya
 
 #endregion
 
-// ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
-
             }
+
+// ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 
             //--------------------------------------------------------------------------------------------
             // UnsafeHandle（型消去版・世代検証なし）
@@ -536,7 +541,10 @@ namespace Omochaya
             }
 
             public static void Register(Action<T> action)
-                => Cleaner<T>.action = action;
+            {
+                Dev.Assert(!IsStringBuilder && !IsResettable);
+                Cleaner<T>.action = action;
+            }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void Clean(T item)
@@ -557,13 +565,13 @@ namespace Omochaya
         static class BodyPool<T>
             where T : class, new()
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             internal static readonly Core Shared = new();
 #endif
-            internal class Core : PoolBase<PoolMeta, T>
+            internal sealed class Core : PoolBase<PoolMeta, T>
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public Pool.Id AllocAndEnsure()
@@ -588,7 +596,7 @@ namespace Omochaya
                 public override string PieceName => Dev.BodyPool<T>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override int TotalBytes => ItemSize * Length;
+                public override int TotalBytes => 0; // インスタンスのサイズが取れないので。
 #endif
             }
         }
@@ -596,13 +604,13 @@ namespace Omochaya
         static class UnsafeBodyPool<T>
             where T : class, new()
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（本番では Shared が参照されることはないハズ...要テスト！！！）
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static readonly Core core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             internal static readonly Core Shared = new();
 #endif
-            internal class Core : UnsafePoolBase<UnsafePoolMeta, T>
+            internal sealed class Core : UnsafePoolBase<UnsafePoolMeta, T>
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public int AllocAndEnsure()
@@ -627,7 +635,7 @@ namespace Omochaya
                 public override string PieceName => Dev.UnsafeBodyPool<T>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override int TotalBytes => ItemSize * Length;
+                public override int TotalBytes => 0; // インスタンスのサイズが取れないので。
 #endif
             }
         }
@@ -668,7 +676,7 @@ namespace Omochaya
                     if (IsDirect) { return this.item != null && Unsafe.As<INode>(this.item).IsValid(this.id); }
 
                     // その他のクラス（クラス配列）
-                    else { return BodyPool<T>.Shared.IsValid(this.id); }
+                    else { return this.id.IsValid && BodyPool<T>.Shared.IsValid(this.id); }
                 }
             }
 

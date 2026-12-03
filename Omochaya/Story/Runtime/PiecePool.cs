@@ -20,55 +20,6 @@ namespace Omochaya
         /// <summary>Provides global configurations, identifier structures, and capacity calculation utilities for the unified pooling system.</summary>
         public static class Pool
         {
-            /// <summary>Represents a unique identifier for a pooled resource, combining an array index and a generation age to ensure safe access.</summary>
-            // プール（構造体配列）のId。
-            // IndexとAgeを組み合わせて、IDの有効性を検証する。
-            // Idの割り当てと解放はPool.Coreを使用して行われる。
-            public readonly struct Id : IEquatable<Id>
-            {
-                // fields
-
-                /// <summary>The internal array index and validation generation age of this identifier.</summary>
-                public readonly int Index, Age;
-
-                // constructors
-
-                [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-                public Id(int index, int age) { this.Index = index; this.Age = age; }
-
-                // properties
-
-                /// <summary>Gets a value indicating whether this identifier is valid and assigned.</summary>
-                public readonly bool IsValid
-                {
-                    [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-                    get => this.Age != 0;
-                }
-
-                // methods
-
-                /// <summary>Determines whether this identifier matches the specified identifier.</summary>
-                public readonly bool Matches(Id a) => this.Index == a.Index && this.Age == a.Age;
-
-                // for collection（ユーザによる呼び出し禁止）
-
-                /// <summary>Don't touch! Only for system.</summary>
-                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public bool Equals(Id other) => Matches(other);
-
-                /// <summary>Don't touch! Only for system.</summary>
-                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override bool Equals(object obj) => obj is Id other && Equals(other);
-
-                /// <summary>Don't touch! Only for system.</summary>
-                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override int GetHashCode() => HashCode.Combine(Index, Age);
-            }
-
-            internal const int CREATE_LIMIT_SIZE = 1024 * 1;
-
-            internal const int EXPAND_LIMIT_SIZE = 1024 * 128;
-
             /// <summary>Expands the specified raw array to the exact capacity, logging a diagnostic warning upon resizing.</summary>
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
             public static void Expand<T>(ref T[] array, int count)
@@ -81,16 +32,6 @@ namespace Omochaya
                     System.Array.Resize(ref array, count);
                 }
             }
-
-            /// <summary>Calculates the optimal initial element capacity bounded by the specified memory limit threshold.</summary>
-            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-            public static int GetNeedCountAtCreate(int itemSize, int limit = CREATE_LIMIT_SIZE)
-                => Mathf.Clamp(limit / itemSize, 8, 32);
-
-            /// <summary>Calculates the optimal expanded element capacity scaled geometrically and bounded by the specified memory limit threshold.</summary>
-            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-            public static int GetNeedCountAtExpand(int count, int itemSize, int limit = EXPAND_LIMIT_SIZE)
-                => count + Mathf.Min(count, Mathf.Max(4, limit / itemSize));
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             static Action CleanUpForMonitor;
@@ -127,25 +68,6 @@ namespace Omochaya
             [System.Diagnostics.Conditional("DUMMY")] internal static void DumpOnFinish() {}
 
 #endif
-
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            [Obsolete("このメソッドは廃止されました。代わりに Expand(ref array, GetNeedCountAtCreate(Unsafe.SizeOf<T>())) を使用してください。", true)]
-            public static void Create<T>(ref T[] array)
-                => throw new NotSupportedException();
-
-            [Obsolete("このメソッドは廃止されました。代わりに Expand(ref array, GetNeedCountAtExpand(array.Length, Unsafe.SizeOf<T>())) を使用してください。", true)]
-            public static void Expand<T>(ref T[] array)
-                => throw new NotSupportedException();
-
-            [Obsolete("このメソッドは廃止されました。代わりに Expand(ref array, GetNeedCountAtCreate(itemSize, limit)) を使用してください。", true)]
-            public static void CreateBasedOnItemSize<T>(ref T[] array, int itemSize, int limit = CREATE_LIMIT_SIZE)
-                => throw new NotSupportedException();
-
-            [Obsolete("このメソッドは廃止されました。代わりに Expand(ref array, GetNeedCountAtExpand(array.Length, itemSize, limit)) を使用してください。", true)]
-            public static void ExpandBasedOnItemSize<T>(ref T[] array, int itemSize, int limit = EXPAND_LIMIT_SIZE)
-                => throw new NotSupportedException();
-#endif
-
         }
 
         // 構造体配列によるプールの実装。index管理のためABA問題は使用する側で解決すること。
@@ -241,7 +163,7 @@ namespace Omochaya
 
         /// <summary>Gets a reference to the metadata associated with the specified valid identifier.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ref M GetMeta<M, V>(this PoolBase<M, V> self, Pool.Id id)
+        public static ref M GetMeta<M, V>(this PoolBase<M, V> self, Id id)
             where M : struct, IPoolMeta
         {
             Dev.RuntimeAssert(self.IsValid(id));
@@ -261,7 +183,7 @@ namespace Omochaya
 
         /// <summary>Advances the generation age of the metadata associated with the specified identifier.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Reborn<M, V>(this PoolBase<M, V> self, Pool.Id id)
+        public static void Reborn<M, V>(this PoolBase<M, V> self, Id id)
             where M : struct, IPoolMeta
         {
             if (self.IsValid(id)) { self.UnsafeReborn(id.Index); }
@@ -269,9 +191,9 @@ namespace Omochaya
 
         /// <summary>Retrieves the current identifier for the raw index using its active generation age.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Pool.Id UnsafeGetId<M, V>(this PoolBase<M, V> self, int index)
+        public static Id UnsafeGetId<M, V>(this PoolBase<M, V> self, int index)
             where M : struct, IPoolMeta
-            => new Pool.Id(index, self.UnsafeGetMeta(index).Age);
+            => new(index, self.UnsafeGetMeta(index).Age);
 
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
@@ -306,8 +228,6 @@ namespace Omochaya
             int[] nextFree;
             int count = 1;
             int freeHead;
-            int createLimitSize = Pool.CREATE_LIMIT_SIZE;
-            int expandLimitSize = Pool.EXPAND_LIMIT_SIZE;
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             int useCount;
@@ -359,20 +279,19 @@ namespace Omochaya
 
             // methods
 
-            protected abstract int ExpandArray(int count);
-
-            [MethodImpl(MethodImplOptions.NoInlining)] // 派生クラスから呼ばれるのでコードブロート防止
-            protected int GetNeedCount(int itemSize)
-                => this.nextFree == null ?
-                    Pool.GetNeedCountAtCreate(itemSize, this.createLimitSize):
-                    Pool.GetNeedCountAtExpand(this.nextFree.Length, itemSize, this.expandLimitSize);
+            protected abstract void ExpandArray(int count);
 
             /// <summary>Expands the pool capacity to the specified count if it exceeds the current capacity.</summary>
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public void Expand(int newCount)
+            public void Expand(int newCount = 0)
             {
                 var oldCount = Length;
-                if (0 < newCount && newCount <= oldCount)
+                if (newCount == 0)
+                {
+                    if (oldCount == 1) { newCount = 4; } // 初期値:4
+                    else { newCount = oldCount * 2; } // 倍
+                }
+                else if (newCount <= oldCount)
                 {
                     Dev.LogWarning(string.Format(Messages.Warnings.ExpandOnly, oldCount, newCount));
                     return;
@@ -385,7 +304,7 @@ namespace Omochaya
                         oldCount = 0;
                     }
                 }
-                newCount = ExpandArray(newCount);
+                ExpandArray(newCount);
                 Pool.Expand(ref this.nextFree, newCount);
                 this.count = newCount;
                 for (var i = oldCount; i < newCount-1; ++i) { this.nextFree[i] = i + 1; }
@@ -396,7 +315,7 @@ namespace Omochaya
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
             internal int Alloc()
             {
-                if (this.freeHead == -1) { Expand(0); }
+                if (this.freeHead == -1) { Expand(); }
 
                 var index = this.freeHead;
                 this.freeHead = this.nextFree == null ? -1 : this.nextFree[index];
@@ -420,14 +339,6 @@ namespace Omochaya
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 this.useCount--;
 #endif
-            }
-
-            /// <summary>Configures the memory limit thresholds for initial creation and subsequent expansions of the pool capacity.</summary>
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Custom(int createLimitSize = Pool.CREATE_LIMIT_SIZE, int expandLimitSize = Pool.EXPAND_LIMIT_SIZE)
-            {
-                this.createLimitSize = createLimitSize;
-                this.expandLimitSize = expandLimitSize;
             }
         }
 
@@ -459,13 +370,11 @@ namespace Omochaya
             // methods
 
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            protected override int ExpandArray(int count)
+            protected override void ExpandArray(int count)
             {
-                if (count <= 0) { count = GetNeedCount(ItemSize); }
                 var copy = this.array == null;
                 Pool.Expand(ref this.array, count);
                 if (copy) { this.array[0] = this.origin; this.origin = default; }
-                return count;
             }
 
             /// <summary>Releases the slot at the raw index back to the pool without identifier validation.</summary>
@@ -515,17 +424,17 @@ namespace Omochaya
         {
             /// <summary>Allocates an empty slot from the pool and returns its unique identifier.</summary>
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public new Pool.Id Alloc()
+            public new Id Alloc()
             {
                 var index = base.Alloc();
                 ref var meta = ref this.UnsafeGetSlot(index).Meta;
                 if (meta.Age == 0) { meta.Age = 1; }
-                return new Pool.Id(index, meta.Age);
+                return new(index, meta.Age);
             }
 
             // /// <summary>Safely releases the slot associated with the specified identifier back to the pool.</summary>
             // // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            // public void Free(Pool.Id id)
+            // public void Free(Id id)
             // {
             //     if (IsValid(id)) { UnsafeFree(id.Index); }
             // }
@@ -543,7 +452,7 @@ namespace Omochaya
 
             /// <summary>Determines whether the specified identifier is valid within the underlying slot array.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-            public new bool IsValid(Pool.Id id)
+            public new bool IsValid(Id id)
                 => id.IsValid && (uint)id.Index < this.Length && this.UnsafeGetSlot(id.Index).Meta.Age == id.Age;
 
             /// <summary>Gets a reference to the element associated with the valid identifier.</summary>
@@ -568,7 +477,7 @@ namespace Omochaya
             /// </code>
             /// </example>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-            public ref V Get(Pool.Id id)
+            public ref V Get(Id id)
             {
                 Dev.RuntimeAssert(IsValid(id));
                 return ref UnsafeGet(id.Index);
@@ -576,7 +485,7 @@ namespace Omochaya
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             [Obsolete("このメソッドは廃止されました。代わりに Get(Alloc()) = value を使用してください。", true)]
-            public Pool.Id Alloc(in V value)
+            public Id Alloc(in V value)
                 => throw new NotSupportedException();
 #endif
         }
@@ -601,13 +510,12 @@ namespace Omochaya
             // methods
 
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            protected override int ExpandArray(int count)
+            protected override void ExpandArray(int count)
             {
-                count = base.ExpandArray(count);
+                base.ExpandArray(count);
                 var copy = this.array == null;
                 Pool.Expand(ref this.array, count);
                 if (copy) { this.array[0] = this.origin; this.origin = default; }
-                return count;
             }
 
             /// <summary>Releases the slot at the raw index without validation, resetting its hot and cool data.</summary>
@@ -641,7 +549,7 @@ namespace Omochaya
             /// </code>
             /// </example>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-            public new ref HOT Get(Pool.Id id)
+            public new ref HOT Get(Id id)
             {
                 Dev.RuntimeAssert(IsValid(id));
                 return ref UnsafeGet(id.Index);
@@ -697,7 +605,7 @@ namespace Omochaya
             /// </code>
             /// </example>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-            public ref COOL Get2(Pool.Id id) => ref base.Get(id);
+            public ref COOL Get2(Id id) => ref base.Get(id);
 
             /// <summary>Gets a direct reference to the cool data associated at the raw index without identifier validation.</summary>
             /// <remarks>
@@ -725,7 +633,7 @@ namespace Omochaya
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             [Obsolete("このメソッドは廃止されました。代わりに var id = Alloc(); Get(id) = hot; Get2(id) = cool; を使用してください。", true)]
-            public Pool.Id Alloc(in HOT hot, in COOL cool)
+            public Id Alloc(in HOT hot, in COOL cool)
                 => throw new NotSupportedException();
 #endif
 

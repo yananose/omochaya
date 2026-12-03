@@ -20,11 +20,11 @@ namespace Omochaya
     {
         public interface IUnsafeNode { void UnsafeFree(int index); }
 
-        public interface INode : IUnsafeNode { bool IsValid(Pool.Id id); }
+        public interface INode : IUnsafeNode { bool IsValid(Id id); }
 
         // 型が確定する場合
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Free<T>(this T self, Pool.Id id)
+        public static void Free<T>(this T self, Id id)
             where T : class, INode
         {
             if (!self.IsValid(id)) { return; }
@@ -33,7 +33,7 @@ namespace Omochaya
 
         // 型が確定しない場合
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Free(this INode self, Pool.Id id)
+        public static void Free(this INode self, Id id)
         {
             if (!self.IsValid(id)) { return; }
             self.UnsafeFree(id.Index);
@@ -41,6 +41,48 @@ namespace Omochaya
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool IsRefStruct<T>() => RuntimeHelpers.IsReferenceOrContainsReferences<T>() && typeof(T).IsValueType;
+
+        /// <summary></summary>
+        public readonly struct Id : IEquatable<Id>
+        {
+            // fields
+
+            /// <summary>The internal array index and validation generation age of this identifier.</summary>
+            public readonly int Index, Age;
+
+            // constructors
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            public Id(int index, int age) { this.Index = index; this.Age = age; }
+
+            // properties
+
+            /// <summary>Gets a value indicating whether this identifier is valid and assigned.</summary>
+            public readonly bool IsValid
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+                get => this.Age != 0;
+            }
+
+            // methods
+
+            /// <summary>Determines whether this identifier matches the specified identifier.</summary>
+            public readonly bool Matches(Id a) => this.Index == a.Index && this.Age == a.Age;
+
+            // for collection（ユーザによる呼び出し禁止）
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public bool Equals(Id other) => Matches(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override bool Equals(object obj) => obj is Id other && Equals(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override int GetHashCode() => HashCode.Combine(Index, Age);
+        }
 
         //--------------------------------------------------------------------------------------------
         // スロットとして扱う
@@ -72,7 +114,7 @@ namespace Omochaya
                     public int Age { get; set; }
 
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                    public bool IsValid(Pool.Id id) => id.Age == this.Age;
+                    public bool IsValid(Id id) => id.Age == this.Age;
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                     [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
@@ -85,7 +127,7 @@ namespace Omochaya
 
                 // fields (16 Bytes)
                 readonly MonoNode mono;
-                readonly Pool.Id id;
+                readonly Id id;
 
                 // properties
                 public bool IsEmpty
@@ -116,7 +158,7 @@ namespace Omochaya
 
                 // constructors
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                Handle(MonoNode mono, Pool.Id id)
+                Handle(MonoNode mono, Id id)
                 {
                     this.mono = mono;
                     this.id = id;
@@ -205,7 +247,7 @@ namespace Omochaya
             {
                 // fields (16 Bytes)
                 readonly INode node;
-                readonly Pool.Id id;
+                readonly Id id;
 
                 // properties
                 public bool IsEmpty
@@ -222,7 +264,7 @@ namespace Omochaya
 
                 // constructors
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                Handle(INode node, Pool.Id id)
+                Handle(INode node, Id id)
                 {
                     this.node = node;
                     this.id = id;
@@ -574,7 +616,7 @@ namespace Omochaya
             internal sealed class Core : PoolBase<PoolMeta, T>
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                public Pool.Id AllocAndEnsure()
+                public Id AllocAndEnsure()
                 {
                     var id = Alloc();
                     ref var item = ref UnsafeGet(id.Index);
@@ -651,7 +693,7 @@ namespace Omochaya
 
             // fields (16 Bytes)
             readonly T item;
-            readonly Pool.Id id;
+            readonly Id id;
 
             // properties
             public bool IsEmpty
@@ -682,7 +724,7 @@ namespace Omochaya
 
             // constructors
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            Handle(T node, Pool.Id id)
+            Handle(T node, Id id)
             {
                 this.item = node;
                 this.id = id;
@@ -767,7 +809,7 @@ namespace Omochaya
         {
             // fields (16 Bytes)
             readonly INode node;
-            readonly Pool.Id id;
+            readonly Id id;
 
             // properties
             public bool IsEmpty
@@ -784,7 +826,7 @@ namespace Omochaya
 
             // constructors
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            Handle(INode pool, Pool.Id id)
+            Handle(INode pool, Id id)
             {
                 this.node = pool;
                 this.id = id;

@@ -277,7 +277,6 @@ namespace OmochayaTests
             }
 
             // ローカル関数としてテスト用タスクを定義
-            [Story.Capacity(8)]
             async Story.Task AwaitTestTask()
             {
                 // 0.1秒のTweenをawait

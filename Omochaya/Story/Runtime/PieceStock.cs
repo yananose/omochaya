@@ -1,0 +1,257 @@
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="PieceStock.cs" company="Omochaya">
+//   Copyright (c) 2026 Omochaya. All rights reserved.
+//   Licensed under the MIT License. See LICENSE in the project root for license information.
+// </copyright>
+// <summary>
+// 
+// 
+// </summary>
+// --------------------------------------------------------------------------------------------------------------------
+namespace Omochaya
+{
+    using System.Runtime.CompilerServices;
+    using UnityEngine;
+    using HiddenStory;
+
+    public static partial class Piece
+    {
+        public interface IResettable { void Reset(); }
+        public interface IExistable { int Age { get; set; } }
+        public interface IStockable<T> where T : class { T Next { get; set; } } // Stock使用可能
+        public interface IUnsafeHandleable<T> : IStockable<T>, IUnsafeNode where T : class { } // UnsafeHandle使用可能（世代管理なし）
+        public interface IHandleable<T> : IUnsafeHandleable<T>, INode, IExistable where T : class { } // Handle使用可能（世代管理あり）
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void UnsafeFree<T>(this T self) // T は厳密であること！
+            where T : class, IStockable<T>, new()
+            => Stock<T>.Return(self);
+
+        public static class Stock<T>
+            where T : class, new()
+        {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static StockBase<T> core;
+            internal static StockBase<T> Shared
+            {
+                [MethodImpl(MethodImplOptions.NoInlining)] get => core;
+                [MethodImpl(MethodImplOptions.NoInlining)] private set => core = value;
+            }
+#else
+            internal static readonly StockBase<T> Shared;
+#endif
+            static Stock()
+            {
+                if (typeof(IHandleable<T>).IsAssignableFrom(typeof(T))) { Shared = new HandleableStock(); }
+                else if (StockBase<T>.IsStockable) { Shared = new SimpleStock(); }
+            }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
+            public static T Rent()
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                return Shared.Rent();
+            }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
+            public static T Rent(out int age)
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                return Shared.Rent(out age);
+            }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
+            public static void Return(T item)
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Shared.Return(item);
+            }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            [MethodImpl(MethodImplOptions.NoInlining)]
+#else
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#endif
+            public static void Clear()
+            {
+                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Shared.Clear();
+            }
+
+            sealed class SimpleStock : StockBase<T>
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override T Create() => new();
+            }
+
+            sealed class HandleableStock : StockBase<T>
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override T Create() => new();
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public override T Rent(out int age)
+                {
+                    var item = RentInternal();
+                    // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
+                    var real = Unsafe.As<IHandleable<T>>(item);
+                    age = real.Age;
+                    return item;
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override void OnRentCore(T item)
+                {
+                    // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
+                    base.OnRentCore(item);
+                    var real = Unsafe.As<IHandleable<T>>(item);
+                    if (real.Age == 0) { real.Age = 1; }
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override void ReturnCore(T item)
+                {
+                    // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
+                    var real = Unsafe.As<IHandleable<T>>(item);
+                    if (++real.Age == 0) { real.Age = 1; }
+                    base.ReturnCore(item);
+                }
+            }
+        }
+
+        public abstract class StockBase<T>
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            : IPieceMonitorForDebug
+#endif
+            where T : class
+        {
+            static readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
+            public static readonly bool IsStockable = typeof(IStockable<T>).IsAssignableFrom(typeof(T));
+
+            // fields
+            T node;
+
+            // construcors
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            public StockBase() => Dev.PieceMonitorRegister(this);
+#endif
+
+            // methods
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public virtual T Rent() => RentInternal();
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public virtual T Rent(out int age)
+            {
+                age = default;
+                return RentInternal();
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public virtual void Return(T item) => ReturnInternal(item);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public virtual void Clear() => ClearInternal();
+
+            protected bool TryPop(out T item)
+            {
+                if (this.node == null)
+                {
+                    item = default;
+                    return false;
+                }
+                Dev.Assert(IsStockable);
+                var node = Unsafe.As<IStockable<T>>(this.node);
+                var next = node.Next;
+                node.Next = default;
+                item = this.node;
+                this.node = next;
+                return true;
+            }
+            protected void Push(T item)
+            {
+                Dev.Assert(IsStockable);
+                var node = Unsafe.As<IStockable<T>>(item);
+                Dev.Assert(node.Next == null && this.node != node, "二重返却または不正なReturnです");
+                node.Next = this.node;
+                this.node = item;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            protected void ClearInternal() => this.node = null;
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            protected T RentInternal()
+            {
+                if (!TryPop(out var item)) { item = Create(); }
+                OnRentCore(item);
+                return item;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            protected virtual void OnRentCore(T item)
+            {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                OnRentForDebug();
+#endif
+            }
+
+            protected abstract T Create();
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            protected void ReturnInternal(T item)
+            {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                OnReturnForDebug();
+#endif
+                if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); }
+                ReturnCore(item);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            protected virtual void ReturnCore(T item)
+                => Push(item);
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            // fields
+            int useCount;
+            int worstCount;
+
+            // methods
+            protected void OnRentForDebug() => this.worstCount = Mathf.Max(this.worstCount, ++this.useCount);
+            protected void OnReturnForDebug() => this.useCount--;
+
+            protected int Capacity => this.worstCount;
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            int IPieceMonitorForDebug.ActiveCount => this.useCount;
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            int IPieceMonitorForDebug.WorstCount => this.worstCount;
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            int IPieceMonitorForDebug.CapacityCount => Capacity;
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public virtual string PieceName => Dev.Stock<T>.Name;
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public virtual int TotalBytes => Dev.Type<T>.Size * Capacity;
+#endif
+        }
+    }
+}

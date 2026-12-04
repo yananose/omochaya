@@ -14,8 +14,6 @@
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 namespace Omochaya.HiddenStory
 {
-    using System.Runtime.CompilerServices;
-
     // interfaces
 
     interface ITaskTop
@@ -39,7 +37,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public bool CheckInvalid() => Index < 0;
+        public readonly bool CheckInvalid() => Index < 0;
     }
 
     struct ManualTaskTop : ITaskTop
@@ -56,17 +54,17 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public bool CheckInvalid()
+        public readonly bool CheckInvalid()
         {
             var topIndex = Index;
             if (topIndex < 0) { return true; }
 
-            if (Caller.IsEmpty)
-            {
-                var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
-                if (!pool.UnsafeGet(topIndex).ShouldCancel) { return false; } // 完全に未使用ならここで ShouldCancel をチェック。未使用なのでチェインにはなってない。
-            }
-            else if (Caller.IsValid) { return false; } // 一度でも MoveNext されていれば ShouldCancel は次の MoveNext でチェックする。仮に放置されても呼び出したタスクが消えれば消える
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            ref var info = ref pool.UnsafeGet(topIndex);
+            if (info.WillCancel) { } // キャンセル予約されてる
+            else if (info.IsPinned) { return false; } // Keepされている
+            else if (info.IsOwnerDestroyd) { } // オーナーが設定されていて破壊さている
+            else if (Caller.IsValid) { return false; } // 呼び出しタスクが有効
 
             // 消えるべきものが消えるだけ。必要経費
             TaskManager.Shared.UnsafeCancelManualChain(topIndex);
@@ -108,30 +106,20 @@ namespace Omochaya.HiddenStory
 
         // methods
 
-        internal void Expand(int count) => Story.Pool.Expand(ref this.tops, count);
+        internal void Expand(int count) => Piece.Pool.Expand(ref this.tops, count);
 
         internal int Add(int index)
         {
             var count = this.count;
-            if (this.tops == null)
-            {
-                Story.Pool.Expand(
-                    ref this.tops,
-                    Story.Pool.GetNeedCountAtCreate(Unsafe.SizeOf<T>()));
-            }
+            if (this.tops == null) { Piece.Pool.Expand(ref this.tops, 32); }
             else if (0 < count && this.tops[count - 1].Index == -1) { count--; } // 最後が空いてたら入れる（頻度次第だが後で詰め直すよりここで判定したほうがマシなはず）
-            else if (count == this.tops.Length)
-            {
-                Story.Pool.Expand(
-                    ref this.tops,
-                    Story.Pool.GetNeedCountAtExpand(count, Unsafe.SizeOf<T>()));
-            }
+            else if (count == this.tops.Length) { Piece.Pool.Expand(ref this.tops, count * 2); }
             this.tops[count] = new T { Index = index };
             this.count = count + 1;
             return count | this.type;
         }
 
-        internal ref T Get(int offset) => ref this.tops[offset & ~TaskManager.BAND_TYPE_MASK];
+        internal readonly ref T Get(int offset) => ref this.tops[offset & ~TaskManager.BAND_TYPE_MASK];
 
         internal void Compact()
         {
@@ -141,11 +129,11 @@ namespace Omochaya.HiddenStory
             while (rawOffset < end)
             {
                 if (this.tops[rawOffset].CheckInvalid()) { break; }
-                else { rawOffset++; }
+                rawOffset++;
             }
 
             // 詰める
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             for (var i=rawOffset+1; i<end; ++i)
             {
                 var top = this.tops[i];
@@ -154,6 +142,17 @@ namespace Omochaya.HiddenStory
                 pool.UnsafeGet(index).Offset = rawOffset | Type;
                 this.tops[rawOffset++] = top;
             }
+
+            // ManualBand でタスクが追加される可能性がある（配列拡張もあり得るが情報の受け渡しはうまく行ってるはず）
+            for (var i=end; i<Count; ++i)
+            {
+                var top = this.tops[i];
+                var index = top.Index;
+                // if (top.CheckInvalid()) { continue; } // 新規追加タスクのチェックは次回行う
+                pool.UnsafeGet(index).Offset = rawOffset | Type;
+                this.tops[rawOffset++] = top;
+            }
+
             this.count = rawOffset;
         }
     }

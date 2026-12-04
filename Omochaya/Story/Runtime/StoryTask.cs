@@ -32,11 +32,26 @@ namespace Omochaya
     ・手動タスクは任意のタイミングで MoveNext や foreach 等で実行する。
     ・タスクAがタスクBをawaitするとタスクAの代わりにタスクBが実行されるようになる。タスクBが終了するとタスクAが実行されるようになる。
 
+    【動作イメージ】（追加）
+    ・タスクは複数の配列（ManualBand と複数の AutoBand）で管理される。
+    ・生成されたタスクは ManualBand に入る。
+    ・タスクをStartすると AutoBand に移動する。
+    ・タスク内で他のタスクを await すると、Band内の位置を await したタスクに譲り、自身は await したタスクにリンクでつながる
+    ・AutoBand に配置されたタスクは毎フレーム MoveNext され、終了するとリンクにつながったタスクに位置を譲る。（譲られたタスクはすぐに MoveNext する）
+    ・ManualBand のタスクは手動で MoveNext できる。
+    ・ManualBand のタスクはどのタスクに MoveNext されたかを持っている。誰からもされてない場合は自身を生成したタスクを持つ。明示的に設定（By）することもできる。
+    ・ManualBand のタスクは自身を MoveNext（あるいは生成 or By）したタスクが終了していれば終了する。（毎フレームポーリング）
+    ・AutoBand のタスクはオーナーとしてコンポーネントを持っており、オーナーが破棄されていたら終了する。（自身の MoveNext を処理する前）
+    ・ManualBand のタスクもオーナーが設定されていれば、毎フレームとMoveNext前にオーナーを確認し破棄されていれば終了する。
+    ・オーナーはタスクの Start 時あるいは任意のタイミングで設定（At）できる。ただし、一度オーナーが設定されたタスクに対して再設定することはできない。
+    ・オーナーを設定しようとしたタスクが他のタスクを await していた場合、そのタスクにオーナーが設定されていなければ同じオーナーを設定する。
+    ・タスク外で生成されたタスクはそのままだと次のフレームに削除される。他の状況も含め削除されて都合が悪い場合は Keep すること。
+    ・Keep した場合はタスクの破棄に責任を持つこと（Start、Await、MoveNext、Stop、By、At、タスクを最後まで実行する、のいずれかが必要）。
+
     【注意点】
     ・メインスレッド限定。
     ・他の非同期タスクで await Story.Task することはできない。
-    ・Story.Task で他の非同期タスクを await することはできない。await できるのは Story.Task, Story.Yield系、Story.Void のみ。
-    ・Story.Task 外で Start する場合はコンポーネントを owner として指定する必要がある。
+    ・Story.Task で他の非同期タスクを await することはできない。await できるのは Story.Task, Story.Yield系、Story.WarmupByAwait、Story.Void のみ。
     ・await されたタスク及び Start したタスクを await することはできない。 待つ場合は while (task.IsValid) { await Story.Yield; } すること。なお、結果を受け取ることはできない。
     ・await が終了したタスクから結果を受け取ることはできない。
     ・高速化のため、可能であれば owner に指定するコンポーネントは ITaskOwner インターフェイスを実装すること。Story.TaskBehaviour を継承してもよい。
@@ -123,23 +138,33 @@ namespace Omochaya
         public static void BandUpdate(int bandNo) => TaskManager.Shared.BandUpdate(bandNo);
 
         /// <summary>A globally accessible token to await a single-frame yield.</summary>
-        public static YieldCore Yield => new(0);
+        public static AwaitYield Yield => new(0);
 
         /// <summary>A globally accessible token to await a late-frame yield.</summary>
-        public static YieldCore YieldLate => new(1);
+        public static AwaitYield YieldLate => new(1);
 
         /// <summary>A globally accessible token to await a fixed-frame yield.</summary>
-        public static YieldCore YieldFixed => new(2);
+        public static AwaitYield YieldFixed => new(2);
 
         /// <summary>A globally accessible token to await a same-frame yield.</summary>
-        public static YieldCore YieldSame => new(TaskManager.SAME_BAND);
+        public static AwaitYield YieldSame => new(TaskManager.SAME_BAND);
 
         /// <summary>Creates a custom yield token bound to a specific execution band index.</summary>
-        public static YieldCore YieldNo(int bandNo) => new(bandNo);
+        public static AwaitYield YieldNo(int bandNo) => new(bandNo);
+
+        /// <summary></summary>
+        public static AwaitWarmup WarmupByAwait(int count) => new(count);
 
         // 即返却（await しない async メソッドの遅延実行用）
         /// <summary>A globally accessible token to await an immediate void or finished state.</summary>
-        public static VoidCore Void => default;
+        public static AwaitVoid Void => default;
+
+        /// <summary></summary>
+        public static Component RunningOwner
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => TaskManager.Shared.GetRunningInfo().Owner;
+        }
 
         /// <summary>Determines whether the last awaited task completed successfully and returned a valid result.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -171,7 +196,7 @@ namespace Omochaya
             // fields
 
             /// <summary>The unique pool identifier of this task.</summary>
-            public readonly Pool.Id Id;
+            public readonly Piece.Id Id;
 
             // properties
 
@@ -186,7 +211,7 @@ namespace Omochaya
             public bool IsValid
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => !IsEmpty && Pool<TaskInfo, TaskInfo2>.Shared.IsValid(this.Id);
+                get => !IsEmpty && Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(this.Id);
             }
 
             /// <summary>Gets a value indicating whether this task is marked or requested for cancellation.</summary>
@@ -198,7 +223,7 @@ namespace Omochaya
 
             // constructors
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public Task(Pool.Id id)
+            public Task(Piece.Id id)
             {
                 this.Id = id;
             }
@@ -209,7 +234,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool Start(Component owner)
             {
-                Keep(owner);
+                At(owner);
                 return Start();
             }
 
@@ -225,28 +250,47 @@ namespace Omochaya
                 TaskManager.Shared.Free(this);
             }
 
-            /// <summary>Anchors the task to a specific owner component to govern its lifecycle.</summary>
+            /// <summary></summary>
+            // どのタスクが実行するか。デフォルトでは生成タスクが入っており、MoveNext時に上書きされる。該当タスクが無効になると自身も終了する
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Keep(Component owner)
+            public Task By(Task caller)
             {
-                if (IsValid) { this.Info().Keep(owner); }
+                if (IsValid) { TaskManager.Shared.By(this, caller); }
                 else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                return this;
             }
 
-            /// <summary>Anchors the task to the currently running task's owner component.</summary>
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public Task By<R>(Task<R> caller) => By(caller.Raw);
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する。合わせて起動タスクを解除する。基本的にStartやawaitの直前に実行する
+            public Task At(Component owner)
+            {
+                if (IsValid) { TaskManager.Shared.At(this, owner); }
+                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                return this;
+            }
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する
+            public Task SetOwner(Component owner)
+            {
+                if (IsValid) { TaskManager.Shared.SyncOwner(this, owner); }
+                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                return this;
+            }
+
+            /// <summary>Anchors the task to a specific owner component to govern its lifecycle.</summary>
+            // 実行までコンポーネントや他のタスクに依存した終了がなくなる
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep()
             {
-                Dev.Assert(TaskManager.Shared.IsRunningValid);
-                Keep(TaskManager.Shared.GetRunningInfo().Owner);
-            }
-
-            /// <summary>The await version of the method that anchors the task to a specific owner component to govern its lifecycle.</summary>
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public Task At(Component owner)
-            {
-                Keep(owner);
-                return this;
+                if (IsValid) { TaskManager.Shared.Keep(this); }
+                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
             }
 
             /// <summary>Drives the task state machine forward manually by one step.</summary>
@@ -263,13 +307,13 @@ namespace Omochaya
 
             /// <summary>Creates a task handle directly from a raw pool index without validation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static Task UnsafeCreate(int index) => new Task(Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(index));
+            public static Task UnsafeCreate(int index) => new(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(index));
 
             // for awaiter（利用者による呼び出し禁止）
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public Awaiter GetAwaiter() => new Awaiter(this);
+            public Awaiter GetAwaiter() => new(this);
 
             // for collection（利用者による呼び出し禁止）
 
@@ -289,7 +333,7 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public TaskEnumerator GetEnumerator() => new TaskEnumerator(this);
+            public TaskEnumerator GetEnumerator() => new(this);
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             /// <summary>Returns a string that represents the current task status and identification.</summary>
@@ -309,8 +353,15 @@ namespace Omochaya
 
             // properties
 
+            /// <summary></summary>
+            internal Task Raw
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get => this.rawTask;
+            }
+
             /// <summary>The unique pool identifier of this task.</summary>
-            public Pool.Id Id
+            public Piece.Id Id
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 get => this.rawTask.Id;
@@ -358,21 +409,33 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Stop() => this.rawTask.Stop();
 
-            /// <summary>Anchors the task to a specific owner component to govern its lifecycle.</summary>
+            /// <summary></summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Keep(Component owner) => this.rawTask.Keep(owner);
+            public Task<R> By(Task caller)
+            {
+                this.rawTask.By(caller);
+                return this;
+            }
 
-            /// <summary>Anchors the task to the currently running task's owner component.</summary>
+            /// <summary></summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Keep() => this.rawTask.Keep();
+            public Task<R> By<R2>(Task<R2> caller)
+            {
+                this.rawTask.By(caller.Raw);
+                return this;
+            }
 
-            /// <summary>The await version of the method that anchors the task to a specific owner component to govern its lifecycle.</summary>
+            /// <summary></summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task<R> At(Component owner)
             {
-                this.rawTask.Keep(owner);
+                this.rawTask.At(owner);
                 return this;
             }
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Keep() => this.rawTask.Keep();
 
             /// <summary>Drives the task state machine forward manually by one step.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -382,15 +445,11 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool Matches(Task<R> a) => this.rawTask.Matches(a.rawTask);
 
-            /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this task.</summary>
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Warmup(int count = 0) => this.rawTask.Warmup(count);
-
             // for awaiter（利用者による呼び出し禁止）
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public Awaiter<R> GetAwaiter() => new Awaiter<R>(this.rawTask);
+            public Awaiter<R> GetAwaiter() => new(this.rawTask);
 
             // for collection（利用者による呼び出し禁止）
 
@@ -515,7 +574,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ref TaskInfo Info(this Story.Task self)
         {
-            if (Story.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(self.Id.Index); }
+            if (Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(self.Id.Index); }
             else { return ref TaskInfo.Invalid; }
         }
 
@@ -524,7 +583,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ref TaskInfo2 Info2(this Story.Task self)
         {
-            if (Story.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(self.Id.Index); }
+            if (Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(self.Id)) { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(self.Id.Index); }
             else { return ref TaskInfo2.Invalid; }
         }
     }
@@ -663,7 +722,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public Component Owner => this.owner;
+        public readonly Component Owner => this.owner;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -675,15 +734,27 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly bool ShouldCancel // 偽装nullチェック
+        public readonly bool ShouldCancel // 終了すべきか
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
                 if (WillCancel) { return true; }
                 if (IsPinned) { return false; }
+                return IsOwnerDestroyd;
+            }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public readonly bool IsOwnerDestroyd
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get
+            {
+                if (this.owner is null) { return false; } // 未設定（自動タスクは設定されているはず。手動タスクはなくてもいい（ゾンビ化は起動タスクが阻止する）ので）
                 if (IsFastOwner) { return ((Story.ITaskOwner)this.owner).IsDestroyed; }
-                return this.owner == null;
+                return this.owner == null; // 偽装nullチェック
             }
         }
 
@@ -715,12 +786,21 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Keep(Component owner)
+        public void SetOwner(Component owner)
         {
-            Dev.Assert(!(owner is null), Messages.Exceptions.OwnerCannotBeNull);
             this.owner = owner;
             IsFastOwner = owner is Story.ITaskOwner;
             IsPinned = false; // ピン留めを外してオーナー依存に戻す
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Keep()
+        {
+            Dev.Assert(this.owner is null, "オーナー設定済みのタスクはキープできない");
+            Dev.Assert(!IsStarted, "起動済みのタスクはキープできない");
+            IsPinned = true;
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -744,12 +824,12 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Warmup(int count) => this.stateMachine.Warmup(count);
+        public readonly void Warmup(int count) => this.stateMachine.Warmup(count);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-        public StringBuilder GetMethodName(StringBuilder sb) => Dev.ToString(sb, this.stateMachine.pool);
+        public StringBuilder GetMethodName(StringBuilder sb) => sb.Append(this.stateMachine.Name);
         public string GetMethodName() => GetMethodName(new StringBuilder()).ToString();
 #else
         public string GetMethodName() => string.Empty;
@@ -779,7 +859,7 @@ namespace Omochaya.HiddenStory
         }
 
         // fields
-        Story.PoolMemory extra;
+        Piece.Ref.Handle extra;
         public int Prev; // 子タスクの方向
         public int Next; // 親タスクの方向
         Flags flags;
@@ -869,8 +949,11 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Free()
         {
-            this.extra.Free();
-            this.extra = default;
+            if (!this.extra.IsEmpty)
+            {
+                this.extra.Free();
+                this.extra = default;
+            }
         }
 
         // extra
@@ -880,7 +963,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ref E GetExtra<E>()
         {
-            if (!this.extra.IsValid) { this.extra = Story.PoolMemory.Alloc<E>(); }
+            if (this.extra.IsEmpty) { this.extra = Piece.Ref.Handle.Alloc<E>(); }
             return ref this.extra.Get<E>();
         }
     }

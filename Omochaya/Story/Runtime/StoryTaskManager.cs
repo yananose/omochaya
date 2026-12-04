@@ -52,7 +52,7 @@ namespace Omochaya.HiddenStory
         int updateOffset;
         int runningIndex = INVALID_INDEX;
         Exception runningException = null;
-        Story.PoolMemory runningResult;
+        Piece.Ref.Handle runningResult;
         internal int LastAwaitBandNo; // 一番最後に設定された type。タスクが終了したときは参照しない。つまりゴミを気にする必要はない。
         internal bool HasValidResult;
         Story.CancelMode defaultCancelMode;
@@ -128,9 +128,10 @@ namespace Omochaya.HiddenStory
         internal Story.Task Entry(in StateMachine stateMachine) // TaskMethodBuilder からのみ呼ばれる
         {
             TryCustom();
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var id = pool.Alloc();
             var offset = this.manualBand.Add(id.Index);
+            if (IsRunningValid) { this.manualBand[offset].Caller = new(pool.UnsafeGetId(this.runningIndex)); } // タスク内で生成されたタスクはそのタスクが死ぬまで消えない
             pool.UnsafeGet(id.Index).Entry(in stateMachine, offset, this.defaultCancelMode);
             pool.UnsafeGet2(id.Index).Entry(id.Index);
             FrameCheck();
@@ -169,7 +170,7 @@ namespace Omochaya.HiddenStory
             }
 
             // info
-            Story.Pool<TaskInfo, TaskInfo2>.Shared.Expand(taskCount);
+            Piece.Pool<TaskInfo, TaskInfo2>.Shared.Expand(taskCount);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -179,17 +180,94 @@ namespace Omochaya.HiddenStory
         internal ref TaskInfo GetRunningInfo()
         {
             if (runningIndex == INVALID_INDEX) { return ref TaskInfo.Invalid; }
-            else { return ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(runningIndex); }
+            else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(runningIndex); }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal ref TaskInfo2 GetRunningInfo2()
         {
             if (runningIndex == INVALID_INDEX) { return ref TaskInfo2.Invalid; }
-            else { return ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(runningIndex); }
+            else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(runningIndex); }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void WarmupRunning(int count)
+        {
+            Dev.Assert(runningIndex != INVALID_INDEX);
+            Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(runningIndex).Warmup(count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void By(Story.Task task, Story.Task caller)
+        {
+            Dev.Assert(caller.IsValid, "無効なタスクは指定できません");
+            ref var info = ref task.Info();
+            var offset = info.Offset;
+            // if (offset == INVALID_OFFSET) { return; }
+            // if ((offset & BAND_TYPE_MASK) != BAND_TYPE_MANUAL) { return; }
+            if (this.manualBand.Count <= (uint)offset) { return; } // まとめて判定
+            this.manualBand[offset].Caller = caller;
+            info.IsPinned = false; // ピン留めは外す！
+        }
+
+        internal void SyncOwner(Story.Task task, Component owner)
+        {
+            ref var info = ref task.Info();
+            if (!info.IsTop && info.Owner is not null)
+            {
+                Dev.LogException(new("await中にオーナーの変更はできません"));
+                return;
+            }
+
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            var index = task.Id.Index;
+
+            // 自身から子方向へオーナー未設定の連続したタスクに同じオーナーを設定する（自身がtopならオーナー変更も受け付ける）
+Dev.LoopBreak.Init();
+            while (true)
+            {
+Dev.LoopBreak.Check(info.GetMethodName());
+                info.SetOwner(owner);
+                if (info.IsTop) { return; }
+                index = pool.UnsafeGet2(index).Prev;
+                Dev.Assert(index != INVALID_INDEX);
+                info = ref pool.UnsafeGet(index);
+                if (info.Owner is not null) { return; }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void RunningTaskSyncOwner(Component owner)
+        {
+            Dev.Assert(owner != null);
+            if (IsRunningValid)
+            {
+                SyncOwner(new(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(runningIndex)), owner);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void At(Story.Task task, Component owner)
+        {
+            ref var info = ref task.Info();
+            var offset = info.Offset;
+            Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
+            this.manualBand[offset].Caller = default; // 起動タスク解除
+            SyncOwner(task, owner);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void Keep(Story.Task task)
+        {
+            ref var info = ref task.Info();
+            var offset = info.Offset;
+            Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
+            this.manualBand[offset].Caller = default; // 起動タスク解除
+            info.Keep();
         }
 
         // 起動したフレームは AutoBand で実行しないための処理（YieldLate 等でずらした場合は同フレームも実行）
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void FrameCheck()
         {
             // Time.frameCount が重いらしいので更新済みかもチェック
@@ -201,17 +279,18 @@ namespace Omochaya.HiddenStory
             this.frameCount = frameCount;
             this.updateOffset = AutoBand.Count; // フレーム開始に処理すべき自動タスクを決定
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void FrameCheckDisable()
         {
             FrameCheck();
             if (this.updateOffset == PENDING_OFFSET) { this.updateOffset = INVALID_OFFSET; }
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void FrameCheckEnable()
         {
             if (this.updateOffset == INVALID_OFFSET) { this.updateOffset = PENDING_OFFSET; }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void Update()
         {
             FrameCheckDisable();
@@ -230,7 +309,6 @@ namespace Omochaya.HiddenStory
             FrameCheckEnable();
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void BandUpdate(int bandNo)
         {
             Dev.Assert(0 < bandNo, string.Format(Messages.Exceptions.NotSupportedBandUpdate, bandNo));
@@ -263,7 +341,7 @@ namespace Omochaya.HiddenStory
         void BandInvoke(int bandNo, int rawOffset)
         {
             ref var band = ref this.bandArray[bandNo];
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             while (0 < rawOffset)
             {
                 var topIndex = band[--rawOffset].Index; // タスクの実行順を後着優先にしたいので逆順
@@ -285,7 +363,7 @@ namespace Omochaya.HiddenStory
         internal void UnsafeCancelManualChain(int topIndex)
         {
             // チェインをたどりながら全てキャンセル要求
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
 Dev.LoopBreak.Init();
             while (true)
@@ -313,7 +391,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         {
             if (IsMatchBand(fromOffset, toBandNo)) { return; }
             var topIndex = GetIndexOnBand(fromOffset);
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             AddTopOnBand(ref pool.UnsafeGet(topIndex), topIndex, toBandNo);
             SetIndexOnBand(fromOffset, INVALID_INDEX);
         }
@@ -341,7 +419,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         void CaptureResult()
         {
             // 受け皿のない結果があれば解放する
-            if (this.runningResult.IsValid)
+            if (!this.runningResult.IsEmpty)
             {
                 Dev.Log(string.Format(Messages.Warnings.UnhandledResult, this.runningResult));
                 this.runningResult.Free();
@@ -375,16 +453,6 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool IsCanceledException(Exception e)  => e == CanceledException.Shared;
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void TryKeep(ref TaskInfo info)
-        {
-            if (info.Owner is not null) { return; }
-            if (info.IsPinned) { return; }
-            ref var runningInfo = ref GetRunningInfo();
-            if (runningInfo.IsPinned) { info.IsPinned = true; } // ピン留めされてるタスクから起動されたらピン留めする
-            else { info.Keep(runningInfo.Owner); }
-        }
-
         // ここから出ると
         // 「(自身以外も含めて)info 配列等のアドレスが変わってる」
         // 可能性がある。また、解放されてなくても topIndex が指すタスクは
@@ -392,7 +460,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         // 可能性がある
         bool UnsafeInvokeChain(int topIndex, int stopIndex = INVALID_INDEX)
         {
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
 
             if (topInfo.IsRunning) { return true; } // 実行中ならスキップ（Freeから呼ばれた時にあり得る）
@@ -434,12 +502,12 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                         // finally を実行
                         this.runningException = CanceledException.Shared;
                         InvokeCore(ref topInfo, topIndex); // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-                        ref var info = ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
+                        ref var info = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
                         if (info.IsRunning)
                         {
                             info.IsRunning = false;
                             Dev.Assert(this.runningException == null);
-                            Dev.Assert(!this.runningResult.IsValid);
+                            Dev.Assert(this.runningResult.IsEmpty);
 
                             return true; // 継続（つまり finally で await したらそれが終わるまで親の解放も保留される）
                         }
@@ -458,12 +526,12 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                 {
                     // 実行
                     InvokeCore(ref topInfo, topIndex); // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-                    ref var info = ref Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
+                    ref var info = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
                     if (info.IsRunning)
                     {
                         info.IsRunning = false;
                         Dev.Assert(this.runningException == null);
-                        Dev.Assert(!this.runningResult.IsValid);
+                        Dev.Assert(this.runningResult.IsEmpty);
 
                         // 実行中にキャンセルされていない
                         if (!info.WillCancel) { return true; } // 継続
@@ -507,7 +575,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         void UnsafePushChain(int prevRootIndex, int nextTopIndex)
         {
             // 必要な情報取得
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var prevRootInfo2 = ref pool.UnsafeGet2(prevRootIndex);
             ref var nextTopInfo2 = ref pool.UnsafeGet2(nextTopIndex);
             var prevTopIndex = prevRootInfo2.Next;
@@ -540,7 +608,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         void UnsafeFreeCore(int index)
         {
             UnsafePop(index);
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             pool.UnsafeGet(index).Free();
             pool.UnsafeGet2(index).Free();
             pool.UnsafeFree(index);
@@ -550,7 +618,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         void UnsafePop(int index)
         {
             // 必要な情報取得
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var info = ref pool.UnsafeGet(index);
             ref var info2 = ref pool.UnsafeGet2(index);
             var offset = info.Offset;
@@ -583,11 +651,11 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         {
             if (!task.IsValid)
             {
-                Dev.LogException(new Exception(string.Format(Messages.Exceptions.CannotOperateInvalidTask)));
+                Dev.LogException(new(string.Format(Messages.Exceptions.CannotOperateInvalidTask)));
                 return false;
             }
 
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var rootIndex = task.Id.Index;
             ref var rootInfo = ref pool.UnsafeGet(rootIndex);
             ref var rootInfo2 = ref pool.UnsafeGet2(rootIndex);
@@ -598,15 +666,24 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.AlreadyBooted);
 
             // 削除要求されたタスクが起動しようとした
-            // if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
+            // if (GetRunningInfo().WillCancel) { return false; } // 終了を返す...なんでコメントアウトしてるんだっけ？
 
-            // 元の位置を退避
-            var offset = topInfo.Offset;
+            // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
+            if (rootInfo.Owner is null)
+            {
+                var owner = GetRunningInfo().Owner;
+                if (owner == null) // 偽装nullで判定（キャンセルされたタスクの最後っ屁も弾く）
+                {
+                    Dev.Assert(false, Messages.Exceptions.OwnerCannotBeNull);
+                    return false;
+                }
+                SyncOwner(task, owner);
+            }
 
-            // オーナーがいなければ設定
-            TryKeep(ref rootInfo);
+            rootInfo.IsPinned = false; // ピン留めを外す
 
             // 実行
+            var offset = topInfo.Offset; // 元の位置を退避
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
             {
                 // switch する
@@ -633,7 +710,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         {
             if (!task.IsValid) { return false; }
 
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var rootIndex = task.Id.Index;
             ref var rootInfo = ref pool.UnsafeGet(rootIndex);
             ref var rootInfo2 = ref pool.UnsafeGet2(rootIndex);
@@ -646,11 +723,12 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             // 削除要求されたタスクが起動しようとした
             if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
 
-            // 呼び出し元を設定（結局復元してる...）
-            this.manualBand[topInfo.Offset].Caller = IsRunningValid ? new Story.Task(pool.UnsafeGetId(this.runningIndex)) : default;
-
-            // オーナーがいなければ設定
-            TryKeep(ref rootInfo);
+            if (IsRunningValid)
+            {
+                // 呼び出し元を設定（結局復元するならIdの状態で持ってもよさそう...）
+                this.manualBand[topInfo.Offset].Caller = new(pool.UnsafeGetId(this.runningIndex));
+                rootInfo.IsPinned = false; // ピン留めを外す（タスク外で呼ぶならキープ状態を維持したいのでココ）
+            }
 
             // 実行
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
@@ -676,7 +754,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
             Dev.RuntimeAssert(task.IsValid, string.Format(Messages.Exceptions.CannotOperateInvalidTaskFormat, task));
 
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var rootIndex = task.Id.Index;
             ref var rootInfo = ref pool.UnsafeGet(rootIndex);
             ref var rootInfo2 = ref pool.UnsafeGet2(rootIndex);
@@ -687,11 +765,22 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotAwaitAutoTask);
 
             // 削除要求されたタスクが起動しようとした
-            if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
+            ref var runningInfo = ref GetRunningInfo();
+            if (runningInfo.WillCancel) { return false; } // 終了を返す
 
+            // オーナーが設定されていなければ
+            if (rootInfo.Owner is null)
+            {
+                var owner = runningInfo.Owner;
+                if (owner is not null) // 自身を起動したタスクにオーナーが設定されていれば（偽装nullなオーナーであっても）
+                {
+                    Dev.Assert(!runningInfo.IsPinned, "キャンセルされたタスクから起動する場合はオーナーを設定してください");
+                        // 手動タスクからの起動の場合、オーナー設定ありでキープ状態はありえない。
+                    SyncOwner(task, owner);
+                }
+            }
 
-            // オーナーがいなければ設定
-            TryKeep(ref rootInfo);
+            rootInfo.IsPinned = false; // ピン留めを外す
 
             // 実行
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
@@ -718,14 +807,18 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         {
             Dev.Assert(this.IsRunningValid);
             this.GetRunningInfo().IsRunning = false;
+            this.runningResult = default; // 必要？
         }
 
         internal void SetResult<R>(R result)
         {
-            SetResult();
+            Dev.Assert(this.IsRunningValid);
+            this.GetRunningInfo().IsRunning = false;
 
             // 結果格納
-            this.runningResult = Story.PoolMemory.Alloc<R>(in result);
+            var handle = Piece.Ref.Handle.Alloc<R>();
+            handle.Get<R>() = result;
+            this.runningResult = handle;
         }
 
         internal void SetException(Exception e)
@@ -760,7 +853,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         internal R GetResult<R>()
         {
             R result = default;
-            HasValidResult = !this.runningResult.IsMissType<R>();
+            HasValidResult = !this.runningResult.IsEmpty; // 厳密な型チェックをしていないので必ず SetResult と1対1で呼ばれる必要がある
             if (HasValidResult)
             {
                 result = this.runningResult.Get<R>();
@@ -775,7 +868,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
         internal void Free(Story.Task task)
         {
-            var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             if (!pool.IsValid(task.Id)) { return; }
 
             // 先頭までキャンセル指示
@@ -814,6 +907,8 @@ Dev.LoopBreak.Check(task.ToString());
 
         internal int TopIndexForDebug(int rawOffset) => this.manualBand[rawOffset].Index;
         internal int TopIndexForDebug(int bandNo, int rawOffset) => this.bandArray[bandNo][rawOffset].Index;
+
+        internal Story.Task GetCallerForDebug(int rawOffset) => this.manualBand[rawOffset].Caller;
 #endif
     }
 }

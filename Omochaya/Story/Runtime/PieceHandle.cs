@@ -1,0 +1,1083 @@
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="PieceHandle.cs" company="Omochaya">
+//   Copyright (c) 2026 Omochaya. All rights reserved.
+//   Licensed under the MIT License. See LICENSE in the project root for license information.
+// </copyright>
+// <summary>
+// 
+// 
+// </summary>
+// --------------------------------------------------------------------------------------------------------------------
+namespace Omochaya
+{
+    using System;
+    using System.Collections;
+    using System.Runtime.CompilerServices;
+    using System.Text;
+    using HiddenStory;
+
+    public static partial class Piece
+    {
+        public interface IUnsafeNode { void UnsafeFree(int index); }
+
+        public interface INode : IUnsafeNode { bool IsValid(Id id); }
+
+        // 型が確定する場合
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void Free<T>(this T self, Id id)
+            where T : class, INode
+        {
+            if (!self.IsValid(id)) { return; }
+            self.UnsafeFree(id.Index);
+        }
+
+        // 型が確定しない場合
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void Free(this INode self, Id id)
+        {
+            if (!self.IsValid(id)) { return; }
+            self.UnsafeFree(id.Index);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool IsRefStruct<T>() => RuntimeHelpers.IsReferenceOrContainsReferences<T>() && typeof(T).IsValueType;
+
+        /// <summary></summary>
+        public readonly struct Id : IEquatable<Id>
+        {
+            // fields
+
+            /// <summary>The internal array index and validation generation age of this identifier.</summary>
+            public readonly int Index, Age;
+
+            // constructors
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            public Id(int index, int age) { this.Index = index; this.Age = age; }
+
+            // properties
+
+            /// <summary>Gets a value indicating whether this identifier is valid and assigned.</summary>
+            public readonly bool IsValid
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+                get => this.Age != 0;
+            }
+
+            // methods
+
+            /// <summary>Determines whether this identifier matches the specified identifier.</summary>
+            public readonly bool Matches(Id a) => this.Index == a.Index && this.Age == a.Age;
+
+            // for collection（ユーザによる呼び出し禁止）
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public bool Equals(Id other) => Matches(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override bool Equals(object obj) => obj is Id other && Equals(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override int GetHashCode() => HashCode.Combine(Index, Age);
+        }
+
+        //--------------------------------------------------------------------------------------------
+        // スロットとして扱う
+        //--------------------------------------------------------------------------------------------
+        public static class Ref
+        {
+            //--------------------------------------------------------------------------------------------
+            // Handle<T>（型付き・世代管理あり）
+            //--------------------------------------------------------------------------------------------
+
+// ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
+
+            public readonly struct Handle<T> : IDisposable, IEquatable<Handle<T>>
+            {
+                internal sealed class MonoNode : IHandleable<MonoNode>
+                {
+                    // fields
+                    public T Value;
+
+                    // for IStockable
+                    MonoNode IStockable<MonoNode>.Next { get; set; }
+
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    public void UnsafeFree(int _)
+                    {
+                        this.Value = default;
+                        this.UnsafeFree();
+                    }
+                    public int Age { get; set; }
+
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    public bool IsValid(Id id) => id.Age == this.Age;
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                    [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
+                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
+                        Unsafe.SizeOf<T>() +
+                        Unsafe.SizeOf<MonoNode>() + // Next のサイズ
+                        Unsafe.SizeOf<int>(); // Age のサイズ（パディングぶんは取れないけど...）
+#endif
+                }
+
+                // fields (16 Bytes)
+                readonly MonoNode mono;
+                readonly Id id;
+
+                // properties
+                public bool IsEmpty
+                {
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    get
+                    {
+                        // 参照を含む構造体（Stock<MonoNode>）
+                        if (IsRefStruct<T>()) { return this.mono == null; }
+
+                        // その他（プール）
+                        return !this.id.IsValid;
+                    }
+                }
+
+                public bool IsValid
+                {
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    get
+                    {
+                        // 参照を含む構造体（Stock<MonoNode>）
+                        if (IsRefStruct<T>()) { return this.mono != null && this.mono.IsValid(this.id); }
+
+                        // その他（プール）
+                        return this.id.IsValid && Pool<T>.Shared.IsValid(this.id);
+                    }
+                }
+
+                // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                Handle(MonoNode mono, Id id)
+                {
+                    this.mono = mono;
+                    this.id = id;
+                }
+
+                // methods
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public static Handle<T> Alloc()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        var mono = Stock<MonoNode>.Rent();
+                        return new(mono, new(-1, mono.Age));
+                    }
+
+                    // その他（Pool） 
+                    // 純粋な構造体やクラス。Stokableであっても。非同期タスクの戻り値などにそういったクラスを扱う場面を想定。
+                    return new(null, Pool<T>.Shared.Alloc());
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public ref T Get()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        Dev.RuntimeAssert(this.mono != null && this.mono.IsValid(this.id));
+                        return ref this.mono.Value;
+                    }
+
+                    // その他（Pool）
+                    return ref Pool<T>.Shared.Get(this.id);
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Free()
+                {
+                    if (IsEmpty) { return; }
+
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        this.mono.Free(this.id);
+                        return;
+                    }
+
+                    // その他（Pool）
+                    var pool = Pool<T>.Shared;
+                    if (!pool.IsValid(this.id)) { return; }
+                    if (typeof(T).IsValueType) { pool.UnsafeFreeOnly(this.id.Index); } // 純粋な構造体は defaut で初期化する必要がないので
+                    else { pool.UnsafeFree(this.id.Index); }
+                }
+
+#region Boilerplate
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Dispose() => Free();
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public bool Equals(Handle<T> other) =>
+                    ReferenceEquals(this.mono, other.mono) &&
+                    this.id.Equals(other.id);
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override bool Equals(object obj) => obj is Handle<T> other && Equals(other);
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int GetHashCode() => HashCode.Combine(this.mono, this.id);
+
+#endregion
+
+            }
+
+// ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
+
+            //--------------------------------------------------------------------------------------------
+            // Handle（型消去版・世代管理あり）
+            //--------------------------------------------------------------------------------------------
+
+            public readonly struct Handle : IDisposable, IEquatable<Handle>
+            {
+                // fields (16 Bytes)
+                readonly INode node;
+                readonly Id id;
+
+                // properties
+                public bool IsEmpty
+                {
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    get => this.node == null;
+                }
+
+                public bool IsValid
+                {
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    get => this.node != null && this.node.IsValid(this.id);
+                }
+
+                // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                Handle(INode node, Id id)
+                {
+                    this.node = node;
+                    this.id = id;
+                }
+
+                // methods
+
+// ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public static Handle Alloc<T>()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        var mono = Stock<Handle<T>.MonoNode>.Rent();
+                        return new(mono, new(-1, mono.Age));
+                    }
+
+                    // その他（Pool）
+                    var pool = Pool<T>.Shared;
+                    return new(pool, pool.Alloc());
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public ref T Get<T>()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        Dev.Assert(this.node is Handle<T>.MonoNode);
+                        var mono = Unsafe.As<Handle<T>.MonoNode>(this.node);
+                        Dev.RuntimeAssert(mono != null && mono.IsValid(this.id));
+                        return ref mono.Value;
+                    }
+
+                    // その他（Pool）
+                    Dev.Assert(this.node == Pool<T>.Shared);
+                    return ref Pool<T>.Shared.Get(this.id);
+                }
+
+// ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Free()
+                {
+                    if (IsEmpty) { return; }
+                    this.node.Free(this.id);
+                }
+
+#region Boilerplate
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Dispose() => Free();
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public bool Equals(Handle other) =>
+                    ReferenceEquals(this.node, other.node) &&
+                    this.id.Equals(other.id);
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override bool Equals(object obj) => obj is Handle other && Equals(other);
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int GetHashCode() => HashCode.Combine(this.node, this.id);
+
+#endregion
+
+            }
+
+            //--------------------------------------------------------------------------------------------
+            // UnsafeHandle<T>（型付き・世代検証なし）
+            //--------------------------------------------------------------------------------------------
+
+// ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
+
+            public readonly struct UnsafeHandle<T> : IDisposable, IEquatable<UnsafeHandle<T>>
+            {
+                internal sealed class MonoNode : IUnsafeHandleable<MonoNode>
+                {
+                    // fields
+                    public T Value;
+
+                    // for IStockable
+                    MonoNode IStockable<MonoNode>.Next { get; set; }
+
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    public void UnsafeFree(int _)
+                    {
+                        this.Value = default;
+                        this.UnsafeFree();
+                    }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                    [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
+                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
+                        Unsafe.SizeOf<T>() +
+                        Unsafe.SizeOf<MonoNode>(); // Next のサイズ
+#endif
+                }
+
+                // fields (16 Bytes)
+                readonly MonoNode mono;
+                readonly int index;
+                readonly bool inUse; // index をずらす方法だと頻度の高い Get でオフセット演算が追加になって重くなるのでこっち。
+
+                // properties
+                public bool IsEmpty
+                {
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    get => !this.inUse;
+                }
+
+                // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                UnsafeHandle(MonoNode mono, int index)
+                {
+                    this.mono = mono;
+                    this.index = index;
+                    this.inUse = true;
+                }
+
+                // methods
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public static UnsafeHandle<T> Alloc()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        var mono = Stock<MonoNode>.Rent();
+                        return new(mono, -1);
+                    }
+
+                    // その他（Pool）
+                    return new(null, UnsafePool<T>.Shared.Alloc());
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public ref T Get()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        Dev.RuntimeAssert(this.mono != null);
+                        return ref this.mono.Value;
+                    }
+
+                    // その他（Pool）
+                    Dev.RuntimeAssert(!IsEmpty);
+                    return ref UnsafePool<T>.Shared.UnsafeGet(this.index);
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Free()
+                {
+                    if (IsEmpty) { return; }
+
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        this.mono.UnsafeFree(-1);
+                        return;
+                    }
+
+                    // その他（Pool）
+                    var pool = UnsafePool<T>.Shared;
+                    if (typeof(T).IsValueType) { pool.UnsafeFreeOnly(this.index); } // 純粋な構造体は defaut で初期化する必要がないので
+                    else { pool.UnsafeFree(this.index); }
+                }
+
+#region Boilerplate
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Dispose() => Free();
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public bool Equals(UnsafeHandle<T> other) =>
+                    ReferenceEquals(this.mono, other.mono) &&
+                    this.index == other.index &&
+                    this.inUse == other.inUse;
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override bool Equals(object obj) => obj is UnsafeHandle<T> other && Equals(other);
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int GetHashCode() => HashCode.Combine(this.mono, this.index, this.inUse);
+
+#endregion
+
+            }
+
+// ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
+
+            //--------------------------------------------------------------------------------------------
+            // UnsafeHandle（型消去版・世代検証なし）
+            //--------------------------------------------------------------------------------------------
+
+            public readonly struct UnsafeHandle : IDisposable, IEquatable<UnsafeHandle>
+            {
+                // fields (16 Bytes)
+                readonly IUnsafeNode node;
+                readonly int index;
+
+                // properties
+                public bool IsEmpty
+                {
+                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                    get => this.node == null;
+                }
+
+                // constructors
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                UnsafeHandle(IUnsafeNode node, int index)
+                {
+                    this.node = node;
+                    this.index = index;
+                }
+
+                // methods
+
+// ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public static UnsafeHandle Alloc<T>()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        var mono = Stock<UnsafeHandle<T>.MonoNode>.Rent();
+                        return new(mono, -1);
+                    }
+
+                    // その他（Pool）
+                    var pool = UnsafePool<T>.Shared;
+                    return new(pool, pool.Alloc());
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public ref T Get<T>()
+                {
+                    // 参照を含む構造体（Stock<MonoNode>）
+                    if (IsRefStruct<T>())
+                    {
+                        Dev.Assert(this.node is UnsafeHandle<T>.MonoNode);
+                        var mono = Unsafe.As<UnsafeHandle<T>.MonoNode>(this.node);
+                        Dev.RuntimeAssert(mono != null);
+                        return ref mono.Value;
+                    }
+
+                    // その他（Pool）
+                    Dev.Assert(this.node == UnsafePool<T>.Shared);
+                    return ref UnsafePool<T>.Shared.UnsafeGet(this.index);
+                }
+
+// ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Free()
+                {
+                    if (IsEmpty) { return; }
+                    this.node.UnsafeFree(this.index);
+                }
+
+#region Boilerplate
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void Dispose() => Free();
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public bool Equals(UnsafeHandle other) =>
+                    ReferenceEquals(this.node, other.node) &&
+                    this.index == other.index;
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override bool Equals(object obj) => obj is UnsafeHandle other && Equals(other);
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int GetHashCode() => HashCode.Combine(this.node, this.index);
+
+#endregion
+
+            }
+        }
+
+        //--------------------------------------------------------------------------------------------
+        // クラスのインスタンスを扱うやーつ
+        //--------------------------------------------------------------------------------------------
+
+        /// <summary>非Stockableな独自クラスを AllocInstance で再利用する際のリセット処理を登録します。</summary>
+        public static class Cleaner<T> where T : class, new()
+        {
+            static readonly bool IsStringBuilder = typeof(T) == typeof(StringBuilder);
+            static readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
+            static Action<T> action;
+            static Cleaner()
+            {
+                if (typeof(IList).IsAssignableFrom(typeof(T)))
+                {
+                    action = static item => Unsafe.As<IList>(item).Clear();
+                }
+                else if (typeof(IDictionary).IsAssignableFrom(typeof(T)))
+                {
+                    action = static item => Unsafe.As<IDictionary>(item).Clear();
+                }
+            }
+
+            public static void Register(Action<T> action)
+            {
+                Dev.Assert(!IsStringBuilder && !IsResettable);
+                Cleaner<T>.action = action;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void Clean(T item)
+            {
+                if (IsStringBuilder) { Unsafe.As<StringBuilder>(item).Clear(); }
+                else if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); } // インライン展開されて他の分岐が消えるなら全部この形式にしたい気分...
+                else if (action != null) { action(item); }
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                else
+                {
+                    action = static _ => {};
+                    Dev.LogWarning($"[Piece] {typeof(T).Name} にはリセット処理が未設定のまま再利用されます。");
+                }
+#endif
+            }
+        }
+
+        static class BodyPool<T>
+            where T : class, new()
+        {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
+#endif
+            internal sealed class Core : PoolBase<PoolMeta, T>
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public Id AllocAndEnsure()
+                {
+                    var id = Alloc();
+                    ref var item = ref UnsafeGet(id.Index);
+                    if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
+                    return id;
+                }
+
+                // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public override void UnsafeFree(int index)
+                {
+                    Cleaner<T>.Clean(UnsafeGet(index));
+                    UnsafeFreeOnly(index);
+                }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.BodyPool<T>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => 0; // インスタンスのサイズが取れないので。
+#endif
+            }
+        }
+
+        static class UnsafeBodyPool<T>
+            where T : class, new()
+        {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
+#endif
+            internal sealed class Core : UnsafePoolBase<UnsafePoolMeta, T>
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public int AllocAndEnsure()
+                {
+                    var index = Alloc();
+                    ref var item = ref UnsafeGet(index);
+                    if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
+                    return index;
+                }
+
+                // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public override void UnsafeFree(int index)
+                {
+                    Cleaner<T>.Clean(UnsafeGet(index));
+                    UnsafeFreeOnly(index);
+                }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.UnsafeBodyPool<T>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => 0; // インスタンスのサイズが取れないので。
+#endif
+            }
+        }
+
+        //--------------------------------------------------------------------------------------------
+        // Handle<T>（型付き・世代管理あり）
+        //--------------------------------------------------------------------------------------------
+        public readonly struct Handle<T> : IDisposable, IEquatable<Handle<T>>
+            where T : class, new()
+        {
+            // statics
+            internal static readonly bool IsDirect = typeof(IHandleable<T>).IsAssignableFrom(typeof(T));
+
+            // fields (16 Bytes)
+            readonly T item;
+            readonly Id id;
+
+            // properties
+            public bool IsEmpty
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get
+                {
+                    // 直接扱えるクラス（Stock<T>）
+                    if (IsDirect) { return this.item == null; }
+
+                    // その他のクラス（クラス配列）
+                    else { return !this.id.IsValid; }
+                }
+            }
+
+            public bool IsValid
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get
+                {
+                    // 直接扱えるクラス（Stock<T>）
+                    if (IsDirect) { return this.item != null && Unsafe.As<INode>(this.item).IsValid(this.id); }
+
+                    // その他のクラス（クラス配列）
+                    else { return this.id.IsValid && BodyPool<T>.Shared.IsValid(this.id); }
+                }
+            }
+
+            // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            Handle(T node, Id id)
+            {
+                this.item = node;
+                this.id = id;
+            }
+
+            // methods
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static Handle<T> Alloc()
+            {
+
+                // 直接扱えるクラス（Stock<T>）
+                if (IsDirect)
+                {
+                    return new(Stock<T>.Rent(out var age), new(-1, age));
+                }
+
+                // その他のクラス（クラス配列）
+                else
+                {
+                    return new(null, BodyPool<T>.Shared.AllocAndEnsure());
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public T Get()
+            {
+                // 直接扱えるクラス（Stock<T>）
+                if (IsDirect)
+                {
+                    Dev.RuntimeAssert(IsValid);
+                    return this.item;
+                }
+
+                // その他のクラス（クラス配列）
+                else { return BodyPool<T>.Shared.Get(this.id); }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Free()
+            {
+                if (IsEmpty) { return; }
+
+                // 直接扱えるクラス（Stock<T>）
+                if (IsDirect)
+                {
+                    // Cleaner<T>.Clean(this.item); // IsDirect は Stockable を実装できてるということなので Stock 側の Resettable に任せる。つまり Clean が必要な場合は Resettable の実装が必須！
+                    Unsafe.As<INode>(this.item).Free(this.id);
+                }
+
+                // その他のクラス（クラス配列）
+                else { BodyPool<T>.Shared.Free(this.id); }
+            }
+
+#region Boilerplate
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Dispose() => Free();
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public bool Equals(Handle<T> other) =>
+                ReferenceEquals(this.item, other.item) &&
+                this.id.Equals(other.id);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override bool Equals(object obj) => obj is Handle<T> other && Equals(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override int GetHashCode() => HashCode.Combine(this.item, this.id);
+
+#endregion
+
+        }
+
+        //--------------------------------------------------------------------------------------------
+        // Handle（型消去版・世代管理あり）
+        //--------------------------------------------------------------------------------------------
+        public readonly struct Handle : IDisposable, IEquatable<Handle>
+        {
+            // fields (16 Bytes)
+            readonly INode node;
+            readonly Id id;
+
+            // properties
+            public bool IsEmpty
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get => this.node == null;
+            }
+
+            public bool IsValid
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get => this.node != null && this.node.IsValid(this.id);
+            }
+
+            // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            Handle(INode pool, Id id)
+            {
+                this.node = pool;
+                this.id = id;
+            }
+
+            // methods
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static Handle Alloc<T>() where T : class, new()
+            {
+                // 直接扱えるクラス（Stock<T>）
+                if (Handle<T>.IsDirect)
+                {
+                    var item = Stock<T>.Rent(out var age);
+                    return new(Unsafe.As<INode>(item), new(-1, age));
+                }
+
+                // その他のクラス（クラス配列）
+                var pool = BodyPool<T>.Shared;
+                return new(pool, pool.AllocAndEnsure());
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public T Get<T>() where T : class, new()
+            {
+                // 直接扱えるクラス（Stock<T>）
+                if (Handle<T>.IsDirect)
+                {
+                    Dev.RuntimeAssert(IsValid);
+                    return Unsafe.As<T>(this.node);
+                }
+
+                // その他のクラス（クラス配列）
+                Dev.Assert(this.node == BodyPool<T>.Shared);
+                return BodyPool<T>.Shared.Get(this.id);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Free()
+            {
+                if (IsEmpty) { return; }
+                this.node.Free(this.id);
+            }
+
+#region Boilerplate
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Dispose() => Free();
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public bool Equals(Handle other) =>
+                ReferenceEquals(this.node, other.node) &&
+                this.id.Equals(other.id);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override bool Equals(object obj) => obj is Handle other && Equals(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override int GetHashCode() => HashCode.Combine(this.node, this.id);
+
+#endregion
+
+        }
+
+        //--------------------------------------------------------------------------------------------
+        // UnsafeHandle<T>（型付き・世代検証なし）
+        //--------------------------------------------------------------------------------------------
+        public readonly struct UnsafeHandle<T> : IDisposable, IEquatable<UnsafeHandle<T>>
+            where T : class, new()
+        {
+            // statics
+            internal static readonly bool IsDirect = typeof(IUnsafeHandleable<T>).IsAssignableFrom(typeof(T));
+
+            // fields (16 Bytes)
+            readonly T item;
+            readonly int index;
+            readonly bool inUse;
+
+            // properties
+            public bool IsEmpty
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get => !this.inUse;
+            }
+
+            // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            UnsafeHandle(T node, int index)
+            {
+                this.item = node;
+                this.index = index;
+                this.inUse = true;
+            }
+
+            // methods
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static UnsafeHandle<T> Alloc()
+            {
+
+                // 直接扱えるクラス（Stock<T>）
+                if (IsDirect)
+                {
+                    return new(Stock<T>.Rent(), -1);
+                }
+
+                // その他のクラス（クラス配列）
+                else
+                {
+                    return new(null, UnsafeBodyPool<T>.Shared.AllocAndEnsure());
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public T Get()
+            {
+                Dev.RuntimeAssert(!IsEmpty);
+
+                // 直接扱えるクラス（Stock<T>）
+                if (IsDirect) { return this.item; }
+
+                // その他のクラス（クラス配列）
+                else { return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index); }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Free()
+            {
+                if (IsEmpty) { return; }
+
+                // 直接扱えるクラス（Stock<T>）
+                if (IsDirect)
+                {
+                    Unsafe.As<IUnsafeNode>(this.item).UnsafeFree(-1);
+                }
+
+                // その他のクラス（クラス配列）
+                else { UnsafeBodyPool<T>.Shared.UnsafeFree(this.index); }
+            }
+
+#region Boilerplate
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Dispose() => Free();
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public bool Equals(UnsafeHandle<T> other) =>
+                ReferenceEquals(this.item, other.item) &&
+                this.index == other.index &&
+                this.inUse == other.inUse;
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override bool Equals(object obj) => obj is UnsafeHandle<T> other && Equals(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override int GetHashCode() => HashCode.Combine(this.item, this.index, this.inUse);
+
+#endregion
+
+        }
+
+        //--------------------------------------------------------------------------------------------
+        // UnsafeHandle（型消去版・世代検証なし）
+        //--------------------------------------------------------------------------------------------
+        public readonly struct UnsafeHandle : IDisposable, IEquatable<UnsafeHandle>
+        {
+            // fields (16 Bytes)
+            readonly IUnsafeNode node;
+            readonly int index;
+
+            // properties
+            public bool IsEmpty
+            {
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                get => this.node == null;
+            }
+
+            // constructors
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            UnsafeHandle(IUnsafeNode pool, int index)
+            {
+                this.node = pool;
+                this.index = index;
+            }
+
+            // methods
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static UnsafeHandle Alloc<T>() where T : class, new()
+            {
+                // 直接扱えるクラス（Stock<T>）
+                if (UnsafeHandle<T>.IsDirect)
+                {
+                    var item = Stock<T>.Rent();
+                    return new(Unsafe.As<IUnsafeNode>(item), -1);
+                }
+
+                // その他のクラス（クラス配列）
+                var pool = UnsafeBodyPool<T>.Shared;
+                return new(pool, pool.AllocAndEnsure());
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public T Get<T>() where T : class, new()
+            {
+                // 直接扱えるクラス（Stock<T>）
+                if (UnsafeHandle<T>.IsDirect)
+                {
+                    Dev.RuntimeAssert(!IsEmpty);
+                    return Unsafe.As<T>(this.node);
+                }
+
+                // その他のクラス（クラス配列）
+                Dev.Assert(this.node == UnsafeBodyPool<T>.Shared);
+                return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Free()
+            {
+                if (IsEmpty) { return; }
+                this.node.UnsafeFree(this.index);
+            }
+
+#region Boilerplate
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Dispose() => Free();
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public bool Equals(UnsafeHandle other) =>
+                ReferenceEquals(this.node, other.node) &&
+                this.index == other.index;
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override bool Equals(object obj) => obj is UnsafeHandle other && Equals(other);
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public override int GetHashCode() => HashCode.Combine(this.node, this.index);
+
+#endregion
+
+        }
+    }
+}

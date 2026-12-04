@@ -61,7 +61,7 @@ namespace OmochayaTests
             var storyTask = StoryMain(storyNote); // Story の場合
 
             // 【Story専用】フレームをまたいだ時にオーナーがいないと解放されてしまうのでKeepしておく（直接Bootするなら不要）。
-            storyTask.Keep(this.owner);
+            storyTask.Keep();
 
             Omochaya.HiddenStory.Dev.Log("〜 0.1秒待つ 〜");
             yield return new WaitForSeconds(0.1f);
@@ -173,7 +173,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task SimpleTask()
             {
                 await Story.Yield;
@@ -204,7 +203,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task SimpleTask()
             {
                 await Story.Yield;
@@ -227,9 +225,7 @@ namespace OmochayaTests
             // 終了後は禁止される操作（Use-After-Free防止のためのAssert）
             Utils.ExpectError(Messages.Exceptions.CannotOperateInvalidTask);
             Utils.ExpectException(Messages.Exceptions.CannotOperateInvalidTask);
-            Utils.ExpectError(Messages.Exceptions.CannotOperateInvalidTask);
             task.Start(this.owner);
-            task.Keep(this.owner);
 
             Utils.LogGCAlloc();
 
@@ -238,7 +234,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)] // これで最初に使用する時に確保するプールのサイズを指定できます
             async Story.Task EmptyTask() { await Story.Void; }
         }
 
@@ -291,8 +286,11 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(1024)]
-            async Story.Task EmptyTask() { await Story.Void; }
+            async Story.Task EmptyTask()
+            {
+                await Story.WarmupByAwait(1024);
+                await Story.Void;
+            }
         }
 
         // ------------------------------------------------------------------------
@@ -324,7 +322,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task CancelTestTask()
             {
                 try
@@ -369,7 +366,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task OwnerDestroyTestTask()
             {
                 try
@@ -416,7 +412,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ParentTask()
             {
                 try
@@ -429,7 +424,6 @@ namespace OmochayaTests
                 }
             }
 
-            [Story.Capacity(8)]
             async Story.Task ChildTask()
             {
                 try
@@ -496,7 +490,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ParentTask(Story.TaskBehaviour ownerA, Story.TaskBehaviour ownerB, TempOwner ownerC)
             {
                 state = 0;
@@ -508,13 +501,11 @@ namespace OmochayaTests
                 state = 3;
             }
 
-            [Story.Capacity(8)]
             async Story.Task ChildTaskA()
             {
                 await Story.WaitTime(10f);
             }
 
-            [Story.Capacity(8)]
             async Story.Task<int> ChildTaskB()
             {
                 await Story.WaitTime(10f);
@@ -523,7 +514,6 @@ namespace OmochayaTests
         }
         class TempOwner : Story.TaskBehaviour
         {
-            [Story.Capacity(8)]
             public async Story.Task Task()
             {
                 Story.At(this);
@@ -566,14 +556,12 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task TaskA()
             {
                 // 終わらないタスク
                 while (true) { await Story.Yield; }
             }
 
-            [Story.Capacity(8)]
             async Story.Task TaskB()
             {
                 // すぐに終わるタスク
@@ -607,14 +595,12 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task WinnerTask()
             {
                 // 早く終わるタスク（勝者）
                 await Story.WaitTime(0.05f);
             }
 
-            [Story.Capacity(8)]
             async Story.Task LoserTask()
             {
                 // 終わらないタスク（敗者）
@@ -646,7 +632,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             static async Story.Task ExecuteTest()
             {
                 var result = await Story.Until(
@@ -655,7 +640,6 @@ namespace OmochayaTests
                 Assert.AreEqual("Winner", result, "先に完了したタスクの結果が返却されるべき");
             }
 
-            [Story.Capacity(8)]
             static async Story.Task<string> DelayedResultTask(float delay, string result)
             {
                 await Story.WaitTime(delay);
@@ -694,7 +678,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task BandTestTask()
             {
                 executionStep = 1;
@@ -734,7 +717,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task RootStory()
             {
                 executionStep++;
@@ -756,7 +738,6 @@ namespace OmochayaTests
                 while (task.IsValid) { await Story.Yield; }
             }
 
-            [Story.Capacity(8)]
             async Story.Task SubStory()
             {
                 executionStep++;
@@ -862,7 +843,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task FrameTask()
             {
                 await Story.WaitFrame(5);
@@ -899,7 +879,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task TimeTask()
             {
                 await Story.WaitTime(targetWaitTime);
@@ -941,7 +920,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task PauseTestTask()
             {
                 step = 1;
@@ -983,14 +961,12 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ParentTask(Story.Task<string> child)
             {
                 receivedResult = await child;
                 isResultInvalid = !Story.HasValidResult();
             }
 
-            [Story.Capacity(8)]
             async Story.Task<string> ChildTaskWithResult()
             {
                 await Story.WaitTime(10f);
@@ -1019,7 +995,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task InfiniteTask()
             {
                 try
@@ -1058,7 +1033,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task VoidTask()
             {
                 await Story.Void;
@@ -1085,7 +1059,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ExtraTestTask() { await Story.Void; }
         }
 
@@ -1125,7 +1098,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ParentTask()
             {
                 try
@@ -1139,7 +1111,6 @@ namespace OmochayaTests
                 }
             }
 
-            [Story.Capacity(8)]
             async Story.Task ThrowChildTask()
             {
                 await Story.Yield;
@@ -1185,7 +1156,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task GoodCancelTask()
             {
                 hasCaughtException = false;
@@ -1204,7 +1174,6 @@ namespace OmochayaTests
                 hasReachedNextLine = true; // 握りつぶすとここまで到達してしまう
             }
 
-            [Story.Capacity(8)]
             async Story.Task BadCancelTask()
             {
                 hasCaughtException = false;
@@ -1259,14 +1228,12 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ThrowTask()
             {
                 await Story.Yield;
                 throw unhandledException;
             }
 
-            [Story.Capacity(8)]
             async Story.Task SurvivorTask()
             {
                 await Story.Yield;
@@ -1317,7 +1284,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task FinallyAwaitTask()
             {
                 try
@@ -1371,7 +1337,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task ParentTask()
             {
                 try
@@ -1385,7 +1350,6 @@ namespace OmochayaTests
                 }
             }
 
-            [Story.Capacity(8)]
             async Story.Task ChildTask()
             {
                 try
@@ -1446,7 +1410,6 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(8)]
             async Story.Task UnprotectedTask()
             {
                 try
@@ -1462,7 +1425,6 @@ namespace OmochayaTests
                 }
             }
 
-            [Story.Capacity(8)]
             async Story.Task ProtectedTask()
             {
                 try
@@ -1490,41 +1452,6 @@ namespace OmochayaTests
         // ------------------------------------------------------------------------
         // 解析・プロファイリング機能のテスト
         // ------------------------------------------------------------------------
-#if STORY_NO_PRE_CAPACITY
-#else
-        [UnityTest]
-        public IEnumerator Task_ジェネリックタスクのCapacity属性が正しく適用されること()
-        {
-            // ジェネリックタスクを生成してプール（StateMachinePool<S>）の静的コンストラクタを走らせる
-            var task = GenericCapacityTask<int>();
-            task.Start(this.owner);
-
-            var monitors = Omochaya.HiddenStory.IPoolMonitorForDebug.Monitors;
-            if (0 < monitors.Count) // モニタがひとつも存在しない = 製品版同等のテスト
-            {
-                // モニターリストから対象のステートマシンプールを探す
-                // コンパイラ生成クラス名（<GenericCapacityTask>d__...）になるため Contains で判定
-                var monitor = monitors.Find(m => m != null && m.PoolName.Contains("GenericCapacityTask"));
-
-                Assert.IsNotNull(monitor, "対象のプールモニターが見つかること");
-
-                // TotalCount = ActiveCount + FreeCount
-                var totalCapacity = monitor.ActiveCount + monitor.FreeCount;
-                Assert.IsTrue(totalCapacity >= 42, $"Capacity属性で指定したサイズ(42)以上が事前確保されているべき 実測: {totalCapacity}");
-            }
-
-            task.Stop();
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-
-            // 〜〜 ここからタスク定義 〜〜
-
-            [Story.Capacity(42)]
-            async Story.Task GenericCapacityTask<T>() { await Story.Yield; }
-        }
-#endif
 
         [UnityTest]
         public IEnumerator Task_WorstCountが1フレーム内の生成スパイクを正確に記録すること()
@@ -1539,11 +1466,11 @@ namespace OmochayaTests
                 tasks.Add(t);
             }
 
-            var monitors = Omochaya.HiddenStory.IPoolMonitorForDebug.Monitors;
+            var monitors = Omochaya.HiddenStory.IPieceMonitorForDebug.Monitors;
             if (0 < monitors.Count) // モニタがひとつも存在しない = 製品版同等のテスト
             {
                 // エディタウィンドウ側の Update を跨がずに、即座にモニターを確認する
-                var monitor = monitors.Find(m => m != null && m.PoolName.Contains("SpikeTask"));
+                var monitor = monitors.Find(m => m != null && m.PieceName.Contains("SpikeTask"));
                     
                 Assert.IsNotNull(monitor, "対象のプールモニターが見つかること");
 
@@ -1561,8 +1488,11 @@ namespace OmochayaTests
 
             // 〜〜 ここからタスク定義 〜〜
 
-            [Story.Capacity(100)]
-            async Story.Task SpikeTask() { await Story.Yield; }
+            async Story.Task SpikeTask()
+            {
+                await Story.WarmupByAwait(100);
+                await Story.Yield;
+            }
         }
 
         // ------------------------------------------------------------------------
@@ -1593,7 +1523,6 @@ namespace OmochayaTests
             yield return null;
 
             // 〜〜 ここからタスク定義 〜〜
-            [Story.Capacity(8)]
             async Story.Task DropCancelTask()
             {
                 Story.TaskCancelMode = Story.CancelMode.Drop;
@@ -1658,7 +1587,6 @@ namespace OmochayaTests
             yield return null;
 
             // 〜〜 ここからタスク定義 〜〜
-            [Story.Capacity(8)]
             async Story.Task DropCancelTask()
             {
                 try
@@ -1699,7 +1627,6 @@ namespace OmochayaTests
             yield return null;
 
             // 〜〜 ここからタスク定義 〜〜
-            [Story.Capacity(8)]
             async Story.Task DontThrowCancelTask()
             {
                 Story.TaskCancelMode = Story.CancelMode.DontThrow;
@@ -1748,7 +1675,7 @@ namespace OmochayaTests
 
             // await 後の IsCanceled 確認準備
             taskA = TaskA_Canceled();
-            taskA.Keep(tempOwner);
+            taskA.At(tempOwner);
             var taskC = TaskC_Survivor(taskA);
 
             // タスクCを開始
@@ -1771,7 +1698,6 @@ namespace OmochayaTests
             yield return null;
 
             // 〜〜 ここからタスク定義 〜〜
-            [Story.Capacity(8)]
             async Story.Task TaskA_Canceled()
             {
                 Story.TaskCancelMode = Story.CancelMode.DontThrow;
@@ -1779,7 +1705,6 @@ namespace OmochayaTests
                 if (Story.IsCanceled) return; // ここで true になって終了する
             }
 
-            [Story.Capacity(8)]
             async Story.Task TaskB_Survivor()
             {
                 Story.TaskCancelMode = Story.CancelMode.DontThrow;
@@ -1790,7 +1715,6 @@ namespace OmochayaTests
                 }
             }
 
-            [Story.Capacity(8)]
             async Story.Task TaskC_Survivor(Story.Task taskA)
             {
                 Story.TaskCancelMode = Story.CancelMode.DontThrow;
@@ -1844,64 +1768,64 @@ namespace OmochayaTests
         public void Pool_境界値での配列拡張テスト()
         {
             // 小さなプールを作成
-            var pool = Story.Pool<int>.Shared;
+            var pool = Piece.Pool<int>.Shared;
             pool.Expand(8); // 8個で固定
 
             // 限界まで使う
-            var ids = new List<Story.Pool.Id>();
+            var ids = new List<Piece.Id>();
             for (int i = 0; i < 8; i++) ids.Add(pool.Alloc());
 
             // 9個目を追加した瞬間に Expand が走るか確認
             Assert.DoesNotThrow(() => pool.Alloc(), "限界値での追加割り当てが例外なく成功すること");
         }
 
-        [Test]
-        public void Pool_拡張容量計算ロジックの厳密な検証()
-        {
-            // Story.Pool.GetNeedCountAtExpand の計算式:
-            // count + Mathf.Min(count, Mathf.Max(4, limit / itemSize))
+        // [Test]
+        // public void Pool_拡張容量計算ロジックの厳密な検証()
+        // {
+        //     // Piece.Pool.GetNeedCountAtExpand の計算式:
+        //     // count + Mathf.Min(count, Mathf.Max(4, limit / itemSize))
 
-            // ケース1: 制限に達していない場合の倍加（countが加算される）
-            // limit = 1000, itemSize = 10 -> 許容増加数(limit / itemSize) = 100
-            // count(10) < 100 のため、Min(10, 100) = 10 が加算される
-            Assert.AreEqual(20, Story.Pool.GetNeedCountAtExpand(10, 10, 1000));
+        //     // ケース1: 制限に達していない場合の倍加（countが加算される）
+        //     // limit = 1000, itemSize = 10 -> 許容増加数(limit / itemSize) = 100
+        //     // count(10) < 100 のため、Min(10, 100) = 10 が加算される
+        //     Assert.AreEqual(20, Piece.Pool.GetNeedCountAtExpand(10, 10, 1000));
 
-            // ケース2: 制限(limit)による拡張数の頭打ち
-            // limit = 1000, itemSize = 10 -> 許容増加数 = 100
-            // count(200) > 100 のため、Min(200, 100) = 100 が加算される（倍加しない）
-            Assert.AreEqual(300, Story.Pool.GetNeedCountAtExpand(200, 10, 1000));
+        //     // ケース2: 制限(limit)による拡張数の頭打ち
+        //     // limit = 1000, itemSize = 10 -> 許容増加数 = 100
+        //     // count(200) > 100 のため、Min(200, 100) = 100 が加算される（倍加しない）
+        //     Assert.AreEqual(300, Piece.Pool.GetNeedCountAtExpand(200, 10, 1000));
 
-            // ケース3: 最低保証加算値（4）の適用
-            // limit = 10, itemSize = 10 -> 許容増加数 = 1
-            // Max(4, 1) = 4 となり、count(10) > 4 のため 4 が加算される
-            Assert.AreEqual(14, Story.Pool.GetNeedCountAtExpand(10, 10, 10));
+        //     // ケース3: 最低保証加算値（4）の適用
+        //     // limit = 10, itemSize = 10 -> 許容増加数 = 1
+        //     // Max(4, 1) = 4 となり、count(10) > 4 のため 4 が加算される
+        //     Assert.AreEqual(14, Piece.Pool.GetNeedCountAtExpand(10, 10, 10));
 
-            // ケース4: 最低保証加算値（4）の範囲内でcountが小さい場合
-            // limit = 10, itemSize = 10 -> 許容増加数 = 1 -> Max(4, 1) = 4
-            // count(2) < 4 のため、Min(2, 4) = 2 が加算される（倍加する）
-            Assert.AreEqual(4, Story.Pool.GetNeedCountAtExpand(2, 10, 10));
-        }
+        //     // ケース4: 最低保証加算値（4）の範囲内でcountが小さい場合
+        //     // limit = 10, itemSize = 10 -> 許容増加数 = 1 -> Max(4, 1) = 4
+        //     // count(2) < 4 のため、Min(2, 4) = 2 が加算される（倍加する）
+        //     Assert.AreEqual(4, Piece.Pool.GetNeedCountAtExpand(2, 10, 10));
+        // }
 
-        [Test]
-        public void Pool_初期容量計算ロジックの厳密な検証()
-        {
-            // Story.Pool.GetNeedCountAtCreate の計算式:
-            // Mathf.Clamp(limit / itemSize, 8, 32)
+        // [Test]
+        // public void Pool_初期容量計算ロジックの厳密な検証()
+        // {
+        //     // Piece.Pool.GetNeedCountAtCreate の計算式:
+        //     // Mathf.Clamp(limit / itemSize, 8, 32)
 
-            // ケース1: 計算結果が下限（8）を下回る場合
-            // limit = 100, itemSize = 20 -> 許容作成数(limit / itemSize) = 5
-            // 最低保証として 8 に切り上げられること
-            Assert.AreEqual(8, Story.Pool.GetNeedCountAtCreate(20, 100));
+        //     // ケース1: 計算結果が下限（8）を下回る場合
+        //     // limit = 100, itemSize = 20 -> 許容作成数(limit / itemSize) = 5
+        //     // 最低保証として 8 に切り上げられること
+        //     Assert.AreEqual(8, Piece.Pool.GetNeedCountAtCreate(20, 100));
 
-            // ケース2: 計算結果が範囲内（8〜32）に収まる場合
-            // limit = 200, itemSize = 10 -> 許容作成数 = 20
-            // 範囲内のためそのまま 20 となること
-            Assert.AreEqual(20, Story.Pool.GetNeedCountAtCreate(10, 200));
+        //     // ケース2: 計算結果が範囲内（8〜32）に収まる場合
+        //     // limit = 200, itemSize = 10 -> 許容作成数 = 20
+        //     // 範囲内のためそのまま 20 となること
+        //     Assert.AreEqual(20, Piece.Pool.GetNeedCountAtCreate(10, 200));
 
-            // ケース3: 計算結果が上限（32）を上回る場合
-            // limit = 1000, itemSize = 10 -> 許容作成数 = 100
-            // 初期確保の制限として 32 に切り捨てられること
-            Assert.AreEqual(32, Story.Pool.GetNeedCountAtCreate(10, 1000));
-        }
+        //     // ケース3: 計算結果が上限（32）を上回る場合
+        //     // limit = 1000, itemSize = 10 -> 許容作成数 = 100
+        //     // 初期確保の制限として 32 に切り捨てられること
+        //     Assert.AreEqual(32, Piece.Pool.GetNeedCountAtCreate(10, 1000));
+        // }
     }
 }

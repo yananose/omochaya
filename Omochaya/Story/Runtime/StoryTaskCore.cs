@@ -133,32 +133,44 @@ namespace Omochaya.HiddenStory
     readonly struct StateMachine
     {
         // inner classes
-        internal abstract class StateMachinePool : PoolCore
-        {
-            internal abstract void MoveNext(int index);
-        }
- 
-        // fields
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
         internal
 #endif
-        readonly StateMachinePool pool;
+        interface INode
+        {
+            void UnsafeFree(int index);
+            void MoveNext(int index);
+            void Warmup(int count);
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            string Name { get; }
+#endif
+        }
+
+        // fields
+        readonly INode node;
         readonly int index;
 
         // constructors
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        StateMachine(StateMachinePool pool, int index) { this.pool = pool; this.index = index; }
+        StateMachine(INode node, int index)
+        {
+            this.node = node;
+            this.index = index;
+        }
 
         // methods
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void Warmup(int count) => this.pool.Expand(count);
+        internal void Warmup(int count) => this.node.Warmup(count);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void Free() => this.pool.UnsafeFree(this.index);
+        internal void Free() => this.node.UnsafeFree(this.index);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void MoveNext() => this.pool.MoveNext(this.index);
+        internal void MoveNext() => this.node.MoveNext(this.index);
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+        internal string Name => this.node?.Name;
+#endif
 
 // ↓↓↓↓↓↓ ここからステートマシンのジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
@@ -167,72 +179,157 @@ namespace Omochaya.HiddenStory
         // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
         internal static StateMachine Alloc<S>(in S value) where S : struct, IAsyncStateMachine
         {
-            var pool = StateMachinePool<S>.Shared;
-            return new StateMachine(pool, pool.Alloc(value));
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
+            {
+                var mono = Stock<S>.Shared.Rent();
+                mono.Set(value);
+                return new(mono, -1);
+            }
+            else
+            {
+                var pool = Pool<S>.Shared;
+                return new(pool, pool.Alloc(value));
+            }
         }
 
-        // inner classes
-
-        internal class StateMachinePool<S> : StateMachinePool
+        sealed class MonoNode<S> : Piece.IUnsafeHandleable<MonoNode<S>>, INode
             where S : struct, IAsyncStateMachine
         {
-            internal static readonly StateMachinePool<S> Shared = new();
-            StateMachinePool() {}
-
             // fields
-            protected S[] array;
+            S origin;
+
+            // properties
+            MonoNode<S> Piece.IStockable<MonoNode<S>>.Next { get; set; }
+
+            // constructors
+            public MonoNode() {}
 
             // methods
-
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
-            protected override int ExpandArray(int count)
+            public void Set(in S origin) => this.origin = origin;
+            public void UnsafeFree(int _)
             {
-                if (count <= 0) { count = GetNeedCount(base.ItemSize + Unsafe.SizeOf<S>()); }
-                Story.Pool.Expand(ref this.array, count);
-                return count;
+                this.origin = default; // 参照を含む構造体なのでクリアが必要
+                Stock<S>.Shared.Return(this);
             }
+            void INode.MoveNext(int _) => this.origin.MoveNext();
+            void INode.Warmup(int _) { }
 
-            [MethodImpl(MethodImplOptions.AggressiveInlining)] // StateMachine.Alloc からしか呼ばれないので
-            internal int Alloc(in S value)
-            {
-#if !STORY_NO_PRE_CAPACITY
-                if (this.array == null)
-                {
-                    var count = TaskWarmup.GetCapacity(typeof(S));
-                    if (0 < count) { Expand(count); }
-                }
+            // for debug
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            string INode.Name => Dev.Type<S>.Name;
+            [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<S>();
 #endif
-                var index = Alloc();
-                this.array[index] = value;
-                return index;
-            }
+        }
 
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public override void UnsafeFree(int index)
-            {
-                base.UnsafeFree(index);
-                this.array[index] = default;
-            }
+        static class Stock<S>
+            where S : struct, IAsyncStateMachine
+        {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
+#endif
 
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
-            internal override void MoveNext(int index)
+            internal sealed class Core : Piece.StockBase<MonoNode<S>>
             {
-                var array = this.array;
-                array[index].MoveNext();
-                if (this.array != array) { this.array[index] = array[index]; } // 配列拡張時に新しい配列へ情報を反映
-            }
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override MonoNode<S> Create() => new();
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override string PoolName => Dev.StateMachinePool<S>.Name;
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public override int TotalBytes => (base.ItemSize + Unsafe.SizeOf<S>()) * Length + Unsafe.SizeOf<StateMachinePool<S>>();
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.StateMachineStock<S>.Name;
+                public override int TotalBytes => (Dev.Type<S>.Size + Unsafe.SizeOf<MonoNode<S>>()/* Nextのサイズ */) * Capacity;
+#endif
+            }
+        }
+
+        public // TaskWarmupper のため
+        static class Pool<S>
+            where S : struct, IAsyncStateMachine
+        {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static readonly Core core = new();
+            internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly Core Shared = new();
 #endif
 
+            internal sealed class Core : Piece.PoolCore, INode
+            {
+                // fields
+                S[] array;
+                S origin;
+
+                // properties
+
+                // constructors
+                // Pool() {}
+
+                // methods
+
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
+                protected override void ExpandArray(int count)
+                {
+                    var copy = this.array == null;
+                    Piece.Pool.Expand(ref this.array, count);
+                    if (copy) { this.array[0] = this.origin; }
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)] // StateMachine.Alloc からしか呼ばれないので
+                internal int Alloc(in S value)
+                {
+                    var index = Alloc();
+                    if (this.array == null) { Dev.Assert(index == 0); this.origin = value; }
+                    else { this.array[index] = value; }
+                    return index;
+                }
+
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
+                public void UnsafeFree(int index)
+                {
+                    UnsafeFreeOnly(index);
+                    // 純粋な構造体の配列なので = default は不要。
+                }
+
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
+                void INode.MoveNext(int index)
+                {
+                    var array = this.array;
+                    if (array == null) { this.origin.MoveNext(); }
+                    else { array[index].MoveNext(); }
+                    if (this.array == array) { return; }
+                    // 配列拡張時に新しい配列へ情報を反映
+
+                    if (array == null)
+                    {
+                        this.array[index] = this.origin;
+                        return;
+                    }
+
+                    this.array[index] = array[index];
+                }
+
+                void INode.Warmup(int count)
+                {
+                    if (this.Length == 1) { Expand(count); }
+                }
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                string INode.Name => Dev.Type<S>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override string PieceName => Dev.StateMachinePool<S>.Name;
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                public override int TotalBytes => (base.ItemSize + Unsafe.SizeOf<S>()) * Length;
+#endif
+
+            }
         }
 
 // ↑↑↑↑↑↑ ここまでステートマシンのジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
@@ -267,12 +364,12 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly void GetResult() => TaskManager.Shared.GetResult();
+        public void GetResult() => TaskManager.Shared.GetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
     }
 
     /// <summary>Don't touch! Only for system.</summary>
@@ -305,7 +402,50 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
+    }
+
+    // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
+    // Warmup
+
+    /// <summary>Don't touch! Only for system.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly struct AwaitWarmup : INotifyCompletion
+    {
+        readonly int count;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal AwaitWarmup(int count) { this.count = count; }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public bool IsCompleted
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get
+            {
+                Dev.Assert(TaskManager.Shared.IsRunningValid);
+                return true;
+            }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void GetResult()
+        {
+            TaskManager.Shared.GetRunningInfo().Warmup(this.count);
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void INotifyCompletion.OnCompleted(Action continuation) { }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public AwaitWarmup GetAwaiter() => this;
     }
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
@@ -313,12 +453,12 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly struct YieldCore : INotifyCompletion
+    public readonly struct AwaitYield : INotifyCompletion
     {
         readonly int bandNo;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal YieldCore(int bandNo) { this.bandNo = bandNo; }
+        internal AwaitYield(int bandNo) { this.bandNo = bandNo; }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -341,17 +481,17 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public YieldCore GetAwaiter() => this;
+        public AwaitYield GetAwaiter() => this;
     }
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly struct VoidCore : INotifyCompletion
+    public readonly struct AwaitVoid : INotifyCompletion
     {
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -373,12 +513,12 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public VoidCore GetAwaiter() => this;
+        public AwaitVoid GetAwaiter() => this;
     }
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
@@ -386,9 +526,9 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public struct TaskEnumerator
+    public readonly struct TaskEnumerator
     {
-        Story.Task task;
+        readonly Story.Task task;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal TaskEnumerator(Story.Task task)
@@ -398,7 +538,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly object Current
+        public object Current
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get => null;

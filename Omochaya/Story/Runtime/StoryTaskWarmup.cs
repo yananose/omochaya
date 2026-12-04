@@ -94,6 +94,11 @@ namespace Omochaya.HiddenStory
         internal void Setup<S>() where S : struct, IAsyncStateMachine
         {
             Dev.Assert(this.pool == null, string.Format(Messages.Exceptions.MustWarmupImmediately, this.type));
+            if (!RuntimeHelpers.IsReferenceOrContainsReferences<S>())
+            {
+                Dev.LogWarning("ステートマシンに参照が含まれるためStockで管理します。事前確保は行いません");
+                return;
+            }
             this.pool = StateMachine.Pool<S>.Shared;
             this.type = typeof(S);
         }

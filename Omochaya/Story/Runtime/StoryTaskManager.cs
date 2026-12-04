@@ -220,7 +220,7 @@ namespace Omochaya.HiddenStory
             }
             if (info.Owner is not null)
             {
-                Dev.LogAssertion("await中にオーナーの変更はできません");
+                Dev.LogException(new("await中にオーナーの変更はできません"));
                 return;
             }
 

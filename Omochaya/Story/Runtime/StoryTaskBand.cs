@@ -14,8 +14,6 @@
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 namespace Omochaya.HiddenStory
 {
-    using System.Runtime.CompilerServices;
-
     // interfaces
 
     interface ITaskTop
@@ -144,6 +142,17 @@ namespace Omochaya.HiddenStory
                 pool.UnsafeGet(index).Offset = rawOffset | Type;
                 this.tops[rawOffset++] = top;
             }
+
+            // ManualBand でタスクが追加される可能性がある（配列拡張もあり得るが情報の受け渡しはうまく行ってるはず）
+            for (var i=end; i<Count; ++i)
+            {
+                var top = this.tops[i];
+                var index = top.Index;
+                // if (top.CheckInvalid()) { continue; } // 新規追加タスクのチェックは次回行う
+                pool.UnsafeGet(index).Offset = rawOffset | Type;
+                this.tops[rawOffset++] = top;
+            }
+
             this.count = rawOffset;
         }
     }

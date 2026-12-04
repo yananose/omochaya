@@ -213,10 +213,14 @@ namespace Omochaya.HiddenStory
         internal void SyncOwner(Story.Task task, Component owner)
         {
             ref var info = ref task.Info();
+            if (info.IsTop)
+            {
+                info.SetOwner(owner);
+                return;
+            }
             if (info.Owner is not null)
             {
-                Dev.Assert(info.IsTop, "await中にオーナーの変更はできません");
-                info.SetOwner(owner);
+                Dev.LogAssertion("await中にオーナーの変更はできません");
                 return;
             }
 

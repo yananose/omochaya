@@ -131,7 +131,7 @@ namespace Omochaya.HiddenStory
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var id = pool.Alloc();
             var offset = this.manualBand.Add(id.Index);
-            if (IsRunningValid) { this.manualBand[offset].Caller = new Story.Task(pool.UnsafeGetId(this.runningIndex)); } // タスク内で生成されたタスクはそのタスクが死ぬまで消えない
+            if (IsRunningValid) { this.manualBand[offset].Caller = new(pool.UnsafeGetId(this.runningIndex)); } // タスク内で生成されたタスクはそのタスクが死ぬまで消えない
             pool.UnsafeGet(id.Index).Entry(in stateMachine, offset, this.defaultCancelMode);
             pool.UnsafeGet2(id.Index).Entry(id.Index);
             FrameCheck();
@@ -191,12 +191,99 @@ namespace Omochaya.HiddenStory
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void SetCaller(int offset, Story.Task caller)
+        internal void WarmupRunning(int count)
         {
-            if ((uint)offset < this.manualBand.Count) { this.manualBand[offset].Caller = caller; }
+            Dev.Assert(runningIndex != INVALID_INDEX);
+            Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(runningIndex).Warmup(count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void By(Story.Task task, Story.Task caller)
+        {
+            Dev.Assert(caller.IsValid, "無効なタスクは指定できません");
+            ref var info = ref task.Info();
+            var offset = info.Offset;
+            // if (offset == INVALID_OFFSET) { return; }
+            // if ((offset & BAND_TYPE_MASK) != BAND_TYPE_MANUAL) { return; }
+            if (this.manualBand.Count <= (uint)offset) { return; } // まとめて判定
+            this.manualBand[offset].Caller = caller;
+            info.IsPinned = false; // ピン留めは外す！
+        }
+
+        internal void SyncOwner(Story.Task task, Component owner)
+        {
+            ref var info = ref task.Info();
+            if (info.Owner is not null)
+            {
+                Dev.Assert(info.IsTop, "await中にオーナーの変更はできません");
+                info.SetOwner(owner);
+                return;
+            }
+
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            var startIndex = task.Id.Index;
+            var index = startIndex;
+
+            // 先頭までチェインをたどる
+Dev.LoopBreak.Init();
+            while (!pool.UnsafeGet(index).IsTop)
+            {
+Dev.LoopBreak.Check(info.GetMethodName());
+                index = pool.UnsafeGet2(index).Next;
+            }
+
+            // チェインをたどりながらオーナー未設定のタスクを探す
+Dev.LoopBreak.Init();
+            while (true)
+            {
+Dev.LoopBreak.Check(info.GetMethodName());
+                if (pool.UnsafeGet(index).Owner is null) { break; }
+                index = pool.UnsafeGet2(index).Next;
+            }
+
+            // チェインをたどりながらオーナーを設定する
+Dev.LoopBreak.Init();
+            while (true)
+            {
+Dev.LoopBreak.Check(info.GetMethodName());
+                pool.UnsafeGet(index).SetOwner(owner);
+                if (index == startIndex) { break; }
+                index = pool.UnsafeGet2(index).Next;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void RunningTaskSyncOwner(Component owner)
+        {
+            Dev.Assert(owner != null);
+            if (IsRunningValid)
+            {
+                SyncOwner(new(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(runningIndex)), owner);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void At(Story.Task task, Component owner)
+        {
+            ref var info = ref task.Info();
+            var offset = info.Offset;
+            Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
+            this.manualBand[offset].Caller = default; // 起動タスク解除
+            SyncOwner(task, owner);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void Keep(Story.Task task)
+        {
+            ref var info = ref task.Info();
+            var offset = info.Offset;
+            Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
+            this.manualBand[offset].Caller = default; // 起動タスク解除
+            info.Keep();
         }
 
         // 起動したフレームは AutoBand で実行しないための処理（YieldLate 等でずらした場合は同フレームも実行）
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void FrameCheck()
         {
             // Time.frameCount が重いらしいので更新済みかもチェック
@@ -208,17 +295,18 @@ namespace Omochaya.HiddenStory
             this.frameCount = frameCount;
             this.updateOffset = AutoBand.Count; // フレーム開始に処理すべき自動タスクを決定
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void FrameCheckDisable()
         {
             FrameCheck();
             if (this.updateOffset == PENDING_OFFSET) { this.updateOffset = INVALID_OFFSET; }
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void FrameCheckEnable()
         {
             if (this.updateOffset == INVALID_OFFSET) { this.updateOffset = PENDING_OFFSET; }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void Update()
         {
             FrameCheckDisable();
@@ -237,7 +325,6 @@ namespace Omochaya.HiddenStory
             FrameCheckEnable();
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void BandUpdate(int bandNo)
         {
             Dev.Assert(0 < bandNo, string.Format(Messages.Exceptions.NotSupportedBandUpdate, bandNo));
@@ -381,16 +468,6 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool IsCanceledException(Exception e)  => e == CanceledException.Shared;
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void TryKeep(ref TaskInfo info)
-        {
-            if (info.Owner is not null) { return; }
-            if (info.IsPinned) { return; }
-            ref var runningInfo = ref GetRunningInfo();
-            if (runningInfo.IsPinned) { info.IsPinned = true; } // ピン留めされてるタスクから起動されたらピン留めする
-            else { info.Keep(runningInfo.Owner); }
-        }
 
         // ここから出ると
         // 「(自身以外も含めて)info 配列等のアドレスが変わってる」
@@ -590,7 +667,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         {
             if (!task.IsValid)
             {
-                Dev.LogException(new Exception(string.Format(Messages.Exceptions.CannotOperateInvalidTask)));
+                Dev.LogException(new(string.Format(Messages.Exceptions.CannotOperateInvalidTask)));
                 return false;
             }
 
@@ -605,15 +682,24 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.AlreadyBooted);
 
             // 削除要求されたタスクが起動しようとした
-            // if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
+            // if (GetRunningInfo().WillCancel) { return false; } // 終了を返す...なんでコメントアウトしてるんだっけ？
 
-            // 元の位置を退避
-            var offset = topInfo.Offset;
+            // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
+            if (rootInfo.Owner is null)
+            {
+                var owner = GetRunningInfo().Owner;
+                if (owner == null) // 偽装nullで判定（キャンセルされたタスクの最後っ屁も弾く）
+                {
+                    Dev.Assert(false, Messages.Exceptions.OwnerCannotBeNull);
+                    return false;
+                }
+                SyncOwner(task, owner);
+            }
 
-            // オーナーがいなければ設定
-            TryKeep(ref rootInfo);
+            rootInfo.IsPinned = false; // ピン留めを外す
 
             // 実行
+            var offset = topInfo.Offset; // 元の位置を退避
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
             {
                 // switch する
@@ -653,11 +739,12 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             // 削除要求されたタスクが起動しようとした
             if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
 
-            // オーナーがいなければ設定
-            TryKeep(ref rootInfo);
-
-            // 呼び出し元を設定（結局復元してる...）
-            this.manualBand[topInfo.Offset].Caller = IsRunningValid ? new Story.Task(pool.UnsafeGetId(this.runningIndex)) : default;
+            if (IsRunningValid)
+            {
+                // 呼び出し元を設定（結局復元するならIdの状態で持ってもよさそう...）
+                this.manualBand[topInfo.Offset].Caller = new(pool.UnsafeGetId(this.runningIndex));
+                rootInfo.IsPinned = false; // ピン留めを外す（タスク外で呼ぶならキープ状態を維持したいのでココ）
+            }
 
             // 実行
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
@@ -694,11 +781,22 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotAwaitAutoTask);
 
             // 削除要求されたタスクが起動しようとした
-            if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
+            ref var runningInfo = ref GetRunningInfo();
+            if (runningInfo.WillCancel) { return false; } // 終了を返す
 
+            // オーナーが設定されていなければ
+            if (rootInfo.Owner is null)
+            {
+                var owner = runningInfo.Owner;
+                if (owner is not null) // 自身を起動したタスクにオーナーが設定されていれば（偽装nullなオーナーであっても）
+                {
+                    Dev.Assert(!runningInfo.IsPinned, "キャンセルされたタスクから起動する場合はオーナーを設定してください");
+                        // 手動タスクからの起動の場合、オーナー設定ありでキープ状態はありえない。
+                    SyncOwner(task, owner);
+                }
+            }
 
-            // オーナーがいなければ設定
-            TryKeep(ref rootInfo);
+            rootInfo.IsPinned = false; // ピン留めを外す
 
             // 実行
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。

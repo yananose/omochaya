@@ -140,7 +140,7 @@ namespace Omochaya.HiddenStory
         {
             void UnsafeFree(int index);
             void MoveNext(int index);
-            void Expand(int count);
+            void Warmup(int count);
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             string Name { get; }
 #endif
@@ -161,7 +161,7 @@ namespace Omochaya.HiddenStory
         // methods
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-        internal void Warmup(int count) => this.node.Expand(count);
+        internal void Warmup(int count) => this.node.Warmup(count);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
         internal void Free() => this.node.UnsafeFree(this.index);
@@ -212,7 +212,7 @@ namespace Omochaya.HiddenStory
                 Stock<S>.Shared.Return(this);
             }
             void INode.MoveNext(int _) => this.origin.MoveNext();
-            void INode.Expand(int _) => Dev.LogWarning("不要です");
+            void INode.Warmup(int _) { }
 
             // for debug
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
@@ -270,32 +270,22 @@ namespace Omochaya.HiddenStory
                 // methods
 
                 // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
-                protected override int ExpandArray(int count)
+                protected override void ExpandArray(int count)
                 {
-                    if (count <= 0) { count = GetNeedCount(base.ItemSize + Unsafe.SizeOf<S>()); }
                     var copy = this.array == null;
                     Piece.Pool.Expand(ref this.array, count);
                     if (copy) { this.array[0] = this.origin; }
-                    return count;
                 }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)] // StateMachine.Alloc からしか呼ばれないので
                 internal int Alloc(in S value)
                 {
-#if !STORY_NO_PRE_CAPACITY
-                    if (this.array == null)
-                    {
-                        var count = TaskWarmup.GetCapacity(typeof(S));
-                        if (1 < count) { Expand(count); }
-                    }
-#endif
                     var index = Alloc();
                     if (this.array == null) { Dev.Assert(index == 0); this.origin = value; }
                     else { this.array[index] = value; }
                     return index;
                 }
 
-                /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
                 public void UnsafeFree(int index)
@@ -320,6 +310,11 @@ namespace Omochaya.HiddenStory
                     }
 
                     this.array[index] = array[index];
+                }
+
+                void INode.Warmup(int count)
+                {
+                    if (this.Length == 1) { Expand(count); }
                 }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
@@ -369,12 +364,12 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly void GetResult() => TaskManager.Shared.GetResult();
+        public void GetResult() => TaskManager.Shared.GetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
     }
 
     /// <summary>Don't touch! Only for system.</summary>
@@ -407,7 +402,50 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
+    }
+
+    // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
+    // Warmup
+
+    /// <summary>Don't touch! Only for system.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly struct AwaitWarmup : INotifyCompletion
+    {
+        readonly int count;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal AwaitWarmup(int count) { this.count = count; }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public bool IsCompleted
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get
+            {
+                Dev.Assert(TaskManager.Shared.IsRunningValid);
+                return true;
+            }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void GetResult()
+        {
+            TaskManager.Shared.GetRunningInfo().Warmup(this.count);
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void INotifyCompletion.OnCompleted(Action continuation) { }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public AwaitWarmup GetAwaiter() => this;
     }
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
@@ -415,12 +453,12 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly struct YieldCore : INotifyCompletion
+    public readonly struct AwaitYield : INotifyCompletion
     {
         readonly int bandNo;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal YieldCore(int bandNo) { this.bandNo = bandNo; }
+        internal AwaitYield(int bandNo) { this.bandNo = bandNo; }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -443,17 +481,17 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public YieldCore GetAwaiter() => this;
+        public AwaitYield GetAwaiter() => this;
     }
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly struct VoidCore : INotifyCompletion
+    public readonly struct AwaitVoid : INotifyCompletion
     {
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -475,12 +513,12 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted(Action continuation) { }
+        void INotifyCompletion.OnCompleted(Action continuation) { }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public VoidCore GetAwaiter() => this;
+        public AwaitVoid GetAwaiter() => this;
     }
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
@@ -488,9 +526,9 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public struct TaskEnumerator
+    public readonly struct TaskEnumerator
     {
-        Story.Task task;
+        readonly Story.Task task;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal TaskEnumerator(Story.Task task)
@@ -500,7 +538,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly object Current
+        public object Current
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get => null;

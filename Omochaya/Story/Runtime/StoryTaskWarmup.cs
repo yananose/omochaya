@@ -39,6 +39,9 @@ namespace Omochaya
                 info.Warmup(count);
             }
         }
+
+        /// <summary></summary>
+        public static void Warmup<R>(this Task<R> self, int count = 0) => self.Raw.Warmup(count);
     }
 }
 

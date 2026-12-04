@@ -167,7 +167,9 @@ Dev.LoopBreak.Check(index.ToString());
             internal static void Init() => count = 0;
 
             internal static void Check(string str = "")
-                => Assert(++count <= 255, string.Format(Messages.Exceptions.InfiniteLoop, str, TaskManager.Shared.GetRunningInfo().GetMethodName()));
+            {
+                if (255 < ++count) { throw new(string.Format(Messages.Exceptions.InfiniteLoop, str, TaskManager.Shared.GetRunningInfo().GetMethodName())); }
+            }
         }
 
         internal static string ToString(Story.Task self)
@@ -254,10 +256,12 @@ Dev.LoopBreak.Check(index.ToString());
             static AwaiterValidator()
             {
                 var type = typeof(T);
-                IsValid = type == typeof(Awaiter) ||
-                        type == typeof(YieldCore) ||
-                        type == typeof(VoidCore) ||
-                        (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
+                IsValid =
+                    type == typeof(Awaiter) ||
+                    type == typeof(AwaitYield) ||
+                    type == typeof(AwaitWarmup) ||
+                    type == typeof(AwaitVoid) ||
+                    (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
             }
         }
         static string GetTypeName(Type type)
@@ -363,7 +367,7 @@ Dev.LoopBreak.Check(index.ToString());
         {
             if (info.IsPinned) { return Messages.DebugInfo.StatePinned; }
             if (info.Owner is null) { return Messages.DebugInfo.OwnerNull; }
-            if (info.ShouldCancel) { return Messages.DebugInfo.StateDead; }
+            // if (info.ShouldCancel) { return Messages.DebugInfo.StateDead; }
             if (info.IsPaused) { return info.Owner.name + " [paused]"; }
             return info.Owner.name;
         }

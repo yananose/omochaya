@@ -240,10 +240,6 @@ public class StorySample : MonoBehaviour
             var delayRight = SubTaskRight(this.white);
             var delayLeft = SubTaskLeft(this.white);
 
-            // 【遅延起動のテスト】実行しないタスクが勝手に解放されないようにする
-            delayRight.Keep();
-            delayLeft.Keep();
-
             // 【遅延起動のテスト】待つ
             wait = Time.time + 1f;
             while (Time.time < wait) { await Story.Yield; }

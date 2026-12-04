@@ -213,46 +213,26 @@ namespace Omochaya.HiddenStory
         internal void SyncOwner(Story.Task task, Component owner)
         {
             ref var info = ref task.Info();
-            if (info.IsTop)
-            {
-                info.SetOwner(owner);
-                return;
-            }
-            if (info.Owner is not null)
+            if (!info.IsTop && info.Owner is not null)
             {
                 Dev.LogException(new("await中にオーナーの変更はできません"));
                 return;
             }
 
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
-            var startIndex = task.Id.Index;
-            var index = startIndex;
+            var index = task.Id.Index;
 
-            // 先頭までチェインをたどる
-Dev.LoopBreak.Init();
-            while (!pool.UnsafeGet(index).IsTop)
-            {
-Dev.LoopBreak.Check(info.GetMethodName());
-                index = pool.UnsafeGet2(index).Next;
-            }
-
-            // チェインをたどりながらオーナー未設定のタスクを探す
+            // 自身から子方向へオーナー未設定の連続したタスクに同じオーナーを設定する（自身がtopならオーナー変更も受け付ける）
 Dev.LoopBreak.Init();
             while (true)
             {
 Dev.LoopBreak.Check(info.GetMethodName());
-                if (pool.UnsafeGet(index).Owner is null) { break; }
-                index = pool.UnsafeGet2(index).Next;
-            }
-
-            // チェインをたどりながらオーナーを設定する
-Dev.LoopBreak.Init();
-            while (true)
-            {
-Dev.LoopBreak.Check(info.GetMethodName());
-                pool.UnsafeGet(index).SetOwner(owner);
-                if (index == startIndex) { break; }
-                index = pool.UnsafeGet2(index).Next;
+                info.SetOwner(owner);
+                if (info.IsTop) { return; }
+                index = pool.UnsafeGet2(index).Prev;
+                Dev.Assert(index != INVALID_INDEX);
+                info = ref pool.UnsafeGet(index);
+                if (info.Owner is not null) { return; }
             }
         }
 

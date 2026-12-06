@@ -66,7 +66,7 @@ namespace Omochaya.HiddenStory
             else if (info.IsOwnerDestroyd) { } // オーナーが設定されていて破壊さている
             else if (Caller.IsValid) { return false; } // 呼び出しタスクが有効
 
-            // 消えるべきものが消えるだけ。必要経費
+            // 消えるべきものが消えるだけ。必要経費。生き残っても自動バンドに移動するので再チェックはされない
             TaskManager.Shared.UnsafeCancelManualChain(topIndex);
 
             return true;
@@ -148,7 +148,7 @@ namespace Omochaya.HiddenStory
             {
                 var top = this.tops[i];
                 var index = top.Index;
-                // if (top.CheckInvalid()) { continue; } // 新規追加タスクのチェックは次回行う
+                if (index < 0) { continue; } // 新規追加タスクのチェックは次回行うが、即時解放されていた場合のチェックは行う
                 pool.UnsafeGet(index).Offset = rawOffset | Type;
                 this.tops[rawOffset++] = top;
             }

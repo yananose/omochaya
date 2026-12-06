@@ -94,21 +94,29 @@ namespace Omochaya.HiddenStory
         internal void Setup<S>() where S : struct, IAsyncStateMachine
         {
             Dev.Assert(this.pool == null, string.Format(Messages.Exceptions.MustWarmupImmediately, this.type));
-            if (!RuntimeHelpers.IsReferenceOrContainsReferences<S>())
+            this.type = typeof(S);
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
             {
                 Dev.LogWarning("ステートマシンに参照が含まれるためStockで管理します。事前確保は行いません");
                 return;
             }
             this.pool = StateMachine.Pool<S>.Shared;
-            this.type = typeof(S);
         }
 
         internal void Warmup(int count)
         {
-            Dev.Assert(this.pool != null, Messages.Exceptions.MustSpecifyTaskInWarmupMode);
-            if (this.pool.IsValid) { Dev.LogWarning(string.Format(Messages.Warnings.IgnoredWarmupForAllocatedPool, this.type)); }
-            else { this.pool.Expand(count); }
-            this.pool = null;
+            if (this.pool == null)
+            {
+                Dev.Assert(this.type != null, Messages.Exceptions.MustSpecifyTaskInWarmupMode);
+                this.type = null;
+            }
+            else
+            {
+                if (this.pool.IsValid) { Dev.LogWarning(string.Format(Messages.Warnings.IgnoredWarmupForAllocatedPool, this.type)); }
+                else { this.pool.Expand(count); }
+                this.pool = null;
+                this.type = null;
+            }
         }
     }
 }

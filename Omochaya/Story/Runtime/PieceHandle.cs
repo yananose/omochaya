@@ -210,8 +210,7 @@ namespace Omochaya
                     // その他（Pool）
                     var pool = Pool<T>.Shared;
                     if (!pool.IsValid(this.id)) { return; }
-                    if (typeof(T).IsValueType) { pool.UnsafeFreeOnly(this.id.Index); } // 純粋な構造体は defaut で初期化する必要がないので
-                    else { pool.UnsafeFree(this.id.Index); }
+                    pool.UnsafeFree(this.id.Index); // 参照を保持する心配がない場合でも使い勝手が良くないので default で初期化
                 }
 
 #region Boilerplate
@@ -434,9 +433,7 @@ namespace Omochaya
                     }
 
                     // その他（Pool）
-                    var pool = UnsafePool<T>.Shared;
-                    if (typeof(T).IsValueType) { pool.UnsafeFreeOnly(this.index); } // 純粋な構造体は defaut で初期化する必要がないので
-                    else { pool.UnsafeFree(this.index); }
+                    UnsafePool<T>.Shared.UnsafeFree(this.index); // 参照を保持する心配がない場合でも使い勝手が良くないので default で初期化
                 }
 
 #region Boilerplate

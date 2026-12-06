@@ -42,20 +42,20 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public Story.Task Task => this.task;
+        public readonly Story.Task Task => this.task;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void SetResult() => TaskManager.Shared.SetResult();
+        public readonly void SetResult() => TaskManager.Shared.SetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void SetException(Exception e) => TaskManager.Shared.SetException(e);
+        public readonly void SetException(Exception e) => TaskManager.Shared.SetException(e);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // 消してほしいので
-        public void AwaitOnCompleted<A, S>(ref A a, ref S s)
+        public readonly void AwaitOnCompleted<A, S>(ref A a, ref S s)
             where A : INotifyCompletion
             where S : IAsyncStateMachine
             => Dev.ValidateAwaiter<A>();
@@ -63,14 +63,14 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // 消してほしいので
-        public void AwaitUnsafeOnCompleted<A, S>(ref A a, ref S s)
+        public readonly void AwaitUnsafeOnCompleted<A, S>(ref A a, ref S s)
             where A : ICriticalNotifyCompletion
             where S : IAsyncStateMachine
             => Dev.ValidateAwaiter<A>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void SetStateMachine(IAsyncStateMachine s) { }
+        public readonly void SetStateMachine(IAsyncStateMachine s) { }
     }
 
     /// <summary>Don't touch! Only for system.</summary>
@@ -95,20 +95,20 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public Story.Task<R> Task => this.task;
+        public readonly Story.Task<R> Task => this.task;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void SetResult(R result) => TaskManager.Shared.SetResult(result);
+        public readonly void SetResult(R result) => TaskManager.Shared.SetResult(result);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void SetException(Exception e) => TaskManager.Shared.SetException(e);
+        public readonly void SetException(Exception e) => TaskManager.Shared.SetException(e);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // 消してほしいので
-        public void AwaitOnCompleted<A, S>(ref A a, ref S s)
+        public readonly void AwaitOnCompleted<A, S>(ref A a, ref S s)
             where A : INotifyCompletion
             where S : IAsyncStateMachine
             => Dev.ValidateAwaiter<A>();
@@ -116,14 +116,14 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // 消してほしいので
-        public void AwaitUnsafeOnCompleted<A, S>(ref A a, ref S s)
+        public readonly void AwaitUnsafeOnCompleted<A, S>(ref A a, ref S s)
             where A : ICriticalNotifyCompletion
             where S : IAsyncStateMachine
             => Dev.ValidateAwaiter<A>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void SetStateMachine(IAsyncStateMachine s) { }
+        public readonly void SetStateMachine(IAsyncStateMachine s) { }
     }
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
@@ -355,10 +355,7 @@ namespace Omochaya.HiddenStory
         public bool IsCompleted
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get
-            {
-                return !TaskManager.Shared.IsNotCompleted(this.task);
-            }
+            get => !TaskManager.Shared.IsNotCompleted(this.task);
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -388,10 +385,7 @@ namespace Omochaya.HiddenStory
         public bool IsCompleted
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get
-            {
-                return !TaskManager.Shared.IsNotCompleted(this.task);
-            }
+            get => !TaskManager.Shared.IsNotCompleted(this.task);
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -449,7 +443,7 @@ namespace Omochaya.HiddenStory
     }
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
-    // yield
+    // yield (and other...)
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -487,6 +481,39 @@ namespace Omochaya.HiddenStory
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public AwaitYield GetAwaiter() => this;
+    }
+
+    /// <summary>Don't touch! Only for system.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly struct AwaitBreak : INotifyCompletion
+    {
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public bool IsCompleted
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get
+            {
+                Dev.Assert(TaskManager.Shared.IsRunningValid);
+                TaskManager.Shared.Break();
+                return false;
+            }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void GetResult() => TaskManager.Shared.GetResult();
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void INotifyCompletion.OnCompleted(Action continuation) { }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public AwaitBreak GetAwaiter() => this;
     }
 
     /// <summary>Don't touch! Only for system.</summary>

@@ -23,9 +23,10 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Start(this ref Task self, Component owner, Task task)
         {
+            var ret = task.Start(owner);
             self.Stop();
             self = task;
-            return self.Start(owner);
+            return ret;
         }
 
         /// <summary>Anchors the current task to a specific owner component to govern its lifecycle.</summary>
@@ -400,7 +401,7 @@ namespace Omochaya
         /// <summary>Executes the current task until the specified interrupting task completes.</summary>
         /// <remarks>
         /// <b>[重要]</b> 標準の <c>Task.WhenAny</c> とは挙動が異なります。
-        /// どちらか一方が完了または中断した瞬間、もう一方のタスク（敗者）は自動的に道連れとして <c>Stop()</c> され、即座に終了します。
+        /// どちらか一方が正常完了した瞬間（中断・キャンセルされたタスクは除く）、もう一方のタスク（敗者）は自動的に道連れとして <c>Stop()</c> され、即座に終了します。
         /// この際、敗者のタスク内で例外はスローされず、安全に <c>finally</c> ブロックへ遷移してクリーンアップされます。
         /// </remarks>
         public static Task Until(this Task a, Task b)
@@ -415,8 +416,11 @@ namespace Omochaya
             TaskCancelMode = CancelMode.Drop;
             while (true)
             {
-                if (!a.MoveNext()) { b.Stop(); return; }
-                if (!b.MoveNext()) { a.Stop(); return; }
+                var aEnd = !a.MoveNext();
+                if (aEnd && HasValidResult()) { b.Stop(); return; }
+                var bEnd = !b.MoveNext();
+                if (bEnd && HasValidResult()) { a.Stop(); return; }
+                if (aEnd && bEnd) { await Break; }
                 await Yield;
             }
         }
@@ -435,9 +439,15 @@ namespace Omochaya
             TaskCancelMode = CancelMode.Drop;
             while (true)
             {
-                if (!a.MoveNext()) { b.Stop(); c.Stop(); return; }
-                if (!b.MoveNext()) { c.Stop(); a.Stop(); return; }
-                if (!c.MoveNext()) { a.Stop(); b.Stop(); return; }
+                var aEnd = !a.MoveNext();
+                if (aEnd && HasValidResult()) { b.Stop(); c.Stop(); return; }
+                var bEnd = !b.MoveNext();
+                if (bEnd && HasValidResult()) { c.Stop(); a.Stop(); return; }
+                var cEnd = !c.MoveNext();
+                if (cEnd && HasValidResult()) { a.Stop(); b.Stop(); return; }
+                if (aEnd &&
+                    bEnd &&
+                    cEnd) { await Break; }
                 await Yield;
             }
         }
@@ -457,12 +467,28 @@ namespace Omochaya
             TaskCancelMode = CancelMode.Drop;
             while (true)
             {
-                if (!a.MoveNext()) { b.Stop(); c.Stop(); d.Stop(); return; }
-                if (!b.MoveNext()) { c.Stop(); d.Stop(); a.Stop(); return; }
-                if (!c.MoveNext()) { d.Stop(); a.Stop(); b.Stop(); return; }
-                if (!d.MoveNext()) { a.Stop(); b.Stop(); c.Stop(); return; }
+                var aEnd = !a.MoveNext();
+                if (aEnd && HasValidResult()) { b.Stop(); c.Stop(); d.Stop(); return; }
+                var bEnd = !b.MoveNext();
+                if (bEnd && HasValidResult()) { c.Stop(); d.Stop(); a.Stop(); return; }
+                var cEnd = !c.MoveNext();
+                if (cEnd && HasValidResult()) { d.Stop(); a.Stop(); b.Stop(); return; }
+                var dEnd = !d.MoveNext();
+                if (dEnd && HasValidResult()) { a.Stop(); b.Stop(); c.Stop(); return; }
+                if (aEnd &&
+                    bEnd &&
+                    cEnd &&
+                    dEnd) { await Break; }
                 await Yield;
             }
+        }
+
+        static async Task UntilResult<R>(Task<R> task, Piece.Ref.Handle<R> handle)
+        {
+            TaskCancelMode = CancelMode.Drop;
+            var result = await task;
+            if (!HasValidResult()) { await Break; }
+            handle.Get() = result;
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
@@ -476,19 +502,17 @@ namespace Omochaya
         static async Task<R> Until2<R>(this Task<R> a, Task<R> b)
         {
             TaskCancelMode = CancelMode.DontThrow;
-            using var handle = Piece.Ref.Handle.Alloc<R>();
-            await Until(
-                UntilResult(a, handle),
-                UntilResult(b, handle));
-            if (IsCanceled) { return default; }
-            // ここでは a も b も確実に終わっているハズ
-            return handle.Get<R>();
-        }
-        static async Task UntilResult<R>(Task<R> task, Piece.Ref.Handle weak)
-        {
-            TaskCancelMode = CancelMode.Drop;
-            var result = await task;
-            weak.Get<R>() = result;
+            using (var handle = Piece.Ref.Handle<R>.Alloc())
+            {
+                await Until(
+                    UntilResult(a, handle),
+                    UntilResult(b, handle));
+                if (!IsCanceled && HasValidResult()) { return handle.Get(); } // 成功
+            }
+
+            // 失敗
+            await Break;
+            return default;
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
@@ -503,13 +527,18 @@ namespace Omochaya
         static async Task<R> Until2<R>(this Task<R> a, Task<R> b, Task<R> c)
         {
             TaskCancelMode = CancelMode.DontThrow;
-            using var handle = Piece.Ref.Handle.Alloc<R>();
-            await Until(
-                UntilResult(a, handle),
-                UntilResult(b, handle),
-                UntilResult(c, handle));
-            if (IsCanceled) { return default; }
-            return handle.Get<R>();
+            using (var handle = Piece.Ref.Handle<R>.Alloc())
+            {
+                await Until(
+                    UntilResult(a, handle),
+                    UntilResult(b, handle),
+                    UntilResult(c, handle));
+                if (!IsCanceled && HasValidResult()) { return handle.Get(); } // 成功
+            }
+
+            // 失敗
+            await Break;
+            return default;
         }
 
         /// <summary>Suspends the execution until any of the provided tasks complete, returning the result of the first completed task.</summary>
@@ -525,14 +554,19 @@ namespace Omochaya
         static async Task<R> Until2<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)
         {
             TaskCancelMode = CancelMode.DontThrow;
-            using var handle = Piece.Ref.Handle.Alloc<R>();
-            await Until(
-                UntilResult(a, handle),
-                UntilResult(b, handle),
-                UntilResult(c, handle),
-                UntilResult(d, handle));
-            if (IsCanceled) { return default; }
-            return handle.Get<R>();
+            using (var handle = Piece.Ref.Handle<R>.Alloc())
+            {
+                await Until(
+                    UntilResult(a, handle),
+                    UntilResult(b, handle),
+                    UntilResult(c, handle),
+                    UntilResult(d, handle));
+                if (!IsCanceled && HasValidResult()) { return handle.Get(); } // 成功
+            }
+
+            // 失敗
+            await Break;
+            return default;
         }
 
         /// <summary>Suspends the execution until the task completes or the specified timeout duration elapses.</summary>
@@ -570,10 +604,16 @@ namespace Omochaya
         // タスク内ではこのメソッドを使うより以下の書き方をしたほうが無駄がありません。
         // await self;
         // action(args);
-        public static async Task Then<T>(this Task self, T args, Action<T> action)
+        public static Task Then<T>(this Task self, T args, Action<T> action)
+        {
+            var ret = Then2(self, args, action);
+            if (self.IsValid) { self.By(ret); }
+            return ret;
+        }
+        static async Task Then2<T>(Task self, T args, Action<T> action)
         {
             TaskCancelMode = CancelMode.Drop;
-            await self;
+            if (self.IsValid) { await self; }
             action(args);
         }
     }

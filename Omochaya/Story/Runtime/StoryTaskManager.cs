@@ -18,6 +18,54 @@ namespace Omochaya.HiddenStory
     using System.Runtime.CompilerServices;
     using UnityEngine;
 
+/*
+
+タスク解放・キャンセル時の挙動（設計仕様メモ）
+1. キャンセル予約（Free()）の基本動作
+    ・Free(task) が呼ばれると、対象タスクおよびその子方向（Prev 方向）に連なる全タスクに WillCancel = true を立てる。
+    ・対象チェインが現在実行中（IsRunning == true）の場合
+        ・WillCancel フラグを立てるだけで即時リターンする。
+        ・現在実行中の MoveNext() を抜けた直後の同一フレーム内で CancelMode.Safe ならそのまま解放する。
+            CancelMode.Safe なら次に実行した時にキャンセル例外が投げられる。
+            CancelMode.DontThrow は何もしないので利用者側で IsCanceled を見てタスクを終了させること。
+    ・対象チェインが現在実行中でない（IsRunning == false）場合
+        ・そのチェインの先頭（IsTop）から UnsafeInvokeChain() を即座に実行し、対象タスク（task）まで処理を進める。
+2. UnsafeInvokeChain() におけるキャンセル実行ルール
+ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙動は、TaskCancelMode によって分岐する。
+    ・CancelMode.Drop の場合
+        ・タスクを再開（InvokeCore）せず、そのまま解放（UnsafeFreeCore）して即削除する。
+    ・CancelMode.Safe の場合
+        ・まだ一度も実行されていない（!IsStarted）場合は、再開せず即解放する。
+        ・すでに開始済み（IsStarted）の場合は、再開直後の GetResult() でキャンセル例外を投げる。ShouldCancel は解除されないので、await したい場合は Uncanceled() すること。task.Start() や task.MoveNext() の場合は Uncanceled() しておかないと再びキャンセル例外が投げられるので注意。
+    ・CancelMode.DontThrow の場合
+        ・まだ一度も実行されていない（!IsStarted）場合は、再開せず即解放する。
+        ・すでに開始済み（IsStarted）の場合は、そのまま再開するので、利用者側で IsCanceled を見てタスクを終了させること。
+3. 再開後（GetResult()）と例外・結果の伝播ルール
+    ・再開時の GetResult()
+        ・CancelMode.Safe かつ ShouldCancel の場合、GetResult() 内で ShouldCancel を解除して CanceledException をスローする。
+        ・CancelMode.DontThrow の場合は例外を投げず、そのままタスクの処理を再開する（ただし IsCanceled は立ったまま）。
+    ・タスク実行中の状態操作・キャンセル制御
+        ・実行中のタスク内から自身のキャンセル状態（IsCanceled）を参照できる。
+        ・実行中のタスク内から Uncanceled()（キャンセルを取り消して続行する）ことができる。
+        ・呼び出し元（実行中タスク）に IsCanceled が立っている状態では、新規の task.Start()・task.MoveNext()・await task は即座に失敗（false）する。
+            ・task.Start() / task.MoveNext() は即時終了時に呼び出し元の GetResult() を通すため、
+                呼び出し元が Safe モードならその場で CanceledException がスローされる（await task は GetResult() での再開時に同様にスローされる）。
+    ・完了・例外捕捉時の終了処理
+        ・キャンセル例外を catch して続行した場合：Uncanceled() して完遂すれば SetResult() で HasValidResult = true となり、
+            Uncanceled()せずに終了すれば HasValidResult = false となる。
+        ・catch しなかった（または別例外が発生した）場合：ステートマシンから SetException(e) に入り、HasValidResult = false でタスクを終了・解放する。
+            ・e が CanceledException の場合は破棄（握りつぶし）する。
+            ・それ以外の通常例外は runningException に保持し、親タスクの GetResult() で再スロー（親がいなければ後述の DropResult() でログ出力）する。
+        ・親タスクは再開直後の HasValidResult() を見て、子タスクが完遂したか中断されたかを判定する。
+4. 結果・例外の最終クリーンアップ（DropResult()）
+    ・自動タスクの更新（BandInvoke）、手動タスクのクリーンアップ（manualBand.Compact）、Free() からの UnsafeInvokeChain() において、
+        チェイン上のタスクがすべて終了してバンド移動（SwitchBand）を行わなかった場合は、
+        必ず DropResult() を呼んでマネージャが保持している未回収の結果（runningResult の解放）および未処理の例外を破棄（runningException のログ出力・クリア）する。
+
+*/
+
+
+
     class TaskManager
     {
         // static
@@ -38,12 +86,12 @@ namespace Omochaya.HiddenStory
 
         internal const int BAND_TYPE_MANUAL = 0 << BAND_TYPE_SHIFT; // 手動更新 & 初期位置
 
-        internal const int BAND_TYPE_AUTO = 1 << BAND_TYPE_SHIFT; // Update更新 & 削除位置
-
         const int INVALID_INDEX = -1;
         internal const int INVALID_OFFSET = -1;
         const int PENDING_OFFSET = -2;
+        internal const int MANUAL_BAND_NO = -1;
         internal const int SAME_BAND = -2;
+        const int INVALID_BAND_NO = -3;
 
         // fields
         TaskBand<ManualTaskTop> manualBand;
@@ -51,12 +99,12 @@ namespace Omochaya.HiddenStory
         int frameCount;
         int updateOffset;
         int runningIndex = INVALID_INDEX;
+        int runningBandNo = INVALID_BAND_NO;
         Exception runningException = null;
         Piece.Ref.Handle runningResult;
         internal int LastAwaitBandNo; // 一番最後に設定された type。タスクが終了したときは参照しない。つまりゴミを気にする必要はない。
-        internal bool HasValidResult;
+        internal bool HasValidResult; // 正常終了フラグとして見る
         Story.CancelMode defaultCancelMode;
-        internal bool IsCanceled;
 
         // properties
 
@@ -69,7 +117,7 @@ namespace Omochaya.HiddenStory
         internal bool IsRunningValid
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => runningIndex != INVALID_INDEX;
+            get => this.runningIndex != INVALID_INDEX;
         }
 
         ref TaskBand<TaskTop> AutoBand
@@ -179,22 +227,22 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal ref TaskInfo GetRunningInfo()
         {
-            if (runningIndex == INVALID_INDEX) { return ref TaskInfo.Invalid; }
-            else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(runningIndex); }
+            if (this.runningIndex == INVALID_INDEX) { return ref TaskInfo.Invalid; }
+            else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(this.runningIndex); }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal ref TaskInfo2 GetRunningInfo2()
         {
-            if (runningIndex == INVALID_INDEX) { return ref TaskInfo2.Invalid; }
-            else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(runningIndex); }
+            if (this.runningIndex == INVALID_INDEX) { return ref TaskInfo2.Invalid; }
+            else { return ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet2(this.runningIndex); }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void WarmupRunning(int count)
         {
-            Dev.Assert(runningIndex != INVALID_INDEX);
-            Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(runningIndex).Warmup(count);
+            Dev.Assert(this.runningIndex != INVALID_INDEX);
+            Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(this.runningIndex).Warmup(count);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -212,6 +260,8 @@ namespace Omochaya.HiddenStory
 
         internal void SyncOwner(Story.Task task, Component owner)
         {
+            Dev.Assert(owner is not null, Messages.Exceptions.OwnerCannotBeNull);
+
             ref var info = ref task.Info();
             if (!info.IsTop && info.Owner is not null)
             {
@@ -242,13 +292,14 @@ Dev.LoopBreak.Check(info.GetMethodName());
             Dev.Assert(owner != null);
             if (IsRunningValid)
             {
-                SyncOwner(new(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(runningIndex)), owner);
+                SyncOwner(new(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(this.runningIndex)), owner);
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void At(Story.Task task, Component owner)
         {
+            Dev.Assert(owner is not null, "nullは指定できません");
             ref var info = ref task.Info();
             var offset = info.Offset;
             Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
@@ -303,8 +354,7 @@ Dev.LoopBreak.Check(info.GetMethodName());
             this.manualBand.Compact();
 
             // 次が遠いのでここで放す
-            CaptureResult();
-            CaptureException();
+            DropResult();
 
             FrameCheckEnable();
         }
@@ -319,8 +369,7 @@ Dev.LoopBreak.Check(info.GetMethodName());
             this.bandArray[bandNo].Compact();
 
             // 次が遠いのでここで放す
-            CaptureResult();
-            CaptureException();
+            DropResult();
 
             FrameCheckEnable();
         }
@@ -340,15 +389,17 @@ Dev.LoopBreak.Check(info.GetMethodName());
 
         void BandInvoke(int bandNo, int rawOffset)
         {
+            this.runningBandNo = bandNo;
             ref var band = ref this.bandArray[bandNo];
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             while (0 < rawOffset)
             {
                 var topIndex = band[--rawOffset].Index; // タスクの実行順を後着優先にしたいので逆順
                 if (topIndex == INVALID_INDEX) { continue; } // ほぼ false
+                // HasValidResult = false; // クリア（前のtopの結果を消すためには必要だが、await Story.Yield の後で HasValidResult を見るコードはバグじゃないか？）
                 if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
                 {
-                    // switch する（ SwitchBand と同じだが最速で回すためにベタ書き）
+                    // switch する（ SwitchToLastAwaitBand と同じだが最速で回すためにベタ書き）
                     var toBandNo = LastAwaitBandNo;
                     if (toBandNo == bandNo) { continue; }
                     if (toBandNo == SAME_BAND) { continue; } // 一時停止中なら更新しない
@@ -356,7 +407,9 @@ Dev.LoopBreak.Check(info.GetMethodName());
                     band[rawOffset].Index = INVALID_INDEX;
                     AddTopOnBand(ref pool.UnsafeGet(topIndex), topIndex, toBandNo);
                 }
+                else { DropResult(); }
             }
+            this.runningBandNo = INVALID_BAND_NO;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -380,10 +433,25 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
             {
                 // 残ったら switch する（元が手動タスクなので必ず他所へ行く）
-                var toBandNo = LastAwaitBandNo;
-                if (toBandNo == SAME_BAND) { toBandNo = 0; } // 一時停止中なら Update 層へ。
-                SwitchBand(offset, toBandNo);
+                SwitchToLastAwaitBand(offset);
             }
+            else { DropResult(); }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void SwitchToLastAwaitBand(int offset)
+        {
+            Dev.Assert(offset != INVALID_OFFSET); // 明確な無効しか弾けないが...
+
+            var toBandNo = LastAwaitBandNo;
+            if (toBandNo == SAME_BAND)
+            {
+                toBandNo = GetBandNo(offset);
+                // 手動タスクなら自身を起動したタスクと同じ層へ。タスク外で起動したら Update 層へ。（タスク削除時は同じ削除を実行したタスクと同じバンドに移動する点に注意）
+                if (toBandNo == MANUAL_BAND_NO) { toBandNo = this.runningBandNo != INVALID_BAND_NO ? this.runningBandNo : 0; }
+            }
+
+            SwitchBand(offset, toBandNo);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -439,18 +507,6 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void TryThrowException()
-        {
-            var e = this.runningException;
-            if (e != null)
-            {
-                this.runningException = null;
-                Dev.Assert(e != CanceledException.Shared);
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool IsCanceledException(Exception e)  => e == CanceledException.Shared;
 
         // ここから出ると
@@ -458,6 +514,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         // 可能性がある。また、解放されてなくても topIndex が指すタスクは
         // 「await Story.Task して top ではなくなっている」
         // 可能性がある
+        // MoveNext() で再帰する
         bool UnsafeInvokeChain(int topIndex, int stopIndex = INVALID_INDEX)
         {
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
@@ -468,10 +525,6 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             var offset = topInfo.Offset;
             Dev.Assert(0 <= offset);
 
-            // 初期化
-            CaptureResult();
-            CaptureException();
-
 Dev.LoopBreak.Init();
             while (true)
             {
@@ -479,68 +532,19 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
                 Dev.Assert(!topInfo.IsRunning);
 
-                if (topInfo.ShouldCancel)
+                // 一時停止中
+                if (topInfo.IsPaused)
                 {
-                    // 即消失
-                    if (topInfo.TaskCancelMode == Story.CancelMode.Drop)
-                    {
-                        // 有効な結果は受け取れない
-                        HasValidResult = false;
-                        CaptureResult();
-                    }
-                    // 使用中のみ
-                    else if (topInfo.IsStarted)
-                    {
-                        // キャンセル要求を下ろしてピン留め
-                        topInfo.WillCancel = false;
-                        topInfo.IsPinned = true; // InvokeCore() 内で伝播させるのでこの位置
-
-                        // 結果とキャンセルは受け取らない
-                        CaptureResult();
-                        CaptureException();
-
-                        // finally を実行
-                        this.runningException = CanceledException.Shared;
-                        InvokeCore(ref topInfo, topIndex); // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-                        ref var info = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
-                        if (info.IsRunning)
-                        {
-                            info.IsRunning = false;
-                            Dev.Assert(this.runningException == null);
-                            Dev.Assert(this.runningResult.IsEmpty);
-
-                            return true; // 継続（つまり finally で await したらそれが終わるまで親の解放も保留される）
-                        }
-                    }
-
-                    // 終了した（開始してなかった）ので解放
-                    UnsafeFreeCore(topIndex);
-                }
-                // 一時停止中（直前に終わった子が例外を吐いていたら止めない）
-                else if (this.runningException == null && topInfo.IsPaused)
-                {
-                    LastAwaitBandNo = SAME_BAND; // 移動先は UnsafeInvokeChain の呼び出し元で決める
+                    LastAwaitBandNo = SAME_BAND; // await Story.YieldSame と同じ扱い。移動先は UnsafeInvokeChain の呼び出し元で決める
                     return true; // 継続
                 }
-                else
-                {
-                    // 実行
-                    InvokeCore(ref topInfo, topIndex); // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-                    ref var info = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
-                    if (info.IsRunning)
-                    {
-                        info.IsRunning = false;
-                        Dev.Assert(this.runningException == null);
-                        Dev.Assert(this.runningResult.IsEmpty);
 
-                        // 実行中にキャンセルされていない
-                        if (!info.WillCancel) { return true; } // 継続
-                    }
-                    else
-                    {
-                        // 終了したので解放
-                        UnsafeFreeCore(topIndex);
-                    }
+                // 重ーいので無駄を省きたーい
+                if (!UnsafeCancelIfNeed(topIndex) &&
+                    InvokeCore(ref topInfo, topIndex) && // これ以降は全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+                    !UnsafeCancelIfNeed(GetIndexOnBand(offset))) // InvokeCore 内で Free() された。GetResult()を通る保証がないのでSafeでのキャンセルは保証できない...なんか考えないと！
+                {
+                    return true; // 継続
                 }
 
                 // 次
@@ -550,25 +554,48 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        bool UnsafeCancelIfNeed(int topIndex)
+        {
+            ref var topInfo = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
+            if (topInfo.ShouldCancel &&
+                (!topInfo.IsStarted || topInfo.TaskCancelMode == Story.CancelMode.Drop))
+            {
+                DropResult(); // GetResult をスキップするので SetResult の内容をクリア
+                HasValidResult = false; // クリア（子あるいはキャンセル内で立ったフラグを自身の親に伝えない）
+
+                UnsafeFreeCore(topIndex);
+                return true;
+            }
+
+            return false;
+        }
+
         // ここから出ると
         // 「(自身以外も含めて)info 配列等のアドレスが変わってる」
         // 「await Story.Task して top ではなくなっている」
         // 可能性がある
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void InvokeCore(ref TaskInfo topInfo, int topIndex)
+        bool InvokeCore(ref TaskInfo topInfo, int topIndex)
         {
             Dev.Assert(!topInfo.IsRunning);
             topInfo.IsRunning = true; // InvokeCore の後で見て下ろす
             var parentIndex = this.runningIndex;
             this.runningIndex = topIndex;
-            IsCanceled = false;
-            topInfo.Run();
+            topInfo.Run(); // これ以降は全infoおよび先頭は変わってる可能性があるので取得し直すこと。
             this.runningIndex = parentIndex;
-            // topInfo.IsRunning / this.runningException != null
-            // true  / true  => ありえない（GetResult が呼ばれなかったということなので、未実行のタスクに例外を処理させようとしたことになる）
-            // true  / false => 継続（利用者に例外 or キャンセルを握りつぶされた可能性はある）
-            // false / true  => 例外 or キャンセルが発生したが全て実行し終えた
-            // false / false => 全て実行し終えた（利用者に例外 or キャンセルを握りつぶされた可能性はある）
+
+            ref var info = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
+            if (info.IsRunning)
+            {
+                info.IsRunning = false;
+                Dev.Assert(this.runningException == null);
+                Dev.Assert(this.runningResult.IsEmpty);
+                return true; // 継続
+            }
+
+            UnsafeFreeCore(topIndex);
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // IsNotCompleted からしか呼ばれないので
@@ -649,171 +676,180 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
         internal bool Boot(Story.Task task)
         {
+            HasValidResult = false; // クリア（このタスクの結果を見る時のゴミをなくす。なのでタスク内で Start した場合は必ずここまで通す必要がある！）
             if (!task.IsValid)
             {
                 Dev.LogException(new(string.Format(Messages.Exceptions.CannotOperateInvalidTask)));
                 return false;
             }
 
+            // 必要な情報をローカル変数へ退避
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var rootIndex = task.Id.Index;
             ref var rootInfo = ref pool.UnsafeGet(rootIndex);
             ref var rootInfo2 = ref pool.UnsafeGet2(rootIndex);
-
             var topIndex = rootInfo2.Next;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
-
+            ref var runningInfo = ref GetRunningInfo();
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.AlreadyBooted);
 
-            // 削除要求されたタスクが起動しようとした
-            // if (GetRunningInfo().WillCancel) { return false; } // 終了を返す...なんでコメントアウトしてるんだっけ？
-
-            // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
-            if (rootInfo.Owner is null)
+            if (runningInfo.ShouldCancel)
             {
-                var owner = GetRunningInfo().Owner;
-                if (owner == null) // 偽装nullで判定（キャンセルされたタスクの最後っ屁も弾く）
-                {
-                    Dev.Assert(false, Messages.Exceptions.OwnerCannotBeNull);
-                    return false;
-                }
-                SyncOwner(task, owner);
-            }
-
-            rootInfo.IsPinned = false; // ピン留めを外す
-
-            // 実行
-            var offset = topInfo.Offset; // 元の位置を退避
-            if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-            {
-                // switch する
-                var toBandNo = LastAwaitBandNo;
-                if (toBandNo == SAME_BAND)
-                {
-                    toBandNo = GetBandNo(offset); // 現状維持 or 一時停止中なら起動したバンドへ。
-                    if (toBandNo < 0) { toBandNo = 0; } // タスク外で起動したら Update 層へ。
-                }
-                SwitchBand(offset, toBandNo);
-
-                return true;
+                Dev.LogWarning($"キャンセルが予定されているので他のタスクを Start しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
             }
             else
             {
-                // 例外が残っていたら投げる
-                TryThrowException();
+                // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
+                if (rootInfo.Owner is null) { SyncOwner(task, runningInfo.Owner); }
 
-                return false;
+                // ピン留めを外す
+                rootInfo.IsPinned = false;
+
+                // 実行
+                var offset = topInfo.Offset; // 元の位置を退避
+                if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+                {
+                    if (GetRunningInfo().ShouldCancel)
+                    {
+                        Dev.LogWarning($"キャンセルが予定されたので Start を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
+                    }
+                    else
+                    {
+                        // switch する（元が手動タスクなので必ず他所へ行く）
+                        SwitchToLastAwaitBand(offset);
+
+                        return true; // 継続
+                    }
+                }
             }
+
+            // SetResultの内容を受け取る。戻り値は受け取れない（としているけどハンドル返してもいいかもね）
+            GetResult();
+
+            return false;
         }
 
         internal bool MoveNext(Story.Task task)
         {
+            HasValidResult = false; // クリア（このタスクの結果を見る時のゴミをなくす。なのでタスク内で MoveNext した場合は必ずここまで通す必要がある！毎回叩くので最重要！！！）
             if (!task.IsValid) { return false; }
 
+            // 必要な情報をローカル変数へ退避
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var rootIndex = task.Id.Index;
             ref var rootInfo = ref pool.UnsafeGet(rootIndex);
             ref var rootInfo2 = ref pool.UnsafeGet2(rootIndex);
-
             var topIndex = rootInfo2.Next;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
-
+            ref var runningInfo = ref GetRunningInfo();
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotMoveNextAutoTask);
 
-            // 削除要求されたタスクが起動しようとした
-            if (GetRunningInfo().WillCancel) { return false; } // 終了を返す
-
-            if (IsRunningValid)
+            if (runningInfo.ShouldCancel)
             {
-                // 呼び出し元を設定（結局復元するならIdの状態で持ってもよさそう...）
-                this.manualBand[topInfo.Offset].Caller = new(pool.UnsafeGetId(this.runningIndex));
-                rootInfo.IsPinned = false; // ピン留めを外す（タスク外で呼ぶならキープ状態を維持したいのでココ）
-            }
-
-            // 実行
-            if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-            {
-                // 手動タスクは switch しない（他タスクから呼び出されているときはどの道そこで await Yield されているし）。
-                // SwitchBand(offset, LastAwaitBandNo);
-
-                return true;
+                Dev.LogWarning($"キャンセルが予定されているので他のタスクを MoveNext しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
+                // return true; // 直後に await Yield していることが多いが絶対ではないので...
             }
             else
             {
-                // 例外が残っていたら投げる
-                TryThrowException();
+                // 呼び出し元を設定
+                if (IsRunningValid)
+                {
+                    this.manualBand[topInfo.Offset].Caller = new(pool.UnsafeGetId(this.runningIndex)); // 結局復元するならIdの状態で持ってもよさそう...
 
-                return false;
+                    // ピン留めを外す（タスク外で呼ぶならキープ状態を維持したいのでココ）
+                    rootInfo.IsPinned = false;
+                }
+
+                // 実行
+                if (UnsafeInvokeChain(topIndex))// これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+                {
+                    if (GetRunningInfo().ShouldCancel)
+                    {
+                        Dev.LogWarning($"キャンセルが予定されたので MoveNext を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
+                        // return true; // 直後に await Yield していることが多いが絶対ではないので...
+                    }
+                    else
+                    {
+                        return true; // 継続
+                    }
+                }
             }
+
+            // SetResultの内容を受け取る。戻り値は受け取れない（としているけどハンドル返してもいいかもね）
+            GetResult();
+
+            return false;
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)] // UnsafePushChain を呼ぶので
         internal bool IsNotCompleted(Story.Task task)
         {
+            HasValidResult = false; // クリア（このタスクの結果を見る時のゴミをなくす。なのでタスク内で await した場合は必ずここまで通す必要がある！）
             Dev.Assert(IsRunningValid);
 
             Dev.RuntimeAssert(task.IsValid, string.Format(Messages.Exceptions.CannotOperateInvalidTaskFormat, task));
 
+            // 必要な情報をローカル変数へ退避
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             var rootIndex = task.Id.Index;
             ref var rootInfo = ref pool.UnsafeGet(rootIndex);
             ref var rootInfo2 = ref pool.UnsafeGet2(rootIndex);
-
             var topIndex = rootInfo2.Next;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
-
+            ref var runningInfo = ref GetRunningInfo();
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotAwaitAutoTask);
 
-            // 削除要求されたタスクが起動しようとした
-            ref var runningInfo = ref GetRunningInfo();
-            if (runningInfo.WillCancel) { return false; } // 終了を返す
-
-            // オーナーが設定されていなければ
-            if (rootInfo.Owner is null)
+            if (runningInfo.ShouldCancel)
             {
-                var owner = runningInfo.Owner;
-                if (owner is not null) // 自身を起動したタスクにオーナーが設定されていれば（偽装nullなオーナーであっても）
-                {
-                    Dev.Assert(!runningInfo.IsPinned, "キャンセルされたタスクから起動する場合はオーナーを設定してください");
-                        // 手動タスクからの起動の場合、オーナー設定ありでキープ状態はありえない。
-                    SyncOwner(task, owner);
-                }
-            }
-
-            rootInfo.IsPinned = false; // ピン留めを外す
-
-            // 実行
-            if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-            {
-                // ここでは switch しない（呼び出し元で switch させる）
-                // SwitchBand(offset, LastAwaitBandNo);
-
-                // 前へ積む（無駄になってもいいなら、先に積んで stopIndex で止めてもよい）
-                UnsafePushChain(rootIndex, this.runningIndex);
-
-                return true;
+                Dev.LogWarning($"キャンセルが予定されているので他のタスクを await しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
+                return true; // マネージャに処理を返して解放処理を行う
             }
             else
             {
-                // 握りつぶしちゃダメ！呼び出し元へ伝える
-                // CaptureResult();
-                // CaptureException();
+                // オーナーが設定されておらず自身を起動したタスクにオーナーが設定されていれば（偽装nullなオーナーであっても）そのオーナーを設定
+                if (rootInfo.Owner is null)
+                {
+                    var owner = runningInfo.Owner;
+                    if (owner is not null) { SyncOwner(task, owner); }
+                }
 
-                return false;
+                // ピン留めを外す
+                rootInfo.IsPinned = false;
+
+                // 実行
+                if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+                {
+                    if (GetRunningInfo().ShouldCancel)
+                    {
+                        Dev.LogWarning($"キャンセルが予定されたので await を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
+                        return true; // マネージャに処理を返して解放処理を行う
+                    }
+                    else
+                    {
+                        // 前へ積む
+                        UnsafePushChain(rootIndex, this.runningIndex);
+
+                        return true; // 継続
+                    }
+                }
             }
+
+            // GetResult(); // 呼び出し元でやる
+
+            return false;
         }
 
+        // 自身の結果を親に伝える（info を manager に移す）
         internal void SetResult()
         {
             Dev.Assert(this.IsRunningValid);
-            this.GetRunningInfo().IsRunning = false;
-            this.runningResult = default; // 必要？
+            ref var runningInfo = ref GetRunningInfo(); // child
+            runningInfo.IsRunning = false;
+            HasValidResult = !runningInfo.ShouldCancel;
+            CaptureResult();
         }
-
         internal void SetResult<R>(R result)
         {
-            Dev.Assert(this.IsRunningValid);
-            this.GetRunningInfo().IsRunning = false;
+            SetResult();
 
             // 結果格納
             var handle = Piece.Ref.Handle.Alloc<R>();
@@ -821,11 +857,13 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             this.runningResult = handle;
         }
 
+        // 自身の例外(GetResultで仲介した子の例外を含む)を親に伝える（info と e を managerに移す）
         internal void SetException(Exception e)
         {
             SetResult();
+            HasValidResult = false; // 不正終了
 
-            // 例外格納
+            // キャンセル例外以外の例外を伝える（キャンセル例外は HasValidResult = false の時点で役目を終えている）
             if (e != CanceledException.Shared)
             {
                 CaptureException();
@@ -833,30 +871,47 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             }
         }
 
+        // 子の結果を受け取る（manager を参照する）
         internal void GetResult()
         {
             CaptureResult();
+
+            // 子から受け取った例外（リレーする（利用者に握りつぶされなければ））
             var e = this.runningException;
             if (e != null)
             {
                 this.runningException = null;
-                // ここで投げた例外は（利用者に握りつぶされなければ）SetException で受け取る
-                if (e == CanceledException.Shared)
-                {
-                    IsCanceled = true;
-                    if (TaskCancelMode == Story.CancelMode.Safe) { throw e; }
-                }
-                else { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw(); }
+                Dev.Assert(e != CanceledException.Shared);
+                // ここで投げた例外は（利用者に握りつぶされなければ）親のSetException で受け取る
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
             }
+
+            // 自身がキャンセルが予定されているなら必要に応じてキャンセル例外を投げたりする
+            ref var runningInfo = ref GetRunningInfo(); // parent
+            if (runningInfo.ShouldCancel)
+            {
+                // Dev.Log("キャンセル予定に従いオーナー依存を解除したので利用者が責任を持って終了させること"); // やらない。全部利用者に任せるので、finally で await とかしたいときは Uncanceled してください
+                // runningInfo.Uncancel();
+
+                // ここで投げた例外は（利用者に握りつぶされなければ）親のSetException で受け取る
+                if (TaskCancelMode == Story.CancelMode.Safe) { throw CanceledException.Shared; }
+            }
+        }
+
+        // 子の結果を捨てる
+        void DropResult()
+        {
+            HasValidResult = false; // 無くても成り立ちそう
+            CaptureResult();
+            CaptureException();
         }
 
         internal R GetResult<R>()
         {
             R result = default;
-            HasValidResult = !this.runningResult.IsEmpty; // 厳密な型チェックをしていないので必ず SetResult と1対1で呼ばれる必要がある
-            if (HasValidResult)
+            if (!this.runningResult.IsEmpty) // 厳密な型チェックをしていないので必ず SetResult と1対1で呼ばれる必要がある
             {
-                result = this.runningResult.Get<R>();
+                if (HasValidResult) { result = this.runningResult.Get<R>(); }
                 this.runningResult.Free();
                 this.runningResult = default;
             }
@@ -873,30 +928,52 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
             // 先頭までキャンセル指示
             var index = task.Id.Index;
-            var stopIndex = INVALID_INDEX;
-            ref var info = ref pool.UnsafeGet(index);
 Dev.LoopBreak.Init();
             while (true)
             {
 Dev.LoopBreak.Check(task.ToString());
+                ref var info = ref pool.UnsafeGet(index);
                 info.WillCancel = true;
-                if (info.IsTop) { break; }
-                ref var info2 = ref pool.UnsafeGet2(index);
-                if (stopIndex == INVALID_INDEX) { stopIndex = info2.Next; }
-                index = info2.Prev;
-                info = ref pool.UnsafeGet(index);
+                if (info.IsTop)
+                {
+                    if (info.IsRunning)
+                    {
+                        Dev.LogWarning("自身か親タスク、あるいは自身を MoveNext() しているタスクを Free() しました。すぐに await Story.Yield してください");
+                        return; // 実行中タスクなら終わった後にキャンセル実行
+                    }
+                    break;
+                }
+                index = pool.UnsafeGet2(index).Prev;
             }
 
-            if (info.IsRunning) { return; }
-
-            if (stopIndex == index) { stopIndex = INVALID_INDEX; }
+            // キャンセルをどこで止めるか
+            var stopIndex = pool.UnsafeGet2(task.Id.Index).Next;
+            if (stopIndex == index) { stopIndex = INVALID_INDEX; } // 直後が先頭なので全体をキャンセル
 
             // キャンセル実行（即処理するため。実行中タスクなら終わった後に処理される）
-            UnsafeInvokeChain(index, stopIndex); // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+            var offset = pool.UnsafeGet(index).Offset;
+            if (UnsafeInvokeChain(index, stopIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+            {
+                // 残ったら switch する
+                SwitchToLastAwaitBand(offset);
+            }
+            else { DropResult(); }
+        }
 
-            // 結果とキャンセルは渡さない
-            CaptureResult();
-            CaptureException();
+        internal void Break()
+        {
+            Dev.Assert(this.runningIndex != INVALID_INDEX);
+            ref var info = ref GetRunningInfo();
+            info.WillCancel = true;
+            switch (info.TaskCancelMode)
+            {
+                case Story.CancelMode.Safe:
+                    DropResult();
+                    throw CanceledException.Shared;
+                case Story.CancelMode.DontThrow:
+                    info.TaskCancelMode = Story.CancelMode.Drop;
+                    break;
+            }
         }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG

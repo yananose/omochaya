@@ -260,6 +260,7 @@ Dev.LoopBreak.Check(index.ToString());
                     type == typeof(Awaiter) ||
                     type == typeof(AwaitYield) ||
                     type == typeof(AwaitWarmup) ||
+                    type == typeof(AwaitBreak) ||
                     type == typeof(AwaitVoid) ||
                     (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
             }

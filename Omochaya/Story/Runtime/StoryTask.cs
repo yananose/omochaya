@@ -101,8 +101,12 @@ namespace Omochaya
         public static bool IsCanceled
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => TaskManager.Shared.IsCanceled;
+            get => TaskManager.Shared.GetRunningInfo().ShouldCancel;
         }
+
+        /// <summary></summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void Uncanceled() => TaskManager.Shared.GetRunningInfo().Uncancel();
 
         /// <summary>The default number of execution bands (Auto, Late, and Fixed) allocated for the task manager.</summary>
         public const int DEFAULT_BAND_COUNT = 3;
@@ -155,6 +159,9 @@ namespace Omochaya
         /// <summary></summary>
         public static AwaitWarmup WarmupByAwait(int count) => new(count);
 
+        /// <summary></summary>
+        public static AwaitBreak Break => new();
+
         // 即返却（await しない async メソッドの遅延実行用）
         /// <summary>A globally accessible token to await an immediate void or finished state.</summary>
         public static AwaitVoid Void => default;
@@ -167,6 +174,7 @@ namespace Omochaya
         }
 
         /// <summary>Determines whether the last awaited task completed successfully and returned a valid result.</summary>
+        /// 値が保証されるのは、await task の直後、または MoveNext() / Start() が false（終了）を返した直後のみ。
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool HasValidResult() => TaskManager.Shared.HasValidResult;
 
@@ -212,13 +220,6 @@ namespace Omochaya
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 get => !IsEmpty && Piece.Pool<TaskInfo, TaskInfo2>.Shared.IsValid(this.Id);
-            }
-
-            /// <summary>Gets a value indicating whether this task is marked or requested for cancellation.</summary>
-            public bool WillCancel
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => this.Info().WillCancel;
             }
 
             // constructors
@@ -295,11 +296,7 @@ namespace Omochaya
 
             /// <summary>Drives the task state machine forward manually by one step.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public bool MoveNext()
-            {
-                if (IsEmpty) { return false; }
-                return TaskManager.Shared.MoveNext(this);
-            }
+            public bool MoveNext() => TaskManager.Shared.MoveNext(this);
 
             /// <summary>Determines whether this task matches the specified task.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -379,13 +376,6 @@ namespace Omochaya
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 get => this.rawTask.IsValid;
-            }
-
-            /// <summary>Gets a value indicating whether this task is marked or requested for cancellation.</summary>
-            public bool WillCancel
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => this.rawTask.WillCancel;
             }
 
             // constructors
@@ -665,10 +655,8 @@ namespace Omochaya.HiddenStory
             {
                 if (value)
                 {
+                    Dev.Assert(!WillCancel, "キャンセル予約があるのでピン留めできない");
                     this.flags |= Flags.IsPinned;
-                    // オーナーからも解放（※無用な参照を残さないためだが問題が出たらやめる）
-                    IsFastOwner = false;
-                    this.owner = null;
                 }
                 else { this.flags &= ~Flags.IsPinned; }
             }
@@ -691,7 +679,12 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             readonly get => (this.flags & Flags.WillCancel) != 0;
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set { if (value) { this.flags |= Flags.WillCancel; } else { this.flags &= ~Flags.WillCancel; } }
+            set
+            {
+                Dev.Assert(value);
+                this.flags |= Flags.WillCancel;
+                IsPinned = false; // ピン留めを外す
+            }
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -765,7 +758,11 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                if (IsFastOwner) { return ((Story.ITaskOwner)this.owner).IsPaused; }
+                if (IsFastOwner)
+                {
+                    var owner = (Story.ITaskOwner)this.owner;
+                    return !owner.IsDestroyed && owner.IsPaused;
+                }
                 return false;
             }
         }
@@ -825,6 +822,18 @@ namespace Omochaya.HiddenStory
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly void Warmup(int count) => this.stateMachine.Warmup(count);
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Uncancel()
+        {
+            Dev.Assert(ShouldCancel, "キャンセル予定がありません"); // WillCancelはNG
+            this.flags &= ~Flags.WillCancel;
+            // オーナー依存でもなくすので、利用者が責任を持って解放すること
+            this.owner = null;
+            IsFastOwner = false;
+        }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

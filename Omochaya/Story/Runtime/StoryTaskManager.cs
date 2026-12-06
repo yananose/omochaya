@@ -25,7 +25,7 @@ namespace Omochaya.HiddenStory
     ・Free(task) が呼ばれると、対象タスクおよびその子方向（Prev 方向）に連なる全タスクに WillCancel = true を立てる。
     ・対象チェインが現在実行中（IsRunning == true）の場合
         ・WillCancel フラグを立てるだけで即時リターンする。
-        ・現在実行中の MoveNext() を抜けた直後の同一フレーム内で CancelMode.Safe ならそのまま解放する。
+        ・現在実行中の MoveNext() を抜けた直後の同一フレーム内で CancelMode.Drop ならそのまま解放する。
             CancelMode.Safe なら次に実行した時にキャンセル例外が投げられる。
             CancelMode.DontThrow は何もしないので利用者側で IsCanceled を見てタスクを終了させること。
     ・対象チェインが現在実行中でない（IsRunning == false）場合
@@ -547,7 +547,8 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                 // 重ーいので無駄を省きたーい
                 if (!UnsafeCancelIfNeed(ref topInfo, topIndex, shouldCancel) &&
                     InvokeCore(ref topInfo, topIndex) && // これ以降は全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-                    !UnsafeCancelIfNeed(GetIndexOnBand(offset))) // InvokeCore 内で Free() された。GetResult()を通る保証がないのでSafeでのキャンセルは保証できない...なんか考えないと！
+                    !UnsafeCancelIfNeed(GetIndexOnBand(offset))) // InvokeCore 内で Free() された。
+                        // GetResult() を通る保証がないので Safe でのキャンセルは保証できない...ここでキャンセルできなかったものは次回実行時に行うという使用にするしかないか...
                 {
                     return true; // 継続
                 }

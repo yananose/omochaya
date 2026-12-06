@@ -853,7 +853,12 @@ namespace Omochaya
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public float GetLength(Quaternion to, Quaternion from) => Quaternion.Angle(from, to);
+            public float GetLength(Quaternion to, Quaternion from)
+            {
+                if (from.Equals(default)) { from = Quaternion.identity; }
+                return Quaternion.Angle(from, to);
+            }
+            // public float GetLength(Quaternion to, Quaternion from) => Quaternion.Angle(from, to);
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

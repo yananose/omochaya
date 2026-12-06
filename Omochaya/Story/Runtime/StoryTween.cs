@@ -449,7 +449,7 @@ namespace Omochaya
             {
                 if (default(TS).IsSkip)
                 {
-                    this.seek = 1f;
+                    this.seek = this.interval;
                     return;
                 }
 
@@ -723,7 +723,7 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Component GetOwner(Component self, Component owner)
         {
-            if (self == null) { return null; } // 自身が存在しない（偽装null含め）ならオーナーなし（タスク生成すらしないほうがいいが）
+            if (self == null) { return self; } // 自身が偽装nullなら偽装nullを返してタスク生成を失敗させる（タスク生成すらしないほうがいいが）
             if (owner is not null) { return owner; }
             if (self.TryGetComponent<ITaskOwner>(out var other)) { return (Component)other; }
             return self;
@@ -763,6 +763,8 @@ namespace Omochaya
             [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
             static void RegisterTimeCache()
             {
+                UpdateCache(); // 初期値
+
                 var defaultLoop = PlayerLoop.GetCurrentPlayerLoop();
                 var customLoop = new PlayerLoopSystem { type = typeof(Time), updateDelegate = Time.UpdateCache };
 
@@ -786,6 +788,14 @@ namespace Omochaya
                     if (rootLoop.subSystemList[i].type == typeof(TTargetPhase))
                     {
                         var subSystems = rootLoop.subSystemList[i].subSystemList ?? new PlayerLoopSystem[0];
+                        foreach (var subSystem in subSystems)
+                        {
+                            if (subSystem.type == customLoop.type)
+                            {
+                                Dev.Log($"登録済み： {subSystem}");
+                                return true;
+                            }
+                        }
                         var newSubSystems = new PlayerLoopSystem[subSystems.Length + 1];
 
                         // 既存のものをすべてコピー
@@ -827,6 +837,9 @@ namespace Omochaya.HiddenStory
         {
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            Component Component { get; }
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             Component Owner { get; }
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -860,6 +873,10 @@ namespace Omochaya.HiddenStory
             readonly Component owner;
 
             // properties
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            Component ICarrier<T>.Component => this.self;
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -1051,6 +1068,11 @@ namespace Omochaya.HiddenStory
             where M : struct, IMapper<T>
             where E : struct, Story.IEase
         {
+            if (creator.IsImmediate)
+            {
+                creator.ApplyImmediate(ease.Calc(1f));
+                return;
+            }
             var updater = creator.CreateUpdater();
             if (!updater.IsValid) { return; }
             Story.TaskCancelMode = Story.CancelMode.Drop;
@@ -1081,7 +1103,7 @@ namespace Omochaya.HiddenStory
                 {
                     start += this.timeArg.Interval;
                 }
-                else if (float.Epsilon < this.timeArg.Speed)
+                else if (float.Epsilon < this.timeArg.Speed && plan.Carrier.Component != null)
                 {
                     var length = plan.GetLength();
                     start += length / this.timeArg.Speed;
@@ -1110,17 +1132,21 @@ namespace Omochaya.HiddenStory
                     // 速度が小さい場合はそのまま終了させる
                     return default;
                 }
-                else if (interval <= float.Epsilon)
-                {
-                    // 間隔が小さい場合は終了地点で終了させる
-                    this.plan.SetEnd();
-                    return default;
-                }
 
                 // 生成
                 var start = this.start;
                 var stepper = new Story.Stepper<TS>(interval, ref start);
                 return new(stepper, this.plan);
+            }
+
+            // 間隔が小さい場合は終了地点で終了させる
+            internal bool IsImmediate => !this.timeArg.IsSpeed && this.timeArg.Interval <= float.Epsilon;
+            // 終了地点で終了させる
+            internal void ApplyImmediate(float end)
+            {
+                var current = this.plan.Carrier.Current;
+                var prm = this.plan.Mapper.GetParam(current, this.plan.To, this.plan.IsDelta);
+                this.plan.Carrier.SetCurrent(this.plan.Mapper.Lerp(current, prm.Item1, prm.Item2, 1f - end));
             }
         }
 

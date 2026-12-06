@@ -200,7 +200,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void Custom(int bandCount, int taskCount , bool warning = true)
         {
-            if (TaskManager.Shared.IsPrepared)
+            if (IsPrepared)
             {
                 if (warning) { Dev.LogWarning(Messages.Warnings.CannotCustomizeAfterStart); }
                 return;
@@ -246,10 +246,11 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void By(Story.Task task, Story.Task caller)
+        internal void UnsafeBy(int index, Story.Task caller)
         {
             Dev.Assert(caller.IsValid, "無効なタスクは指定できません");
-            ref var info = ref task.Info();
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            ref var info = ref pool.UnsafeGet(index);
             var offset = info.Offset;
             // if (offset == INVALID_OFFSET) { return; }
             // if ((offset & BAND_TYPE_MASK) != BAND_TYPE_MANUAL) { return; }
@@ -258,19 +259,17 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             info.IsPinned = false; // ピン留めは外す！
         }
 
-        internal void SyncOwner(Story.Task task, Component owner)
+        internal void UnsafeSyncOwner(int index, Component owner)
         {
             Dev.Assert(owner is not null, Messages.Exceptions.OwnerCannotBeNull);
 
-            ref var info = ref task.Info();
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            ref var info = ref pool.UnsafeGet(index);
             if (!info.IsTop && info.Owner is not null)
             {
                 Dev.LogException(new("await中にオーナーの変更はできません"));
                 return;
             }
-
-            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
-            var index = task.Id.Index;
 
             // 自身から子方向へオーナー未設定の連続したタスクに同じオーナーを設定する（自身がtopならオーナー変更も受け付ける）
 Dev.LoopBreak.Init();
@@ -292,25 +291,27 @@ Dev.LoopBreak.Check(info.GetMethodName());
             Dev.Assert(owner != null);
             if (IsRunningValid)
             {
-                SyncOwner(new(Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGetId(this.runningIndex)), owner);
+                UnsafeSyncOwner(this.runningIndex, owner);
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void At(Story.Task task, Component owner)
+        internal void UnsafeAt(int index, Component owner)
         {
             Dev.Assert(owner is not null, "nullは指定できません");
-            ref var info = ref task.Info();
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            ref var info = ref pool.UnsafeGet(index);
             var offset = info.Offset;
             Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
             this.manualBand[offset].Caller = default; // 起動タスク解除
-            SyncOwner(task, owner);
+            UnsafeSyncOwner(index, owner);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void Keep(Story.Task task)
+        internal void UnsafeKeep(int index)
         {
-            ref var info = ref task.Info();
+            var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+            ref var info = ref pool.UnsafeGet(index);
             var offset = info.Offset;
             Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
             this.manualBand[offset].Caller = default; // 起動タスク解除
@@ -532,15 +533,19 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
                 Dev.Assert(!topInfo.IsRunning);
 
+
+                var shouldCancel = topInfo.ShouldCancel;
+
                 // 一時停止中
-                if (topInfo.IsPaused)
+                if (!shouldCancel &&
+                    topInfo.UnsafeIsPaused) // shouldCancel == false なので IsDestroyed の再チェックは不要
                 {
                     LastAwaitBandNo = SAME_BAND; // await Story.YieldSame と同じ扱い。移動先は UnsafeInvokeChain の呼び出し元で決める
                     return true; // 継続
                 }
 
                 // 重ーいので無駄を省きたーい
-                if (!UnsafeCancelIfNeed(topIndex) &&
+                if (!UnsafeCancelIfNeed(ref topInfo, topIndex, shouldCancel) &&
                     InvokeCore(ref topInfo, topIndex) && // これ以降は全infoおよび先頭は変わってる可能性があるので取得し直すこと。
                     !UnsafeCancelIfNeed(GetIndexOnBand(offset))) // InvokeCore 内で Free() された。GetResult()を通る保証がないのでSafeでのキャンセルは保証できない...なんか考えないと！
                 {
@@ -558,7 +563,13 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         bool UnsafeCancelIfNeed(int topIndex)
         {
             ref var topInfo = ref Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(topIndex);
-            if (topInfo.ShouldCancel &&
+            return UnsafeCancelIfNeed(ref topInfo, topIndex, topInfo.ShouldCancel);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        bool UnsafeCancelIfNeed(ref TaskInfo topInfo, int topIndex, bool shouldCancel)
+        {
+            if (shouldCancel &&
                 (!topInfo.IsStarted || topInfo.TaskCancelMode == Story.CancelMode.Drop))
             {
                 DropResult(); // GetResult をスキップするので SetResult の内容をクリア
@@ -697,7 +708,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             if (rootInfo.Owner is null)
             {
                 Dev.Assert(runningInfo.Owner != null, "オーナーが設定されていません。有効なオーナーを設定してください");
-                SyncOwner(task, runningInfo.Owner);
+                UnsafeSyncOwner(rootIndex, runningInfo.Owner);
             }
 
             // ピン留めを外す
@@ -791,6 +802,8 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             if (runningInfo.ShouldCancel)
             {
                 Dev.LogWarning($"キャンセルが予定されているので他のタスクを await しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
+
+                LastAwaitBandNo = SAME_BAND;
                 return true; // マネージャに処理を返して解放処理を行う
             }
             else
@@ -799,7 +812,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                 if (rootInfo.Owner is null)
                 {
                     var owner = runningInfo.Owner;
-                    if (owner is not null) { SyncOwner(task, owner); }
+                    if (owner is not null) { UnsafeSyncOwner(rootIndex, owner); }
                 }
 
                 // ピン留めを外す
@@ -811,6 +824,8 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                     if (GetRunningInfo().ShouldCancel)
                     {
                         Dev.LogWarning($"キャンセルが予定されたので await を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
+
+                        LastAwaitBandNo = SAME_BAND;
                         return true; // マネージャに処理を返して解放処理を行う
                     }
                     else

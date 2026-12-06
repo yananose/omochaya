@@ -256,7 +256,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task By(Task caller)
             {
-                if (IsValid) { TaskManager.Shared.By(this, caller); }
+                if (IsValid) { TaskManager.Shared.UnsafeBy(this.Id.Index, caller); }
                 else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
@@ -270,7 +270,7 @@ namespace Omochaya
             // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する。合わせて起動タスクを解除する。基本的にStartやawaitの直前に実行する
             public Task At(Component owner)
             {
-                if (IsValid) { TaskManager.Shared.At(this, owner); }
+                if (IsValid) { TaskManager.Shared.UnsafeAt(this.Id.Index, owner); }
                 else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
@@ -280,7 +280,7 @@ namespace Omochaya
             // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する
             public Task SetOwner(Component owner)
             {
-                if (IsValid) { TaskManager.Shared.SyncOwner(this, owner); }
+                if (IsValid) { TaskManager.Shared.UnsafeSyncOwner(this.Id.Index, owner); }
                 else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
@@ -290,7 +290,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep()
             {
-                if (IsValid) { TaskManager.Shared.Keep(this); }
+                if (IsValid) { TaskManager.Shared.UnsafeKeep(this.Id.Index); }
                 else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
             }
 
@@ -420,6 +420,14 @@ namespace Omochaya
             public Task<R> At(Component owner)
             {
                 this.rawTask.At(owner);
+                return this;
+            }
+
+            /// <summary></summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public Task<R> SetOwner(Component owner)
+            {
+                this.rawTask.SetOwner(owner);
                 return this;
             }
 
@@ -732,10 +740,18 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                if (WillCancel) { return true; }
-                if (IsPinned) { return false; }
-                return IsOwnerDestroyd;
+                // 最頻出の「キャンセルもキープもされていない」ケースを1回のビット演算で通過させる
+                if ((this.flags & (Flags.WillCancel | Flags.IsPinned)) == 0) { return IsOwnerDestroyd; }
+                return WillCancel;
             }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public readonly bool UnsafeIsPaused // ShouldCancel == false が確定している前提の高速版
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => IsFastOwner && ((Story.ITaskOwner)this.owner).IsPaused;
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -775,7 +791,8 @@ namespace Omochaya.HiddenStory
         public void Entry(in StateMachine stateMachine, int offset, Story.CancelMode taskCancelMode)
         {
             this.stateMachine = stateMachine;
-            IsValid = true;
+            // IsValid = true;
+            this.flags = Flags.IsValid; // こっちのがシンプル
             Offset = offset;
             TaskCancelMode = taskCancelMode;
         }

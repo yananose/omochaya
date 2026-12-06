@@ -23,10 +23,9 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Start(this ref Task self, Component owner, Task task)
         {
-            var ret = task.Start(owner);
             self.Stop();
             self = task;
-            return ret;
+            return self.Start(owner);
         }
 
         /// <summary>Anchors the current task to a specific owner component to govern its lifecycle.</summary>

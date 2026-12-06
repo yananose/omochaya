@@ -679,7 +679,7 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             readonly get => (this.flags & Flags.WillCancel) != 0;
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set
+            internal set
             {
                 Dev.Assert(value);
                 this.flags |= Flags.WillCancel;

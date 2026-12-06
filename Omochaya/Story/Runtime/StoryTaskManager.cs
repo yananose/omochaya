@@ -36,7 +36,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         ・タスクを再開（InvokeCore）せず、そのまま解放（UnsafeFreeCore）して即削除する。
     ・CancelMode.Safe の場合
         ・まだ一度も実行されていない（!IsStarted）場合は、再開せず即解放する。
-        ・すでに開始済み（IsStarted）の場合は、再開直後の GetResult() でキャンセル例外を投げる。ShouldCancel は解除されないので、await したい場合は Uncanceled() すること。task.Start() や task.MoveNext() の場合は Uncanceled() しておかないと再びキャンセル例外が投げられるので注意。
+        ・すでに開始済み（IsStarted）の場合は、再開直後の GetResult() でキャンセル例外を投げる。ShouldCancel は解除されないので、await したい場合は Uncanceled() すること。task.MoveNext() の場合は Uncanceled() しておかないと再びキャンセル例外が投げられるので注意。
     ・CancelMode.DontThrow の場合
         ・まだ一度も実行されていない（!IsStarted）場合は、再開せず即解放する。
         ・すでに開始済み（IsStarted）の場合は、そのまま再開するので、利用者側で IsCanceled を見てタスクを終了させること。
@@ -47,8 +47,8 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
     ・タスク実行中の状態操作・キャンセル制御
         ・実行中のタスク内から自身のキャンセル状態（IsCanceled）を参照できる。
         ・実行中のタスク内から Uncanceled()（キャンセルを取り消して続行する）ことができる。
-        ・呼び出し元（実行中タスク）に IsCanceled が立っている状態では、新規の task.Start()・task.MoveNext()・await task は即座に失敗（false）する。
-            ・task.Start() / task.MoveNext() は即時終了時に呼び出し元の GetResult() を通すため、
+        ・呼び出し元（実行中タスク）に IsCanceled が立っている状態では、新規の task.MoveNext()・await task は即座に失敗（false）する。
+            ・task.MoveNext() は即時終了時に呼び出し元の GetResult() を通すため、
                 呼び出し元が Safe モードならその場で CanceledException がスローされる（await task は GetResult() での再開時に同様にスローされる）。
     ・完了・例外捕捉時の終了処理
         ・キャンセル例外を catch して続行した場合：Uncanceled() して完遂すれば SetResult() で HasValidResult = true となり、
@@ -693,38 +693,28 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             ref var runningInfo = ref GetRunningInfo();
             Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.AlreadyBooted);
 
-            if (runningInfo.ShouldCancel)
+            // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
+            if (rootInfo.Owner is null)
             {
-                Dev.LogWarning($"キャンセルが予定されているので他のタスクを Start しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
-            }
-            else
-            {
-                // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
-                if (rootInfo.Owner is null) { SyncOwner(task, runningInfo.Owner); }
-
-                // ピン留めを外す
-                rootInfo.IsPinned = false;
-
-                // 実行
-                var offset = topInfo.Offset; // 元の位置を退避
-                if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
-                {
-                    if (GetRunningInfo().ShouldCancel)
-                    {
-                        Dev.LogWarning($"キャンセルが予定されたので Start を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
-                    }
-                    else
-                    {
-                        // switch する（元が手動タスクなので必ず他所へ行く）
-                        SwitchToLastAwaitBand(offset);
-
-                        return true; // 継続
-                    }
-                }
+                Dev.Assert(runningInfo.Owner != null, "オーナーが設定されていません。有効なオーナーを設定してください");
+                SyncOwner(task, runningInfo.Owner);
             }
 
-            // SetResultの内容を受け取る。戻り値は受け取れない（としているけどハンドル返してもいいかもね）
-            GetResult();
+            // ピン留めを外す
+            rootInfo.IsPinned = false;
+
+            // 実行
+            var offset = topInfo.Offset; // 元の位置を退避
+            if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
+            {
+                // switch する（元が手動タスクなので必ず他所へ行く）
+                SwitchToLastAwaitBand(offset);
+
+                return true; // 継続
+            }
+
+            // 結果は捨てる
+            DropResult();
 
             return false;
         }
@@ -938,7 +928,7 @@ Dev.LoopBreak.Check(task.ToString());
                 {
                     if (info.IsRunning)
                     {
-                        Dev.LogWarning("自身か親タスク、あるいは自身を MoveNext() しているタスクを Free() しました。すぐに await Story.Yield してください");
+                        Dev.Log("自身か親タスク、あるいは自身を MoveNext() しているタスクを Free() しました。すぐに await Story.Yield してください");
                         return; // 実行中タスクなら終わった後にキャンセル実行
                     }
                     break;

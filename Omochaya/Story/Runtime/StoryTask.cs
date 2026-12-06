@@ -741,29 +741,23 @@ namespace Omochaya.HiddenStory
             get
             {
                 // 最頻出の「キャンセルもキープもされていない」ケースを1回のビット演算で通過させる
-                if ((this.flags & (Flags.WillCancel | Flags.IsPinned)) == 0) { return IsOwnerDestroyd; }
-                return WillCancel;
+                if ((this.flags & (Flags.WillCancel | Flags.IsPinned)) != 0) { return WillCancel; }
+                if (this.owner is null) { return false; } // オーナーが設定されてなければキャンセル扱いしない
+                if (IsFastOwner) { return ((Story.ITaskOwner)this.owner).IsDestroyed; }
+                return this.owner == null; // 偽装nullチェック
             }
         }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly bool UnsafeIsPaused // ShouldCancel == false が確定している前提の高速版
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => IsFastOwner && ((Story.ITaskOwner)this.owner).IsPaused;
-        }
-
-        /// <summary>Don't touch! Only for system.</summary>
-        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly bool IsOwnerDestroyd
+        public readonly bool IsValidOwnerForManual // 有効なオーナーか（手動タスク用）
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                if (this.owner is null) { return false; } // 未設定（自動タスクは設定されているはず。手動タスクはなくてもいい（ゾンビ化は起動タスクが阻止する）ので）
-                if (IsFastOwner) { return ((Story.ITaskOwner)this.owner).IsDestroyed; }
-                return this.owner == null; // 偽装nullチェック
+                if (IsPinned) { return true; } // キープされていたらオーナーは無視
+                if (IsFastOwner) { return !((Story.ITaskOwner)this.owner).IsDestroyed; }
+                return this.owner != null; // 偽装nullチェック（オーナーが設定されていなければならない）
             }
         }
 
@@ -781,6 +775,14 @@ namespace Omochaya.HiddenStory
                 }
                 return false;
             }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public readonly bool UnsafeIsPaused // ShouldCancel == false が確定している前提の高速版
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => IsFastOwner && ((Story.ITaskOwner)this.owner).IsPaused;
         }
 
         // methods

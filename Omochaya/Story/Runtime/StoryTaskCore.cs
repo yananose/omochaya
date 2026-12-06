@@ -553,7 +553,7 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly struct TaskEnumerator
+    public readonly struct TaskEnumerator : IDisposable
     {
         readonly Story.Task task;
 

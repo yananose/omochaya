@@ -61,11 +61,9 @@ namespace Omochaya.HiddenStory
 
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var info = ref pool.UnsafeGet(topIndex);
-            if (info.WillCancel) { } // キャンセル予約されてる
-            else if (info.IsPinned) { return false; } // Keepされている
-            else if (info.IsOwnerDestroyd) { } // オーナーが設定されていて破壊さている
+            if (info.WillCancel) { }
+            else if (Caller.IsEmpty && info.IsValidOwnerForManual) { return false; } // 呼び出しタスクが設定されて無くて、キャンセル予定ではない
             else if (Caller.IsValid) { return false; } // 呼び出しタスクが有効
-
             // 消えるべきものが消えるだけ。必要経費。生き残っても自動バンドに移動するので再チェックはされない
             TaskManager.Shared.UnsafeCancelManualChain(topIndex);
 

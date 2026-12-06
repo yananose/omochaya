@@ -397,7 +397,7 @@ Dev.LoopBreak.Check(info.GetMethodName());
             {
                 var topIndex = band[--rawOffset].Index; // タスクの実行順を後着優先にしたいので逆順
                 if (topIndex == INVALID_INDEX) { continue; } // ほぼ false
-                // HasValidResult = false; // クリア（前のtopの結果を消すためには必要だが、await Story.Yield の後で HasValidResult を見るコードはバグじゃないか？）
+                HasValidResult = false; // クリア（子が外部でFree()されていた時に必要になる）
                 if (UnsafeInvokeChain(topIndex)) // これ以前の全infoおよび先頭は変わってる可能性があるので取得し直すこと。
                 {
                     // switch する（ SwitchToLastAwaitBand と同じだが最速で回すためにベタ書き）
@@ -574,7 +574,6 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                 (!topInfo.IsStarted || topInfo.TaskCancelMode == Story.CancelMode.Drop))
             {
                 DropResult(); // GetResult をスキップするので SetResult の内容をクリア
-                HasValidResult = false; // クリア（子あるいはキャンセル内で立ったフラグを自身の親に伝えない）
 
                 UnsafeFreeCore(topIndex);
                 return true;

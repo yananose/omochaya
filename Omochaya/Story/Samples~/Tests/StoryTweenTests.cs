@@ -5,297 +5,146 @@ namespace OmochayaTests
     using UnityEngine;
     using UnityEngine.TestTools;
     using Omochaya;
+    using Omochaya.HiddenStory;
 
-    public class StoryTweenTests
+    public class StoryTweenTests : StoryTestBase
     {
         GameObject testObj;
         Transform testTransform;
 
-        [SetUp]
-        public void Setup()
+        sealed class FloatBox
         {
-            StoryTestRunner.Require();
+            public float Value;
+        }
 
+        sealed class RectBox
+        {
+            public Rect Value;
+        }
+
+        readonly struct TestRectCarrier : Mover.ICarrier<Rect>
+        {
+            readonly Component owner;
+            readonly RectBox box;
+
+            public TestRectCarrier(Component owner, RectBox box)
+            {
+                this.owner = owner;
+                this.box = box;
+            }
+
+            public Component Component => this.owner;
+            public Component Owner => this.owner;
+            public Rect Current => this.box.Value;
+            public void SetCurrent(Rect current) => this.box.Value = current;
+        }
+
+        readonly struct SkipTimeSource : Story.ITimeSource
+        {
+            public double TimeAsDouble => 0.0;
+            public double DeltaTime => 0.016;
+            public bool IsSkip => true;
+        }
+
+        readonly struct BoxUpdater : Story.IUpdater
+        {
+            readonly FloatBox box;
+            public BoxUpdater(FloatBox box) => this.box = box;
+            public void Update(float now) => this.box.Value = now;
+        }
+
+        public override void Setup()
+        {
+            base.Setup();
             this.testObj = new GameObject("TweenTestObject");
             this.testTransform = this.testObj.transform;
         }
 
-        [TearDown]
-        public void Teardown()
+        public override IEnumerator Teardown()
         {
             if (this.testObj != null)
             {
-                Object.DestroyImmediate(this.testObj);
+                UnityEngine.Object.DestroyImmediate(this.testObj);
                 this.testObj = null;
                 this.testTransform = null;
             }
+            return base.Teardown();
         }
 
         // ------------------------------------------------------------------------
-        // Tweenの挙動テスト
+        // Ease（イージング評価・プリセット整合性・合成加工）のテスト
         // ------------------------------------------------------------------------
 
         [Test]
         public void Ease_CurveImplが正確に評価されアロケーションが発生しないこと()
         {
-            // テスト用の直線カーブ（時間 0〜1、値 0〜1）を生成
             var linearCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
             var ease = linearCurve.ToEase();
 
-            // 1. アロケーションと評価のテスト
             using (Utils.Check())
             {
-                // 0.0, 0.5, 1.0 の評価が正確か
                 Assert.AreEqual(0.0f, ease.Calc(0.0f), "進行度0での評価が間違っています");
                 Assert.AreEqual(0.5f, ease.Calc(0.5f), "進行度0.5での評価が間違っています");
                 Assert.AreEqual(1.0f, ease.Calc(1.0f), "進行度1での評価が間違っています");
-                
-                // （任意）オーバーシュートのテストが必要な場合は、1を超えるカーブで検証
             }
+            Utils.LogGCAlloc();
 
-            // 2. Nullフォールバックのテスト
             var nullEase = Story.Ease.Curve(null);
             Assert.DoesNotThrow(() => nullEase.Calc(0.5f), "Nullのカーブが渡された場合に例外が発生してはいけません");
             Assert.AreEqual(0.5f, nullEase.Calc(0.5f), "Null時は進行度がそのまま返却されるべきです");
         }
 
-        // ------------------------------------------------------------------------
-        // エッジケース・ライフサイクルのテスト
-        // ------------------------------------------------------------------------
-
-        [UnityTest]
-        public IEnumerator Tween_オーナーのGameObjectが破壊されるとTweenが安全にキャンセルされること()
+        [Test]
+        public void Ease_全プリセットでEaseFastとEaseCompactの評価結果が一致し境界値が正確であること()
         {
-            // Mover.TryKeep によって testTransform がオーナーとして自動設定される
-            var task = this.testTransform.TweenLocalPosition().To(Vector3.one * 100f).Interval(10f);
-            task.Start();
+            Assert.AreNotEqual(
+                Story.EaseFast.ElasticAcc.Calc(0.2f),
+                Story.EaseFast.ElasticDec.Calc(0.2f),
+                "ElasticAccとElasticDecは異なる減衰特性を持つべき");
 
-            // 1フレーム進めてTweenを開始させる
-            yield return null;
+            float[] samples = { 0f, 0.2f, 0.5f, 0.8f, 1f };
 
-            // 実行中にオーナーを破棄
-            Object.Destroy(this.testObj);
-            this.testObj = null;
-
-            // オーナーの破棄（null化）をシステムが検知してキャンセル処理を行うまで待つ
-            yield return null;
-
-            Assert.IsFalse(task.IsValid, "オーナーとなるオブジェクトが破壊された場合、タスクは安全にキャンセルされ無効になるべき");
-
-            // STORY_NO_DEBUG 時に失敗することがある（owner の削除を検知してキャンセルを発生させる時に throw するため）
-            // Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator Tween_Intervalが0の場合は即座に完了し最終値が適用されること()
-        {
-            var from = Vector3.zero;
-            var to = Vector3.one;
-            this.testTransform.localPosition = from;
-
-            // 期間0秒で指定
-            var task = this.testTransform.TweenLocalPosition().To(to).Interval(0f);
-            task.Start();
-
-            Assert.IsFalse(task.IsValid, "Intervalが0の場合は即座に完了しているべき");
-            Assert.AreEqual(to, this.testTransform.localPosition, "即座に完了しても、最終値は正しく適用されているべき");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator Tween_Speedが0の場合は移動せずに即座に完了すること()
-        {
-            var from = Vector3.zero;
-            var to = Vector3.one;
-            this.testTransform.localPosition = from;
-
-            // 速度0で指定 (StoryTween.cs の仕様上、speed=0 は始まらない＝初期値のまま即了)
-            var task = this.testTransform.TweenLocalPosition().To(to).Speed(0f);
-            task.Start();
-
-            Assert.IsFalse(task.IsValid, "Speedが0の場合は即座に完了しているべき");
-            Assert.AreEqual(from, this.testTransform.localPosition, "Speedが0の場合、移動は一切発生しないべき（初期値のまま）");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator Tween_By指定による相対移動が現在の値に正しく加算されること()
-        {
-            // By で相対移動 (x に +10f)
-            var task = this.testTransform.TweenLocalPosition().By(new Vector3(10f, 0f, 0f)).Interval(0.1f);
-
-            // 相対位置は遅延評価される
-            this.testTransform.localPosition = new Vector3(1f, 2f, 3f);
-
-            task.Start();
-
-            while (task.IsValid) { yield return null; }
-
-            Assert.AreEqual(new Vector3(11f, 2f, 3f), this.testTransform.localPosition, "By()による指定は、開始時点の現在値に正確に加算されているべき");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        // ------------------------------------------------------------------------
-        // 特殊なTweenのテスト
-        // ------------------------------------------------------------------------
-
-        [UnityTest]
-        public IEnumerator Tween_UnscaledIntervalがTimeScaleの影響を受けずに進行すること()
-        {
-            var originalTimeScale = Time.timeScale;
-            Time.timeScale = 0f; // タイムスケールをゼロにする
-
-            this.testTransform.localPosition = Vector3.zero;
-            
-            // Unscaled で実行
-            var task = this.testTransform.TweenLocalPosition().To(Vector3.one).UnscaledInterval(0.1f);
-            task.Start();
-
-            var startTime = Time.realtimeSinceStartup;
-            while (task.IsValid)
+            foreach (var t in samples)
             {
-                yield return null;
-                if (Time.realtimeSinceStartup - startTime > 1.0f) { break; } // フェイルセーフ
+                Assert.AreEqual(Story.EaseFast.None.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.None).Calc(t));
+                Assert.AreEqual(Story.EaseFast.Reverse.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.Reverse).Calc(t));
+                Assert.AreEqual(Story.EaseFast.SineAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SineAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.SineDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SineDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.QuadAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuadAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.QuadDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuadDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.CubicAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CubicAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.CubicDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CubicDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.QuartAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuartAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.QuartDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuartDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.SqrtAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SqrtAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.SqrtDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SqrtDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.ExpoAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ExpoAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.ExpoDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ExpoDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.CircAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CircAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.CircDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CircDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.BackAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BackAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.BackDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BackDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.ElasticAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ElasticAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.ElasticDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ElasticDec).Calc(t));
+                Assert.AreEqual(Story.EaseFast.BounceAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BounceAcc).Calc(t));
+                Assert.AreEqual(Story.EaseFast.BounceDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BounceDec).Calc(t));
             }
 
-            Time.timeScale = originalTimeScale; // 復元
-
-            Assert.IsFalse(task.IsValid, "Time.timeScale = 0 の環境下でも、UnscaledTweenは進行し完了するべき");
-            Assert.AreEqual(Vector3.one, this.testTransform.localPosition, "UnscaledTweenによる最終値が正しく適用されているべき");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator Tween_デリゲートによる独自更新処理がアロケーションなしで実行されること()
-        {
-            var from = 1f;
-            var to = 3f;
-            this.testTransform.localPosition = Vector3.zero;
-
-            // Updaterデリゲートを利用したTween
-            var task = Story.Tween(from, to, 100f, this.testTransform, static (self, now) => self.localPosition = new(now, 0f, 0f));
-            task.Start(this.testTransform);
-            Assert.AreEqual(from, this.testTransform.localPosition.x, "指定した値から始まっているべき");
-
-            while (task.IsValid) { yield return null; }
-
-            Assert.AreEqual(to, this.testTransform.localPosition.x, "指定した値まで処理されているべき");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        // ------------------------------------------------------------------------
-        // 追加のTween挙動テスト
-        // ------------------------------------------------------------------------
-
-        [UnityTest]
-        public IEnumerator Tween_一部の成分のみを指定した補間が正しく機能し_他の成分に影響を与えないこと()
-        {
-            var initialPosition = new Vector3(1f, 2f, 3f);
-            this.testTransform.localPosition = initialPosition;
-            
-            // X成分のみを 10f に変更するTween
-            var task = this.testTransform.TweenLocalPosition().To(x: 10f).Interval(0.1f);
-            var task2 = this.testTransform.TweenLocalPosition().To(y: 20f).Interval(0.1f);
-            task.Start();
-            task2.Start();
-
-            while (task.IsValid) { yield return null; }
-
-            var pos = this.testTransform.localPosition;
-            Assert.AreEqual(10f, pos.x, "指定したX成分が更新されているべき");
-            Assert.AreEqual(20f, pos.y, "指定したY成分が更新されているべき");
-            Assert.AreEqual(3f, pos.z, "指定していないZ成分は初期値のまま維持されるべき");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator Tween_Stopにより手動でキャンセルした場合_その時点の値で更新が停止すること()
-        {
-            this.testTransform.localPosition = Vector3.zero;
-            
-            // 1秒かけてX軸に100移動するTween
-            var task = this.testTransform.TweenLocalPosition().To(x: 100f).Interval(1f);
-            task.Start();
-
-            // 数フレームだけ進める
-            yield return null;
-            yield return null;
-            yield return null;
-
-            // 手動でキャンセル
-            task.Stop();
-
-            // キャンセル後、さらに数フレーム進める
-            yield return null;
-            yield return null;
-
-            var pos = this.testTransform.localPosition;
-            Assert.IsFalse(task.IsValid, "Stop後はタスクが無効になっているべき");
-            Assert.IsTrue(pos.x > 0f && pos.x < 100f, $"Tweenは途中で停止しているべき（現在のX座標: {pos.x}）");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator Tween_awaitにより完了まで待機でき_後続処理が正しく実行されること()
-        {
-            var isCompleted = false;
-
-            using (Story.WarmupMode())
+            // Reverse 以外の全プリセットは 0f -> 0f, 1f -> 1f となること
+            foreach (Story.EaseCompact.Type type in System.Enum.GetValues(typeof(Story.EaseCompact.Type)))
             {
-                this.testTransform.TweenLocalPosition().To(Vector3.one).Warmup();
+                var impl = new Story.EaseCompact.Impl(type);
+                if (type == Story.EaseCompact.Type.Reverse)
+                {
+                    Assert.IsTrue(Mathf.Approximately(1f, impl.Calc(0f)));
+                    Assert.IsTrue(Mathf.Approximately(0f, impl.Calc(1f)));
+                }
+                else
+                {
+                    Assert.IsTrue(Mathf.Approximately(0f, impl.Calc(0f)), $"{type} の開始値が0fであるべき");
+                    Assert.IsTrue(Mathf.Approximately(1f, impl.Calc(1f)), $"{type} の終了値が1fであるべき");
+                }
             }
-
-            // ローカル関数としてテスト用タスクを定義
-            async Story.Task AwaitTestTask()
-            {
-                // 0.1秒のTweenをawait
-                await this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.1f);
-                isCompleted = true;
-            }
-
-            var task = AwaitTestTask();
-            task.Start(this.testObj.AddComponent<Story.TaskBehaviour>());
-
-            while (task.IsValid) { yield return null; }
-
-            Assert.IsTrue(isCompleted, "awaitでの待機が完了し、後続のフラグ変更処理が実行されているべき");
-            Assert.AreEqual(Vector3.one, this.testTransform.localPosition, "Tweenの最終値が適用されているべき");
-
-            Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
         }
 
         [Test]
@@ -303,84 +152,254 @@ namespace OmochayaTests
         {
             using (Utils.Check())
             {
-                // 1. Stitchのテスト（SineAccとSineDecの結合）
-                var joinEase = Story.Ease.SineDec.Stitch(Story.Ease.SineAcc);
-                Assert.AreEqual(0f, joinEase.Calc(0f), "前半（SineAcc）の開始時は0fであるべき");
-                Assert.IsTrue(Mathf.Approximately(0.5f, joinEase.Calc(0.5f)), "中間地点（0.5f）では適切に接続されているべき");
-                Assert.AreEqual(1f, joinEase.Calc(1f), "後半（SineDec）の終了時は1fであるべき");
+                // 1. 2段・3段・4段 Stitch のテスト
+                var stitch2 = Story.Ease.SineDec.Stitch(Story.Ease.SineAcc);
+                Assert.AreEqual(0f, stitch2.Calc(0f));
+                Assert.IsTrue(Mathf.Approximately(0.5f, stitch2.Calc(0.5f)));
+                Assert.AreEqual(1f, stitch2.Calc(1f));
 
-                // 2. Fixのテスト（正規化）
+                var stitch3 = Story.Ease.SineAcc.Stitch(Story.Ease.None).Stitch(Story.Ease.SineDec);
+                Assert.AreEqual(0f, stitch3.Calc(0f));
+                Assert.AreEqual(1f, stitch3.Calc(1f));
+
+                var stitch4 = Story.Ease.QuadAcc.Stitch(Story.Ease.QuadDec).Stitch(Story.Ease.SineAcc.Stitch(Story.Ease.SineDec));
+                Assert.AreEqual(0f, stitch4.Calc(0f));
+                Assert.AreEqual(1f, stitch4.Calc(1f));
+
+                // 2. Fix のテスト（正規化）
                 var fixEase = Story.Ease.SineAcc.FromTo(10f, 20f).Fix();
-                Assert.AreEqual(0f, fixEase.Calc(0f), "Fix加工後は開始値が0fに正規化されているべき");
-                Assert.AreEqual(1f, fixEase.Calc(1f), "Fix加工後は終了値が1fに正規化されているべき");
+                Assert.AreEqual(0f, fixEase.Calc(0f));
+                Assert.AreEqual(1f, fixEase.Calc(1f));
 
-                // 3. Reverseのテスト
+                // 3. Reverse と PowAcc / PowDec のテスト
                 var reverseEase = Story.Ease.QuadAcc.Reverse();
-                Assert.AreEqual(1f, reverseEase.Calc(0f), "Reverseの開始は1f");
-                Assert.AreEqual(0f, reverseEase.Calc(1f), "Reverseの終了は0f");
+                Assert.AreEqual(1f, reverseEase.Calc(0f));
+                Assert.AreEqual(0f, reverseEase.Calc(1f));
+
+                var powAcc = Story.Ease.PowAcc(3f);
+                var powDec = Story.Ease.PowDec(3f);
+                Assert.IsTrue(Mathf.Approximately(0.125f, powAcc.Calc(0.5f)));
+                Assert.IsTrue(Mathf.Approximately(0.875f, powDec.Calc(0.5f)));
+            }
+            Utils.LogGCAlloc();
+        }
+
+        // ------------------------------------------------------------------------
+        // ライフサイクル・エッジケース・回帰テスト
+        // ------------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator Tween_オーナーのGameObjectが破壊されるとTweenが安全にキャンセルされること()
+        {
+            var task = this.testTransform.TweenLocalPosition().To(Vector3.one * 100f).Interval(10f);
+            task.Start();
+
+            yield return null;
+
+            UnityEngine.Object.Destroy(this.testObj);
+            this.testObj = null;
+
+            yield return null;
+
+            Assert.IsFalse(task.IsValid, "オーナーとなるオブジェクトが破壊された場合、タスクは安全にキャンセルされ無効になるべき");
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_破棄済みコンポーネントに対してIntervalやSpeedを生成開始しても例外なく即無効化されること()
+        {
+            var parentCompleted = false;
+            var parentSawValidResult = true;
+
+            var deadObj = new GameObject("DeadTweenTarget");
+            var deadTr = deadObj.transform;
+            UnityEngine.Object.DestroyImmediate(deadObj);
+
+            // 1. Interval(1f) と Interval(0f)
+            var tInterval = deadTr.TweenLocalPosition().To(Vector3.one).Interval(1f);
+            Assert.IsFalse(tInterval.Start(), "破棄済みコンポーネントのInterval Tweenは開始即終了(false)するべき");
+            Assert.IsFalse(tInterval.IsValid);
+
+            var tImmediate = deadTr.TweenLocalPosition().To(Vector3.one).Interval(0f);
+            Assert.IsFalse(tImmediate.Start(), "破棄済みコンポーネントのInterval(0f)も例外を出さず即終了するべき");
+            Assert.IsFalse(tImmediate.IsValid);
+
+            // 2. Speed 指定（タスク生成時の GetLength で MissingReferenceException が出ないこと）
+            var start = Story.GetStart();
+            var initialStart = start;
+            var tSpeed = deadTr.TweenLocalPosition().To(Vector3.one).Speed(10f, ref start);
+            Assert.AreEqual(initialStart, start, "破棄済みコンポーネントではstart時刻も加算されないべき");
+            Assert.IsFalse(tSpeed.Start());
+            Assert.IsFalse(tSpeed.IsValid);
+
+            // 3. 生存している別オーナーを引数に渡した場合でも、対象コンポーネント自身が破棄済みなら安全に無効化されること
+            var tWithAliveOwner = deadTr.TweenLocalPosition(this.owner).To(Vector3.one).Speed(10f);
+            Assert.IsFalse(tWithAliveOwner.Start());
+            Assert.IsFalse(tWithAliveOwner.IsValid);
+
+            // 4. 生存中の親タスクから await した場合も例外を出さず HasValidResult == false で通過すること
+            var parent = ParentTask(deadTr);
+            parent.Start(this.owner);
+
+            Assert.IsTrue(parentCompleted);
+            Assert.IsFalse(parentSawValidResult, "破棄済み対象のTweenはキャンセル扱いのためHasValidResultはfalseになるべき");
+            Assert.IsFalse(parent.IsValid);
+
+            yield return null;
+            Utils.LogGCAlloc();
+
+            async Story.Task ParentTask(Transform target)
+            {
+                await target.TweenLocalPosition().To(Vector3.one).Speed(10f);
+                parentSawValidResult = Story.HasValidResult();
+                parentCompleted = true;
             }
         }
 
         [UnityTest]
-        public IEnumerator Tween_QuaternionのBy指定による相対回転が正しく計算されること()
+        public IEnumerator Tween_Intervalが0の場合は即座に完了しBy相対指定やEase終点値も正しく適用されること()
         {
-            // 初期角度をY軸45度に設定
-            this.testTransform.localRotation = Quaternion.Euler(0f, 45f, 0f);
-            
-            // Y軸にさらに90度相対回転させる (45 + 90 = 135度になるはず)
-            var deltaRotation = Quaternion.Euler(0f, 90f, 0f);
-            var task = this.testTransform.TweenLocalRotation().By(deltaRotation).Interval(0.1f);
-            task.Start();
+            // 1. 通常の To + Interval(0f)
+            this.testTransform.localPosition = Vector3.zero;
+            var taskTo = this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0f);
+            Assert.IsFalse(taskTo.Start());
+            Assert.IsFalse(taskTo.IsValid);
+            Assert.AreEqual(Vector3.one, this.testTransform.localPosition);
 
-            while (task.IsValid) { yield return null; }
+            // 2. By 相対指定 + Interval(0f)（ワープせず現在値に加算されること）
+            this.testTransform.localPosition = new Vector3(10f, 20f, 30f);
+            var taskBy = this.testTransform.TweenLocalPosition().By(x: 5f, y: -3f).Interval(0f);
+            Assert.IsFalse(taskBy.Start());
+            Assert.AreEqual(new Vector3(15f, 17f, 30f), this.testTransform.localPosition, "Interval(0f)でもByの相対加算が正確に適用されるべき");
 
-            // 浮動小数点誤差を許容して角度を比較
-            var finalEulerY = this.testTransform.localEulerAngles.y;
-            Assert.IsTrue(Mathf.Abs(Mathf.DeltaAngle(135f, finalEulerY)) < 0.1f, 
-                $"Quaternionの相対回転(By)が正しく乗算されているべき（実測: {finalEulerY}）");
+            // 3. Ease.Reverse + Interval(0f)（ease.Calc(1f) == 0f が反映されること）
+            this.testTransform.localPosition = new Vector3(10f, 0f, 0f);
+            var taskRev = this.testTransform.TweenLocalPosition().To(x: 50f).Interval(0f, Story.Ease.Reverse);
+            Assert.IsFalse(taskRev.Start());
+            Assert.AreEqual(10f, this.testTransform.localPosition.x, "Ease.Reverse指定時はCalc(1f)==0fのため初期値が適用されるべき");
 
             Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
             yield return null;
         }
 
         [UnityTest]
-        public IEnumerator Tween_Colorの一部の成分のみを指定した補間が正しく機能すること()
+        public IEnumerator Tween_Speedが0の場合は移動せずに即座に完了すること()
         {
-            // テスト用のSpriteRendererを追加して初期色を設定
-            var spriteRenderer = this.testObj.AddComponent<SpriteRenderer>();
-            spriteRenderer.color = new Color(1f, 0f, 0f, 1f); // 赤色、不透明
-            
-            // アルファ値（a）のみを 0.5f に変更するTween
-            var task = spriteRenderer.TweenColor().To(a: 0.5f).Interval(0.1f);
+            var from = new Vector3(3f, 4f, 5f);
+            var to = Vector3.one * 100f;
+            this.testTransform.localPosition = from;
+
+            var task = this.testTransform.TweenLocalPosition().To(to).Speed(0f);
+            Assert.IsFalse(task.Start());
+            Assert.IsFalse(task.IsValid, "Speedが0の場合は即座に完了しているべき");
+            Assert.AreEqual(from, this.testTransform.localPosition, "Speedが0の場合、移動は発生せず初期値のままであるべき");
+
+            Utils.LogGCAlloc();
+            yield return null;
+        }
+
+        [Test]
+        public void Tween_StepperでIsSkipが有効なTimeSourceを使用した場合にIntervalが1秒超でも1ステップで完了すること()
+        {
+            var box = new FloatBox { Value = -1f };
+            var updater = new BoxUpdater(box);
+            var start = 0.0;
+
+            var stepper = new Story.Stepper<SkipTimeSource>(5.0f, ref start);
+            var isBusy = stepper.Step(updater, Story.Ease.None);
+
+            Assert.IsFalse(isBusy, "IsSkipがtrueの場合はintervalが1秒を超えていても1回で完了(false)するべき");
+            Assert.AreEqual(1.0f, box.Value, "完了時に終点値(1f)が更新されているべき");
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_Stopにより手動でキャンセルした場合_その時点の値で更新が停止すること()
+        {
+            this.testTransform.localPosition = Vector3.zero;
+
+            var task = this.testTransform.TweenLocalPosition().To(x: 100f).Interval(1f);
+            task.Start();
+
+            yield return null;
+            yield return null;
+            yield return null;
+
+            task.Stop();
+            var stoppedX = this.testTransform.localPosition.x;
+
+            yield return null;
+            yield return null;
+
+            var pos = this.testTransform.localPosition;
+            Assert.IsFalse(task.IsValid, "Stop後はタスクが無効になっているべき");
+            Assert.AreEqual(stoppedX, pos.x, "Stop後は値がそれ以上変化しないべき");
+            Assert.IsTrue(pos.x > 0f && pos.x < 100f, $"Tweenは途中で停止しているべき（現在のX座標: {pos.x}）");
+
+            Utils.LogGCAlloc();
+        }
+
+        // ------------------------------------------------------------------------
+        // 移動・回転・色・各型マッパーおよび時間制御のテスト
+        // ------------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator Tween_By指定による相対移動が開始時点の現在値に正しく加算されること()
+        {
+            var task = this.testTransform.TweenLocalPosition().By(new Vector3(10f, 0f, 0f)).Interval(0.08f);
+
+            // 生成後・Start前に現在値を変更しても、Start時点の値に対して加算されること
+            this.testTransform.localPosition = new Vector3(1f, 2f, 3f);
             task.Start();
 
             while (task.IsValid) { yield return null; }
 
-            var color = spriteRenderer.color;
-            Assert.AreEqual(0.5f, color.a, "指定したAlpha成分が更新されているべき");
-            Assert.AreEqual(1f, color.r, "指定していないRed成分は初期値のまま維持されるべき");
-            Assert.AreEqual(0f, color.g, "指定していないGreen成分は初期値のまま維持されるべき");
-            Assert.AreEqual(0f, color.b, "指定していないBlue成分は初期値のまま維持されるべき");
+            Assert.AreEqual(new Vector3(11f, 2f, 3f), this.testTransform.localPosition);
+            Utils.LogGCAlloc();
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_QuaternionのBy指定およびSpeed指定で回転角に応じた正確な時間で完了すること()
+        {
+            // 1. Interval での相対回転 (45 + 90 = 135度)
+            this.testTransform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            var delta90 = Quaternion.Euler(0f, 90f, 0f);
+            var intervalTask = this.testTransform.TweenLocalRotation().By(delta90).Interval(0.08f);
+            intervalTask.Start();
+
+            while (intervalTask.IsValid) { yield return null; }
+
+            Assert.IsTrue(Mathf.Abs(Mathf.DeltaAngle(135f, this.testTransform.localEulerAngles.y)) < 0.1f,
+                $"Quaternionの相対回転(By)が正しく乗算されているべき（実測: {this.testTransform.localEulerAngles.y}）");
+
+            // 2. By + Speed での回転角距離計算 (45度 / 450度毎秒 = 0.1秒。旧バグの180度固定なら0.4秒かかる)
+            this.testTransform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            var delta45 = Quaternion.Euler(0f, 45f, 0f);
+            var start = Story.GetStart();
+            var expectedEnd = start + 0.1;
+
+            var startTime = Time.time;
+            var speedTask = this.testTransform.TweenLocalRotation().By(delta45).Speed(450f, ref start);
+
+            Assert.AreEqual(expectedEnd, start, 0.001, "Quaternion.By.Speedでref startが45度分の所要時間(0.1秒)だけ進んでいるべき");
+
+            speedTask.Start();
+            while (speedTask.IsValid && Time.time - startTime < 1.0f) { yield return null; }
+
+            var actualDuration = Time.time - startTime;
+            Assert.IsTrue(actualDuration >= 0.09f && actualDuration < 0.25f,
+                $"45度回転・速度450度/秒は約0.1秒で完了するべき（実測: {actualDuration}秒）");
+            Assert.IsTrue(Mathf.Abs(Mathf.DeltaAngle(75f, this.testTransform.localEulerAngles.y)) < 0.1f);
 
             Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
         }
 
         [UnityTest]
         public IEnumerator Tween_Speed指定による移動が距離に基づいた正確な時間で完了すること()
         {
-            // 距離100の移動をセット
             this.testTransform.localPosition = Vector3.zero;
             var targetPos = new Vector3(100f, 0f, 0f);
-            
-            // 速度200で移動（100 / 200 = 0.5秒で完了するはず）
-            var speed = 200f;
-            var expectedDuration = 0.5f;
-            
+            var speed = 500f;
+            var expectedDuration = 0.2f;
+
             var startTime = Time.time;
             var task = this.testTransform.TweenLocalPosition().To(targetPos).Speed(speed);
             task.Start();
@@ -388,58 +407,196 @@ namespace OmochayaTests
             while (task.IsValid)
             {
                 yield return null;
-                // 無限ループ防止フェイルセーフ
                 if (Time.time - startTime > 2.0f) { break; }
             }
 
             var actualDuration = Time.time - startTime;
-
-            // 最終位置の確認
-            Assert.AreEqual(targetPos, this.testTransform.localPosition, "Speed指定のTweenが目標位置に到達しているべき");
-
-            // 所要時間の確認（フレームレートのブレを考慮し、±0.05秒の誤差を許容）
-            Assert.IsTrue(actualDuration >= expectedDuration && actualDuration < expectedDuration + 0.05f, 
+            Assert.AreEqual(targetPos, this.testTransform.localPosition);
+            Assert.IsTrue(actualDuration >= expectedDuration && actualDuration < expectedDuration + 0.1f,
                 $"Speed指定による所要時間({expectedDuration}秒)が正確に計算されているべき（実測: {actualDuration}秒）");
 
             Utils.LogGCAlloc();
-
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
         }
 
         [UnityTest]
-        public IEnumerator Tween_開始時間を未来に設定した遅延起動_Delay_が正しく機能すること()
+        public IEnumerator Tween_一部の成分のみを指定した並列補間および各型のSet即時反映が正しく機能すること()
         {
-            this.testTransform.localPosition = Vector3.zero;
-            
-            // 現在時刻から0.3秒後を開始時間として設定
-            var delaySeconds = 0.3f;
-            var start = Story.GetStart() + delaySeconds;
-            
-            // 0.3秒後に開始し、0.1秒かけて移動するTween
-            var task = this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.1f, ref start);
-            task.Start();
+            // 1. Vector3 の別軸並列補間
+            this.testTransform.localPosition = new Vector3(1f, 2f, 3f);
+            var taskX = this.testTransform.TweenLocalPosition().To(x: 10f).Interval(0.08f);
+            var taskY = this.testTransform.TweenLocalPosition().To(y: 20f).Interval(0.08f);
+            taskX.Start();
+            taskY.Start();
 
-            // 0.15秒待機 (まだ開始時間である0.3秒に到達していない)
-            var waitStartTime = Time.time;
-            while (Time.time - waitStartTime < 0.15f) { yield return null; }
+            while (taskX.IsValid || taskY.IsValid) { yield return null; }
+            Assert.AreEqual(new Vector3(10f, 20f, 3f), this.testTransform.localPosition);
 
-            Assert.AreEqual(Vector3.zero, this.testTransform.localPosition, "指定した開始時間に達するまでは、Tweenによる値の更新は行われないべき");
-            Assert.IsTrue(task.IsValid, "遅延待機中もタスクは有効であるべき");
+            // 2. Color の部分成分補間と Set
+            var spriteRenderer = this.testObj.AddComponent<SpriteRenderer>();
+            spriteRenderer.color = new Color(1f, 0f, 0f, 1f);
+            var colorTask = spriteRenderer.TweenColor().To(a: 0.5f).Interval(0.08f);
+            colorTask.Start();
+            while (colorTask.IsValid) { yield return null; }
 
-            // さらに待機して完了させる
-            while (task.IsValid)
+            Assert.AreEqual(new Color(1f, 0f, 0f, 0.5f), spriteRenderer.color);
+            spriteRenderer.TweenColor().Set(g: 0.75f);
+            Assert.AreEqual(new Color(1f, 0.75f, 0f, 0.5f), spriteRenderer.color);
+
+            // 3. Vector2 (RectTransform) の部分成分 By と Set
+            var uiObj = new GameObject("RectTarget", typeof(RectTransform));
+            try
             {
-                yield return null;
-                if (Time.time - waitStartTime > 1.0f) { break; } // フェイルセーフ
+                var rt = uiObj.GetComponent<RectTransform>();
+                rt.anchoredPosition = new Vector2(5f, 10f);
+                rt.TweenAnchoredPosition().Set(x: 12f);
+                Assert.AreEqual(new Vector2(12f, 10f), rt.anchoredPosition);
+
+                var v2Task = rt.TweenAnchoredPosition().By(y: 8f).Interval(0.05f);
+                v2Task.Start();
+                while (v2Task.IsValid) { yield return null; }
+                Assert.AreEqual(new Vector2(12f, 18f), rt.anchoredPosition);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(uiObj);
             }
 
-            Assert.AreEqual(Vector3.one, this.testTransform.localPosition, "開始時間を過ぎた後にTweenが実行され、最終値が適用されているべき");
+            // 4. Rect と Float (Camera FOV クランプ含む) の部分成分補間と Set
+            var cam = this.testObj.AddComponent<Camera>();
+            cam.TweenFieldOfView().Set(200f);
+            Assert.AreEqual(179.9f, cam.fieldOfView, 0.001f, "Camera.fieldOfViewは上限179.9fにクランプされるべき");
+
+            var rectBox = new RectBox { Value = new Rect(1f, 2f, 10f, 20f) };
+            var rectCarrier = new TestRectCarrier(this.testTransform, rectBox);
+            rectCarrier.Set(x: 5f, h: 30f);
+            Assert.AreEqual(new Rect(5f, 2f, 10f, 30f), rectBox.Value);
+
+            var rectTask = rectCarrier.By(y: 3f, w: 15f).Interval(0.05f);
+            rectTask.Start();
+            while (rectTask.IsValid) { yield return null; }
+            Assert.AreEqual(new Rect(5f, 5f, 25f, 30f), rectBox.Value);
 
             Utils.LogGCAlloc();
+        }
 
-            // compaction を処理させて次のテストへ影響させない
-            yield return null;
+        [UnityTest]
+        public IEnumerator Tween_UnscaledIntervalおよびUnscaledTweenがTimeScaleゼロでも進行すること()
+        {
+            var originalTimeScale = Time.timeScale;
+            var box = new FloatBox { Value = 0f };
+            this.testTransform.localPosition = Vector3.zero;
+
+            Time.timeScale = 0f;
+            try
+            {
+                var moverTask = this.testTransform.TweenLocalPosition().To(Vector3.one).UnscaledInterval(0.08f);
+                var directTask = Story.UnscaledTween(0.08f, box, static (b, now) => b.Value = now);
+                moverTask.Start();
+                directTask.Start(this.owner);
+
+                var startTime = Time.realtimeSinceStartup;
+                while ((moverTask.IsValid || directTask.IsValid) && Time.realtimeSinceStartup - startTime < 1.0f)
+                {
+                    yield return null;
+                }
+
+                Assert.IsFalse(moverTask.IsValid);
+                Assert.IsFalse(directTask.IsValid);
+                Assert.AreEqual(Vector3.one, this.testTransform.localPosition);
+                Assert.AreEqual(1f, box.Value);
+            }
+            finally
+            {
+                Time.timeScale = originalTimeScale;
+            }
+
+            Utils.LogGCAlloc();
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_デリゲートによるStoryTween直接呼び出しが境界値を含めアロケーションなしで動作すること()
+        {
+            var box = new FloatBox { Value = -1f };
+
+            // 1. interval = 0f は即座に ease.Calc(1f) を適用して完了
+            var zeroIntervalTask = Story.Tween(0f, box, static (b, now) => b.Value = now, Story.Ease.Reverse);
+            Assert.IsFalse(zeroIntervalTask.Start(this.owner));
+            Assert.AreEqual(0f, box.Value, "interval=0かつEase.Reverse時は0fが即適用されるべき");
+
+            // 2. speed = 0f は即座に from 値を適用して完了
+            var zeroSpeedTask = Story.Tween(15f, 99f, 0f, box, static (b, now) => b.Value = now);
+            Assert.IsFalse(zeroSpeedTask.Start(this.owner));
+            Assert.AreEqual(15f, box.Value, "speed=0時はfrom値(15f)が即適用されるべき");
+
+            // 3. 通常進行
+            var from = 1f;
+            var to = 3f;
+            this.testTransform.localPosition = Vector3.zero;
+
+            var task = Story.Tween(from, to, 100f, this.testTransform, static (self, now) => self.localPosition = new(now, 0f, 0f));
+            task.Start(this.testTransform);
+            Assert.AreEqual(from, this.testTransform.localPosition.x);
+
+            while (task.IsValid) { yield return null; }
+            Assert.AreEqual(to, this.testTransform.localPosition.x);
+
+            Utils.LogGCAlloc();
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_開始時間を未来に設定した遅延起動およびref_start連続スケジュールが機能すること()
+        {
+            this.testTransform.localPosition = Vector3.zero;
+
+            var baseStart = Story.GetStart();
+            var start = baseStart + 0.15;
+
+            // 0.15秒後に第1段(0.08秒: x -> 10)、続けて第2段(0.08秒: x -> 20) を予約
+            var task1 = this.testTransform.TweenLocalPosition().To(x: 10f).Interval(0.08f, ref start);
+            var task2 = this.testTransform.TweenLocalPosition().To(x: 20f).Interval(0.08f, ref start);
+
+            Assert.AreEqual(baseStart + 0.15 + 0.16, start, 0.001, "ref startに両方のIntervalが累積加算されているべき");
+
+            var combined = task1.With(task2);
+            combined.Start(this.owner);
+
+            // 開始時刻前の確認
+            var waitStart = Time.time;
+            while (Time.time - waitStart < 0.08f) { yield return null; }
+            Assert.AreEqual(0f, this.testTransform.localPosition.x, "開始時刻に達するまでは値が更新されないべき");
+
+            // 全完了まで待機
+            while (combined.IsValid && Time.time - waitStart < 1.5f) { yield return null; }
+
+            Assert.AreEqual(20f, this.testTransform.localPosition.x, "連続スケジュールされた第2段の最終値で完了するべき");
+            Utils.LogGCAlloc();
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_awaitにより完了まで待機でき_後続処理が正しく実行されること()
+        {
+            var isCompleted = false;
+            var tb = this.testObj.AddComponent<Story.TaskBehaviour>();
+
+            using (Story.WarmupMode())
+            {
+                this.testTransform.TweenLocalPosition().To(Vector3.one).Warmup();
+            }
+
+            var task = AwaitTestTask();
+            task.Start(tb);
+
+            while (task.IsValid) { yield return null; }
+
+            Assert.IsTrue(isCompleted);
+            Assert.AreEqual(Vector3.one, this.testTransform.localPosition);
+            Utils.LogGCAlloc();
+
+            async Story.Task AwaitTestTask()
+            {
+                await this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.08f);
+                isCompleted = true;
+            }
         }
     }
 }

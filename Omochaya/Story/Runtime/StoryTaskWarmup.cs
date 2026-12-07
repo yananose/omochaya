@@ -97,7 +97,7 @@ namespace Omochaya.HiddenStory
             this.type = typeof(S);
             if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
             {
-                Dev.LogWarning("ステートマシンに参照が含まれるためStockで管理します。事前確保は行いません");
+                Dev.Log("ステートマシンに参照が含まれるためStockで管理します。事前確保は行いません");
                 return;
             }
             this.pool = StateMachine.Pool<S>.Shared;

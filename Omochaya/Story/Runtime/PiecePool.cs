@@ -279,6 +279,8 @@ namespace Omochaya
 
             // methods
 
+            protected virtual int InitCount => 4;
+
             protected abstract void ExpandArray(int count);
 
             /// <summary>Expands the pool capacity to the specified count if it exceeds the current capacity.</summary>
@@ -288,7 +290,7 @@ namespace Omochaya
                 var oldCount = Length;
                 if (newCount == 0)
                 {
-                    if (oldCount == 1) { newCount = 4; } // 初期値:4
+                    if (oldCount == 1) { newCount = InitCount; } // 初期値:4(派生クラスでなら指定可)
                     else { newCount = oldCount * 2; } // 倍
                 }
                 else if (newCount <= oldCount)

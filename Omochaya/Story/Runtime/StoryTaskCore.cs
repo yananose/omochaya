@@ -270,6 +270,9 @@ namespace Omochaya.HiddenStory
                 // methods
 
                 // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
+                protected override int InitCount => 16;
+
+                // [MethodImpl(MethodImplOptions.AggressiveInlining)] // 仮想メソッド
                 protected override void ExpandArray(int count)
                 {
                     var copy = this.array == null;

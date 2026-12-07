@@ -578,10 +578,10 @@ namespace OmochayaTests
             var isCompleted = false;
             var tb = this.testObj.AddComponent<Story.TaskBehaviour>();
 
-            using (Story.WarmupMode())
-            {
-                this.testTransform.TweenLocalPosition().To(Vector3.one).Warmup();
-            }
+            // using (Story.WarmupMode())
+            // {
+            //     this.testTransform.TweenLocalPosition().To(Vector3.one).Warmup();
+            // }
 
             var task = AwaitTestTask();
             task.Start(tb);

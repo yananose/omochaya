@@ -45,7 +45,7 @@ namespace Omochaya.HiddenStory
         internal static void Register(IPieceMonitorForDebug monitor)
         {
             Monitors.Add(monitor);
-            Debug.Log($"[PieceMonitor] registerd: {monitor.PieceName}");
+            // Debug.Log($"[PieceMonitor] registerd: {monitor.PieceName}");
         }
     }
 

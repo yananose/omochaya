@@ -187,18 +187,6 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsCanceledException(Exception e) => TaskManager.Shared.IsCanceledException(e);
 
-        /// <summary>Specifies the initial pool capacity to be allocated for the state machine associated with an asynchronous task method.</summary>
-        [AttributeUsage(AttributeTargets.Method, Inherited = false)]
-        [UnityEngine.Scripting.Preserve]
-        public class CapacityAttribute : Attribute
-        {
-            public int Capacity { get; }
-            public CapacityAttribute(int capacity)
-            {
-                Capacity = capacity;
-            }
-        }
-
         // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
         // タスク（ハンドラ）
 

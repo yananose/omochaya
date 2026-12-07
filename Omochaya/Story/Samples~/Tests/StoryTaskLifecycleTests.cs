@@ -10,18 +10,36 @@ namespace OmochayaTests
 
     public class StoryTaskLifecycleTests : StoryTestBase
     {
+        static async Story.Task PureStaticPoolChildTask(int frames)
+        {
+            for (int i = 0; i < frames; i++) { await Story.Yield; }
+        }
+
+        static async Story.Task PureStaticPoolRunnerTask()
+        {
+            // Story.Update() 内で初回の子タスク生成・await を走らせる
+            await Story.Yield;
+            await PureStaticPoolChildTask(1);
+            await PureStaticPoolChildTask(1);
+        }
+
+        static async Story.Task<int> RefStockChildTask(object marker, int value)
+        {
+            await Story.Yield;
+            return marker != null ? value : 0;
+        }
+
         // ------------------------------------------------------------------------
-        // コルーチンとの比較・基本起動テスト
+        // コルーチンとの比較・基本起動・定常ゼロアロケーションテスト
         // ------------------------------------------------------------------------
 
         [UnityTest]
         public IEnumerator Task_コルーチンとの比較()
         {
-            using (Story.WarmupMode())
-            {
-                StoryMain(null).Warmup();
-                StorySub(null).Warmup(8);
-            }
+            // StoryMain / StorySub は参照型(List<int>)を引数に持つため Stock 管理となる。
+            // 定常状態でのゼロアロケーションを検証するため、未開始生成→即Stopで1ノードだけStockに蓄えておく。
+            StoryMain(null).Stop();
+            StorySub(null).Stop();
 
             var coroutineNote = new List<int>(1024);
             var storyNote = new List<int>(1024);
@@ -108,6 +126,48 @@ namespace OmochayaTests
                 Utils.Take(note);
                 await Story.Yield;
                 Utils.Take(note);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Task_Pool管理タスクとStock管理タスクの定常ゼロアロケーションが機能すること()
+        {
+            // 1. Pool管理（参照を含まない純粋値型 static タスク）：WarmupMode により初回実行から 0 B であること
+            using (Story.WarmupMode())
+            {
+                PureStaticPoolChildTask(0).Warmup();
+            }
+
+            Utils.GCAlloc = 0;
+            var poolRunner = PureStaticPoolRunnerTask();
+            poolRunner.Start(this.owner);
+            while (poolRunner.IsValid) { yield return null; }
+
+            Utils.LogGCAlloc();
+
+            // 2. Stock管理（参照を含むタスクおよび戻り値 Task<int>）：1回目でオンデマンド確保された後、2回目以降の定常状態で 0 B であること
+            var marker = new object();
+            var sum = 0;
+
+            var warmupStockRunner = StockRunnerTask();
+            warmupStockRunner.Start(this.owner);
+            while (warmupStockRunner.IsValid) { yield return null; }
+
+            // ピーク分のノードが Stock に返却された定常状態から計測開始
+            Utils.GCAlloc = 0;
+
+            var steadyStockRunner = StockRunnerTask();
+            steadyStockRunner.Start(this.owner);
+            while (steadyStockRunner.IsValid) { yield return null; }
+
+            Assert.AreEqual(60, sum);
+            Utils.LogGCAlloc();
+
+            async Story.Task StockRunnerTask()
+            {
+                await Story.Yield; // Story.Update() 内で動的に子タスクを生成・await する
+                sum += await RefStockChildTask(marker, 10);
+                sum += await RefStockChildTask(marker, 20);
             }
         }
 
@@ -242,7 +302,7 @@ namespace OmochayaTests
                 oldTasks.Add(t);
             }
 
-            // 全て Stop して WillCancel 等を経由させつつプール返却
+            // 全て Stop して WillCancel 等を経由させつつ返却
             foreach (var t in oldTasks)
             {
                 t.Stop();
@@ -274,7 +334,6 @@ namespace OmochayaTests
 
             async Story.Task ReusableTask()
             {
-                await Story.WarmupByAwait(2048);
                 await Story.Yield;
                 completedCount++;
             }
@@ -289,12 +348,6 @@ namespace OmochayaTests
         {
             var unkeptStarted = false;
             var keptCompleted = false;
-
-            using (Story.WarmupMode())
-            {
-                UnkeptTask().Warmup();
-                KeptTask().Warmup();
-            }
 
             var unkept = UnkeptTask();
             var kept = KeptTask();
@@ -466,6 +519,7 @@ namespace OmochayaTests
         public IEnumerator Task_await時に子タスクのオーナーを指定できRunningOwnerも一致すること()
         {
             var state = 0;
+            var ownerMatches = true;
 
             var tempObjA = new GameObject("TempOwnerA");
             var tempOwnerA = tempObjA.AddComponent<Story.TaskBehaviour>();
@@ -473,13 +527,6 @@ namespace OmochayaTests
             var tempOwnerB = tempObjB.AddComponent<Story.TaskBehaviour>();
             var tempObjC = new GameObject("TempOwnerC");
             var tempOwnerC = tempObjC.AddComponent<TempOwner>();
-
-            using (Story.WarmupMode())
-            {
-                ChildTaskA(null).Warmup();
-                ChildTaskB(null).Warmup();
-                tempOwnerC.Task().Warmup();
-            }
 
             var parentTask = ParentTask(tempOwnerA, tempOwnerB, tempOwnerC);
             parentTask.Start(this.owner);
@@ -501,15 +548,16 @@ namespace OmochayaTests
 
             yield return null;
             Assert.AreEqual(3, state, "Story.Atで指定した子タスクが終了していること");
+            Assert.IsTrue(ownerMatches && tempOwnerC.OwnerMatched, "各実行コンテキストでのRunningOwnerが指定オーナーと一致していること");
 
-            Utils.LogGCAlloc();
+            // ※ Safeモードでのオーナー破棄キャンセルは例外スローを伴うため LogGCAlloc 対象外
 
             async Story.Task ParentTask(Story.TaskBehaviour ownerA, Story.TaskBehaviour ownerB, TempOwner ownerC)
             {
-                Assert.AreSame(this.owner, Story.RunningOwner);
+                ownerMatches &= ReferenceEquals(this.owner, Story.RunningOwner);
                 state = 0;
                 await ChildTaskA(ownerA).At(ownerA);
-                Assert.AreSame(this.owner, Story.RunningOwner);
+                ownerMatches &= ReferenceEquals(this.owner, Story.RunningOwner);
                 state = 1;
                 await ChildTaskB(ownerB).At(ownerB);
                 state = 2;
@@ -519,13 +567,13 @@ namespace OmochayaTests
 
             async Story.Task ChildTaskA(Component expected)
             {
-                Assert.AreSame(expected, Story.RunningOwner);
+                ownerMatches &= ReferenceEquals(expected, Story.RunningOwner);
                 await Story.WaitTime(10f);
             }
 
             async Story.Task<int> ChildTaskB(Component expected)
             {
-                Assert.AreSame(expected, Story.RunningOwner);
+                ownerMatches &= ReferenceEquals(expected, Story.RunningOwner);
                 await Story.WaitTime(10f);
                 return 0;
             }
@@ -533,10 +581,12 @@ namespace OmochayaTests
 
         class TempOwner : Story.TaskBehaviour
         {
+            public bool OwnerMatched;
+
             public async Story.Task Task()
             {
                 Story.At(this);
-                Assert.AreSame(this, Story.RunningOwner);
+                this.OwnerMatched = ReferenceEquals(this, Story.RunningOwner);
                 await Story.WaitTime(10f);
             }
         }
@@ -577,6 +627,7 @@ namespace OmochayaTests
         [UnityTest]
         public IEnumerator Task_子タスクでバンド移動した場合は子完了後も移動先バンドを維持すること()
         {
+            // ChildMoveToLate は外部変数をキャプチャしないため Pool 管理（WarmupMode が有効）
             using (Story.WarmupMode())
             {
                 ChildMoveToLate().Warmup();
@@ -623,10 +674,10 @@ namespace OmochayaTests
         public IEnumerator Task_指定した実行バンドが変更されずに再開されること()
         {
             var executionStep = 0;
-            using (Story.WarmupMode())
-            {
-                SubStory().Warmup();
-            }
+
+            // SubStory はローカル変数(executionStep)をキャプチャするため Stock 管理となる。
+            // FixedUpdate 内での初回生成を定常状態（再利用）にするため、未開始生成→即Stopで1ノード蓄えておく。
+            SubStory().Stop();
 
             var fixedDeltaTime = Time.fixedDeltaTime;
             Time.fixedDeltaTime = 0.1f;

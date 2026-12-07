@@ -356,11 +356,6 @@ namespace OmochayaTests
             var parentFinally = false;
             var childFinally = false;
 
-            using (Story.WarmupMode())
-            {
-                ChildTask().Warmup();
-            }
-
             var parentTask = ParentTask();
             parentTask.Start(this.owner);
 
@@ -540,11 +535,6 @@ namespace OmochayaTests
         {
             var childFinallyCompleted = false;
             var parentFinallyCompleted = false;
-
-            using (Story.WarmupMode())
-            {
-                ChildTask().Warmup();
-            }
 
             var parentTask = ParentTask();
             parentTask.Start(this.owner);
@@ -1206,11 +1196,6 @@ namespace OmochayaTests
         {
             var hasCaughtException = false;
             var testException = new System.Exception("ExpectedTestException");
-
-            using (Story.WarmupMode())
-            {
-                ThrowChildTask().Warmup();
-            }
 
             var task = ParentTask();
             task.Start(this.owner);

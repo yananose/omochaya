@@ -80,14 +80,21 @@ namespace OmochayaTests
         {
             var linearCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
             var ease = linearCurve.ToEase();
+            ease.Calc(0f); // 初回JIT影響を除外
 
+            float v0, vHalf, v1;
+            Utils.GCAlloc = 0;
             using (Utils.Check())
             {
-                Assert.AreEqual(0.0f, ease.Calc(0.0f), "進行度0での評価が間違っています");
-                Assert.AreEqual(0.5f, ease.Calc(0.5f), "進行度0.5での評価が間違っています");
-                Assert.AreEqual(1.0f, ease.Calc(1.0f), "進行度1での評価が間違っています");
+                v0 = ease.Calc(0.0f);
+                vHalf = ease.Calc(0.5f);
+                v1 = ease.Calc(1.0f);
             }
             Utils.LogGCAlloc();
+
+            Assert.AreEqual(0.0f, v0, "進行度0での評価が間違っています");
+            Assert.AreEqual(0.5f, vHalf, "進行度0.5での評価が間違っています");
+            Assert.AreEqual(1.0f, v1, "進行度1での評価が間違っています");
 
             var nullEase = Story.Ease.Curve(null);
             Assert.DoesNotThrow(() => nullEase.Calc(0.5f), "Nullのカーブが渡された場合に例外が発生してはいけません");
@@ -150,38 +157,67 @@ namespace OmochayaTests
         [Test]
         public void Ease_合成や加工を行う拡張メソッドが例外なく動作し_境界値が正確であること()
         {
+            // 初回JIT・静的初期化を先に済ませる
+            _ = Story.Ease.SineDec.Stitch(Story.Ease.SineAcc).Calc(0.5f);
+            _ = Story.Ease.SineAcc.Stitch(Story.Ease.None).Stitch(Story.Ease.SineDec).Calc(0.5f);
+            _ = Story.Ease.QuadAcc.Stitch(Story.Ease.QuadDec).Stitch(Story.Ease.SineAcc.Stitch(Story.Ease.SineDec)).Calc(0.5f);
+            _ = Story.Ease.SineAcc.FromTo(10f, 20f).Fix().Calc(0.5f);
+            _ = Story.Ease.QuadAcc.Reverse().Calc(0.5f);
+            _ = Story.Ease.PowAcc(3f).Calc(0.5f);
+            _ = Story.Ease.PowDec(3f).Calc(0.5f);
+
+            float s2Start, s2Mid, s2End;
+            float s3Start, s3End;
+            float s4Start, s4End;
+            float fixStart, fixEnd;
+            float revStart, revEnd;
+            float powAccMid, powDecMid;
+
+            Utils.GCAlloc = 0;
             using (Utils.Check())
             {
                 // 1. 2段・3段・4段 Stitch のテスト
                 var stitch2 = Story.Ease.SineDec.Stitch(Story.Ease.SineAcc);
-                Assert.AreEqual(0f, stitch2.Calc(0f));
-                Assert.IsTrue(Mathf.Approximately(0.5f, stitch2.Calc(0.5f)));
-                Assert.AreEqual(1f, stitch2.Calc(1f));
+                s2Start = stitch2.Calc(0f);
+                s2Mid = stitch2.Calc(0.5f);
+                s2End = stitch2.Calc(1f);
 
                 var stitch3 = Story.Ease.SineAcc.Stitch(Story.Ease.None).Stitch(Story.Ease.SineDec);
-                Assert.AreEqual(0f, stitch3.Calc(0f));
-                Assert.AreEqual(1f, stitch3.Calc(1f));
+                s3Start = stitch3.Calc(0f);
+                s3End = stitch3.Calc(1f);
 
                 var stitch4 = Story.Ease.QuadAcc.Stitch(Story.Ease.QuadDec).Stitch(Story.Ease.SineAcc.Stitch(Story.Ease.SineDec));
-                Assert.AreEqual(0f, stitch4.Calc(0f));
-                Assert.AreEqual(1f, stitch4.Calc(1f));
+                s4Start = stitch4.Calc(0f);
+                s4End = stitch4.Calc(1f);
 
                 // 2. Fix のテスト（正規化）
                 var fixEase = Story.Ease.SineAcc.FromTo(10f, 20f).Fix();
-                Assert.AreEqual(0f, fixEase.Calc(0f));
-                Assert.AreEqual(1f, fixEase.Calc(1f));
+                fixStart = fixEase.Calc(0f);
+                fixEnd = fixEase.Calc(1f);
 
                 // 3. Reverse と PowAcc / PowDec のテスト
                 var reverseEase = Story.Ease.QuadAcc.Reverse();
-                Assert.AreEqual(1f, reverseEase.Calc(0f));
-                Assert.AreEqual(0f, reverseEase.Calc(1f));
+                revStart = reverseEase.Calc(0f);
+                revEnd = reverseEase.Calc(1f);
 
-                var powAcc = Story.Ease.PowAcc(3f);
-                var powDec = Story.Ease.PowDec(3f);
-                Assert.IsTrue(Mathf.Approximately(0.125f, powAcc.Calc(0.5f)));
-                Assert.IsTrue(Mathf.Approximately(0.875f, powDec.Calc(0.5f)));
+                powAccMid = Story.Ease.PowAcc(3f).Calc(0.5f);
+                powDecMid = Story.Ease.PowDec(3f).Calc(0.5f);
             }
             Utils.LogGCAlloc();
+
+            Assert.AreEqual(0f, s2Start);
+            Assert.IsTrue(Mathf.Approximately(0.5f, s2Mid));
+            Assert.AreEqual(1f, s2End);
+            Assert.AreEqual(0f, s3Start);
+            Assert.AreEqual(1f, s3End);
+            Assert.AreEqual(0f, s4Start);
+            Assert.AreEqual(1f, s4End);
+            Assert.AreEqual(0f, fixStart);
+            Assert.AreEqual(1f, fixEnd);
+            Assert.AreEqual(1f, revStart);
+            Assert.AreEqual(0f, revEnd);
+            Assert.IsTrue(Mathf.Approximately(0.125f, powAccMid));
+            Assert.IsTrue(Mathf.Approximately(0.875f, powDecMid));
         }
 
         // ------------------------------------------------------------------------
@@ -573,16 +609,13 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Tween_awaitにより完了まで待機でき_後続処理が正しく実行されること()
+        public IEnumerator Tween_awaitにより連続待機してもStockが再利用され定常アロケーションが発生しないこと()
         {
             var isCompleted = false;
             var tb = this.testObj.AddComponent<Story.TaskBehaviour>();
 
-            // using (Story.WarmupMode())
-            // {
-            //     this.testTransform.TweenLocalPosition().To(Vector3.one).Warmup();
-            // }
-
+            // i=0 の初回生成は Start() 時（Update外）に行われ、完了後に返却された Stock ノードを
+            // i=1, 2 の Update 内動的生成で再利用するため GCAlloc == 0 になること
             var task = AwaitTestTask();
             task.Start(tb);
 
@@ -594,7 +627,11 @@ namespace OmochayaTests
 
             async Story.Task AwaitTestTask()
             {
-                await this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.08f);
+                for (int i = 0; i < 3; i++)
+                {
+                    this.testTransform.localPosition = Vector3.zero;
+                    await this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.04f);
+                }
                 isCompleted = true;
             }
         }

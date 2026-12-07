@@ -464,8 +464,7 @@ namespace OmochayaTests
             // 4. Rect と Float (Camera FOV クランプ含む) の部分成分補間と Set
             var cam = this.testObj.AddComponent<Camera>();
             cam.TweenFieldOfView().Set(200f);
-            // Assert.AreEqual(179.9f, cam.fieldOfView, 0.001f, "Camera.fieldOfViewは上限179.9fにクランプされるべき");
-            Assert.AreEqual(179.0f, cam.fieldOfView, 0.001f, "Camera.fieldOfViewは上限179.9fにクランプされるべき"); // こっちでは？
+            Assert.AreEqual(179.0f, cam.fieldOfView, 0.001f, "Camera.fieldOfViewは上限179.0fにクランプされるべき");
 
             var rectBox = new RectBox { Value = new Rect(1f, 2f, 10f, 20f) };
             var rectCarrier = new TestRectCarrier(this.testTransform, rectBox);

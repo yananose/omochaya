@@ -42,7 +42,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         ・すでに開始済み（IsStarted）の場合は、そのまま再開するので、利用者側で IsCanceled を見てタスクを終了させること。
 3. 再開後（GetResult()）と例外・結果の伝播ルール
     ・再開時の GetResult()
-        ・CancelMode.Safe かつ ShouldCancel の場合、GetResult() 内で ShouldCancel を解除して CanceledException をスローする。
+        ・CancelMode.Safe かつ ShouldCancel の場合、GetResult() 内で CanceledException をスローする。
         ・CancelMode.DontThrow の場合は例外を投げず、そのままタスクの処理を再開する（ただし IsCanceled は立ったまま）。
     ・タスク実行中の状態操作・キャンセル制御
         ・実行中のタスク内から自身のキャンセル状態（IsCanceled）を参照できる。
@@ -906,7 +906,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
         // 子の結果を捨てる
         void DropResult()
         {
-            HasValidResult = false; // 無くても成り立ちそう
+            HasValidResult = false; // UnsafeCancelIfNeed 等で必要
             CaptureResult();
             CaptureException();
         }

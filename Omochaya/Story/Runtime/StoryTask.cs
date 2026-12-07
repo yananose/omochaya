@@ -51,14 +51,16 @@ namespace Omochaya
     【注意点】
     ・メインスレッド限定。
     ・他の非同期タスクで await Story.Task することはできない。
-    ・Story.Task で他の非同期タスクを await することはできない。await できるのは Story.Task, Story.Yield系、Story.WarmupByAwait、Story.Void のみ。
+    ・Story.Task で他の非同期タスクを await することはできない。await できるのは Story.Task, Story.Yield系、Story.Cancel、Story.Break、Story.WarmupByAwait、Story.Void のみ。
     ・await されたタスク及び Start したタスクを await することはできない。 待つ場合は while (task.IsValid) { await Story.Yield; } すること。なお、結果を受け取ることはできない。
     ・await が終了したタスクから結果を受け取ることはできない。
     ・高速化のため、可能であれば owner に指定するコンポーネントは ITaskOwner インターフェイスを実装すること。Story.TaskBehaviour を継承してもよい。
     ・Story.Task がキャンセル（Task.Stop 実行 / foreach 中の beak / owner 等消失による削除）された場合は finally ブロックを実行する。
-    ・finally ブロックで owner に指定したコンポーネントを参照してはならない。
+    ・キャンセル発生以降は owner に指定したコンポーネントを参照してはならない。
     ・キャンセル発生以降は owner を無視するので await する場合は使用者が責任を持って解放すること。
-    ・子がキャンセルされても親はキャンセルされずに続きの処理を再開する。その際、親が受け取る結果は default となる。await の直後であれば Story.HasValidResult でキャンセルされたかどうか検知できる。
+    ・キャンセル発生以降は、await task や task.MoveNext することはできない。する場合は Story.Uncancel() でキャンセル状態を解除すること。
+    ・子がキャンセルされても親はキャンセルされずに続きの処理を再開する。その際、親が受け取る結果は default となる。await の直後であれば Story.HasValidResult == false でキャンセルされたかどうか検知できる。
+    ・Story.Uncancel() でキャンセル状態を解除している場合は Story.HasValidResult == true となるので、親へキャンセルを伝える場合は await Story.Cancel すること。
 
     */
     public static partial class Story

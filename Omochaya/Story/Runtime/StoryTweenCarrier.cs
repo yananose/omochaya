@@ -172,7 +172,7 @@ namespace Omochaya
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Set(Camera self, float value) => self.fieldOfView = Mathf.Clamp(value, 0.1f, 179.9f);
+            public void Set(Camera self, float value) => self.fieldOfView = Mathf.Clamp(value, 0.1f, 179.0f);
         }
 
         /// <summary>Creates a zero-allocation tween carrier for the Camera.fieldOfView property.</summary>

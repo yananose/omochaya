@@ -899,7 +899,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
                 // runningInfo.Uncancel();
 
                 // ここで投げた例外は（利用者に握りつぶされなければ）親のSetException で受け取る
-                if (TaskCancelMode == Story.CancelMode.Safe) { throw CanceledException.Shared; }
+                if (runningInfo.TaskCancelMode == Story.CancelMode.Safe) { throw CanceledException.Shared; }
             }
         }
 
@@ -965,20 +965,23 @@ Dev.LoopBreak.Check(task.ToString());
             else { DropResult(); }
         }
 
-        internal void Break()
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool CancelByAwait()
         {
             Dev.Assert(this.runningIndex != INVALID_INDEX);
             ref var info = ref GetRunningInfo();
             info.WillCancel = true;
-            switch (info.TaskCancelMode)
-            {
-                case Story.CancelMode.Safe:
-                    DropResult();
-                    throw CanceledException.Shared;
-                case Story.CancelMode.DontThrow:
-                    info.TaskCancelMode = Story.CancelMode.Drop;
-                    break;
-            }
+            return info.TaskCancelMode != Story.CancelMode.Drop;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool BreakByAwait()
+        {
+            Dev.Assert(this.runningIndex != INVALID_INDEX);
+            ref var info = ref GetRunningInfo();
+            info.WillCancel = true;
+            info.TaskCancelMode = Story.CancelMode.Drop;
+            return false;
         }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG

@@ -260,6 +260,7 @@ Dev.LoopBreak.Check(index.ToString());
                     type == typeof(Awaiter) ||
                     type == typeof(AwaitYield) ||
                     type == typeof(AwaitWarmup) ||
+                    type == typeof(AwaitCancel) ||
                     type == typeof(AwaitBreak) ||
                     type == typeof(AwaitVoid) ||
                     (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
@@ -368,7 +369,7 @@ Dev.LoopBreak.Check(index.ToString());
         {
             if (info.IsPinned) { return Messages.DebugInfo.StatePinned; }
             if (info.Owner is null) { return Messages.DebugInfo.OwnerNull; }
-            // if (info.ShouldCancel) { return Messages.DebugInfo.StateDead; }
+            if (info.ShouldCancel) { return Messages.DebugInfo.StateDead; }
             if (info.IsPaused) { return info.Owner.name + " [paused]"; }
             return info.Owner.name;
         }

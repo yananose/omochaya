@@ -710,12 +710,15 @@ namespace OmochayaTests
         }
 
         // ------------------------------------------------------------------------
-        // Break・操作境界・CancelMode・例外伝播のテスト
+        // Cancel・Break・操作境界・CancelMode・例外伝播のテスト
         // ------------------------------------------------------------------------
 
         [UnityTest]
-        public IEnumerator Task_Breakをawaitした際に各CancelModeに応じた終了処理が行われHasValidResultがfalseになること()
+        public IEnumerator Task_Cancelをawaitした際に各CancelModeに応じた終了処理が行われHasValidResultがfalseになること()
         {
+            var safeEnd = false;
+            var dontThrowEnd = false;
+            var dropEnd = false;
             var safeFinally = false;
             var dontThrowFinally = false;
             var dropFinally = false;
@@ -725,9 +728,109 @@ namespace OmochayaTests
             parent.Start(this.owner);
 
             yield return null;
+            yield return null;
 
-            Assert.IsTrue(safeFinally, "SafeモードでのBreakはfinallyを実行するべき");
-            Assert.IsFalse(dontThrowFinally, "DontThrowモードでのBreakはDropへ切り替わりfinallyを実行せず終了するべき");
+            Assert.IsTrue(parent.IsValid, "タスクがまだ完了していないこと");
+
+            yield return null;
+
+            Assert.IsFalse(parent.IsValid, "タスクが完了していること");
+            Assert.IsFalse(safeEnd, "SafeモードでのCancelは処理を中断すべき");
+            Assert.IsFalse(dontThrowEnd, "DontThrowモードでのCancelは処理を中断すべき");
+            Assert.IsFalse(dropEnd, "DropモードでのCancelは処理を中断すべき");
+            Assert.IsTrue(safeFinally, "SafeモードでのCancelはfinallyを実行するべき");
+            Assert.IsTrue(dontThrowFinally, "DontThrowモードでのCancelはfinallyを実行するべき");
+            Assert.IsFalse(dropFinally, "DropモードでのCancelはfinallyを実行せず終了するべき");
+            Assert.IsTrue(allInvalidResults, "Cancelで終了した全タスクのHasValidResultはfalseであるべき");
+
+            async Story.Task ParentTask()
+            {
+                await CancelSafeTask();
+                var r1 = !Story.HasValidResult();
+
+                await CancelDontThrowTask();
+                var r2 = !Story.HasValidResult();
+
+                await CancelDropTask();
+                var r3 = !Story.HasValidResult();
+
+                allInvalidResults = r1 && r2 && r3;
+            }
+
+            async Story.Task CancelSafeTask()
+            {
+                try
+                {
+                    await Story.Yield;
+                    await Story.Cancel;
+                    safeEnd = true;
+                }
+                finally
+                {
+                    safeFinally = true;
+                }
+            }
+
+            async Story.Task CancelDontThrowTask()
+            {
+                Story.TaskCancelMode = Story.CancelMode.DontThrow;
+                try
+                {
+                    await Story.Yield;
+                    if (Story.IsCanceled) { return; }
+                    await Story.Cancel;
+                    if (Story.IsCanceled) { return; }
+                    dontThrowEnd = true;
+                }
+                finally
+                {
+                    dontThrowFinally = true;
+                }
+            }
+
+            async Story.Task CancelDropTask()
+            {
+                Story.TaskCancelMode = Story.CancelMode.Drop;
+                try
+                {
+                    await Story.Yield;
+                    await Story.Cancel;
+                    dropEnd = true;
+                }
+                finally
+                {
+                    dropFinally = true;
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Task_Breakをawaitした際に各CancelModeに応じた終了処理が行われHasValidResultがfalseになること()
+        {
+            var safeEnd = false;
+            var dontThrowEnd = false;
+            var dropEnd = false;
+            var safeFinally = false;
+            var dontThrowFinally = false;
+            var dropFinally = false;
+            var allInvalidResults = false;
+
+            var parent = ParentTask();
+            parent.Start(this.owner);
+
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(parent.IsValid, "タスクがまだ完了していないこと");
+
+            yield return null;
+
+            Assert.IsFalse(parent.IsValid, "タスクが完了していること");
+            Assert.IsFalse(safeEnd, "SafeモードでのBreakは処理を中断すべき");
+            Assert.IsFalse(dontThrowEnd, "DontThrowモードでのBreakは処理を中断すべき");
+            Assert.IsFalse(dropEnd, "DropモードでのBreakは処理を中断すべき");
+            Assert.IsFalse(safeFinally, "SafeモードでのBreakはfinallyを実行せず終わるべき");
+            Assert.IsFalse(dontThrowFinally, "DontThrowモードでのBreakはfinallyを実行せず終わるべき");
             Assert.IsFalse(dropFinally, "DropモードでのBreakはfinallyを実行せず終了するべき");
             Assert.IsTrue(allInvalidResults, "Breakで終了した全タスクのHasValidResultはfalseであるべき");
 
@@ -751,6 +854,7 @@ namespace OmochayaTests
                 {
                     await Story.Yield;
                     await Story.Break;
+                    safeEnd = true;
                 }
                 finally
                 {
@@ -764,7 +868,10 @@ namespace OmochayaTests
                 try
                 {
                     await Story.Yield;
+                    if (Story.IsCanceled) { return; }
                     await Story.Break;
+                    if (Story.IsCanceled) { return; }
+                    dontThrowEnd = true;
                 }
                 finally
                 {
@@ -779,6 +886,7 @@ namespace OmochayaTests
                 {
                     await Story.Yield;
                     await Story.Break;
+                    dropEnd = true;
                 }
                 finally
                 {

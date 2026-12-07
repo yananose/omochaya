@@ -485,6 +485,38 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly struct AwaitCancel : INotifyCompletion
+    {
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public bool IsCompleted
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get
+            {
+                Dev.Assert(TaskManager.Shared.IsRunningValid);
+                return TaskManager.Shared.CancelByAwait();
+            }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void GetResult() => TaskManager.Shared.GetResult();
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void INotifyCompletion.OnCompleted(Action continuation) { }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public AwaitCancel GetAwaiter() => this;
+    }
+
+    /// <summary>Don't touch! Only for system.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public readonly struct AwaitBreak : INotifyCompletion
     {
         /// <summary>Don't touch! Only for system.</summary>
@@ -495,8 +527,7 @@ namespace Omochaya.HiddenStory
             get
             {
                 Dev.Assert(TaskManager.Shared.IsRunningValid);
-                TaskManager.Shared.Break();
-                return false;
+                return TaskManager.Shared.BreakByAwait();
             }
         }
 

@@ -160,6 +160,9 @@ namespace Omochaya
         public static AwaitWarmup WarmupByAwait(int count) => new(count);
 
         /// <summary></summary>
+        public static AwaitCancel Cancel => new();
+
+        /// <summary></summary>
         public static AwaitBreak Break => new();
 
         // 即返却（await しない async メソッドの遅延実行用）

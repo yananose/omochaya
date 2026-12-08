@@ -68,9 +68,20 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
 
     class TaskManager
     {
-        // static
+        // statics
 
-        internal static TaskManager Shared { get; } = new();
+#if UNITY_EDITOR
+        static TaskManager shared;
+        static TaskManager()
+        {
+            Init();
+            Utils.DomainReloadResetter.Register(Init);
+        }
+        static void Init() => shared = new();
+        internal static TaskManager Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => shared; }
+#else
+        internal static readonly TaskManager Shared = new();
+#endif
 
         class CanceledException : Exception
         {
@@ -345,6 +356,7 @@ Dev.LoopBreak.Check(info.GetMethodName());
 
         internal void Update()
         {
+            if (!IsPrepared) { return; }
             FrameCheckDisable();
 
             BandInvoke(0, this.updateOffset);
@@ -363,6 +375,7 @@ Dev.LoopBreak.Check(info.GetMethodName());
         internal void BandUpdate(int bandNo)
         {
             Dev.Assert(0 < bandNo, string.Format(Messages.Exceptions.NotSupportedBandUpdate, bandNo));
+            if (!IsPrepared) { return; }
 
             FrameCheckDisable();
 

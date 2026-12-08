@@ -34,34 +34,57 @@ namespace Omochaya
             }
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            static Action CleanUpForMonitor;
-            public static void SetCleanUpForFinish(Action action) => CleanUpForMonitor = action;
-            public static void Dump(bool forLeak = false, string format = null)
+            class CleanUpForMonitor
             {
-                var sb = new System.Text.StringBuilder();
-                format ??= "Active: {0}, Worst: {1}, Capacity: {2}, Memory: {3}, Name: {4}";
-                format += "\n";
-                foreach (var monitor in IPieceMonitorForDebug.Monitors)
+                public static CleanUpForMonitor Shared;
+                static CleanUpForMonitor()
                 {
-                    if (forLeak && monitor.ActiveCount == 0) { continue; }
-                    sb.AppendFormat(format
-                    , monitor.ActiveCount
-                    , monitor.WorstCount
-                    , monitor.CapacityCount
-                    , monitor.TotalBytes == 0 ? "(ref)" : DevForEditor.FormatMemorySize(monitor.TotalBytes)
-                    , monitor.PieceName);
+                    Init();
+                    Utils.DomainReloadResetter.Register(Init);
                 }
-                if (!forLeak) { Dev.Log(sb); }
-                else if (0 < sb.Length) { Dev.LogWarning($"Leaked !!!\n{sb}"); }
-                else { Dev.Log("No Leaked."); }
+                static void Init() => Shared = new();
+
+                Action action;
+                internal void SetCleanUpForFinishInternal(Action action) => this.action = action;
+                internal void DumpInternal(bool forLeak = false, string format = null)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    format ??= "Active: {0}, Worst: {1}, Capacity: {2}, Memory: {3}, Name: {4}";
+                    format += "\n";
+                    foreach (var monitor in IPieceMonitorForDebug.Monitors)
+                    {
+                        if (forLeak && monitor.ActiveCount == 0) { continue; }
+                        sb.AppendFormat(format
+                        , monitor.ActiveCount
+                        , monitor.WorstCount
+                        , monitor.CapacityCount
+                        , monitor.TotalBytes == 0 ? "(ref)" : DevForEditor.FormatMemorySize(monitor.TotalBytes)
+                        , monitor.PieceName);
+                    }
+                    if (!forLeak) { Dev.Log(sb); }
+                    else if (0 < sb.Length) { Dev.LogWarning($"Leaked !!!\n{sb}"); }
+                    else { Dev.Log("No Leaked."); }
+                }
+                internal void DumpOnFinishInternal()
+                {
+                    if (this.action == null) { return; }
+                    this.action();
+                    this.action = null;
+                    Dump(true);
+                }
             }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void SetCleanUpForFinish(Action action)
+                => CleanUpForMonitor.Shared.SetCleanUpForFinishInternal(action);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void Dump(bool forLeak = false, string format = null)
+                => CleanUpForMonitor.Shared.DumpInternal(forLeak, format);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal static void DumpOnFinish()
-            {
-                if (CleanUpForMonitor == null) { return; }
-                CleanUpForMonitor();
-                CleanUpForMonitor = null;
-                Dump(true);
-            }
+                => CleanUpForMonitor.Shared.DumpOnFinishInternal();
 #else
             [System.Diagnostics.Conditional("DUMMY")] public static void SetCleanUpForFinish(Action action) {}
             [System.Diagnostics.Conditional("DUMMY")] public static void Dump(bool forLeak = false, string format = null) {}
@@ -74,8 +97,14 @@ namespace Omochaya
         /// <summary>A standard single-type instance pool managed through static shared access.</summary>
         public static class UnsafePool<T>
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static UnsafePool()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
 
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
             public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -102,8 +131,14 @@ namespace Omochaya
         /// <summary>A standard single-type instance pool managed through static shared access.</summary>
         public static class Pool<T>
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static Pool()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
 
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
             public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -129,8 +164,14 @@ namespace Omochaya
         /// <summary>A split-data instance pool managing hot and cool data structures for enhanced cache efficiency.</summary>
         public static class Pool<HOT, COOL>
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static Pool()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
 
             /// <summary>The globally shared singleton instance of this split hot/cool data pool.</summary>
             public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }

@@ -736,7 +736,7 @@ namespace Omochaya
         public static class Time
         {
 
-            // static
+            // statics
 
             /// <summary>The double precision time at the beginning of this frame. This is the time in seconds since the start of the game.</summary>
             public static double timeAsDouble;

@@ -157,22 +157,27 @@ namespace OmochayaTests
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
         internal static void ExpectError(string message) => LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex($".*{message}.*"));
-        internal static void ExpectAssert(string message) => LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex($".*{message}.*"));
-        internal static void ExpectRuntimeAssert(string message) => LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex($".*{message}.*"));
-        internal static void ExpectRuntimeAsseert(string message) => ExpectRuntimeAssert(message);
+        internal static void ExpectAssert(string message, TestDelegate action)
+        {
+            LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex($".*{message}.*"));
+            Assert.Throws<Dev.AssertException>(action);
+        }
+        internal static void ExpectRuntimeAssert(string message, TestDelegate action) => ExpectAssert(message, action);
         internal static void ExpectException(string message) => LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex($".*{message}.*"));
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }
 #else
         [Conditional("DUMMY")] internal static void ExpectError(string message) { }
-        [Conditional("DUMMY")] internal static void ExpectAssert(string message) { }
+        internal static void ExpectAssert(string message, TestDelegate action) => action();
 #if STORY_FULL_TUNE || STORY_NO_DEBUG
-        [Conditional("DUMMY")] internal static void ExpectRuntimeAssert(string message) { }
-        [Conditional("DUMMY")] internal static void ExpectRuntimeAsseert(string message) { }
+        internal static void ExpectRuntimeAssert(string message, TestDelegate action) => action();
         [Conditional("DUMMY")] internal static void ExpectException(string message) { }
         static void AssertIsTrue(bool condition, string message) => NUnit.Framework.Assert.IsTrue(condition, message);
 #else
-        internal static void ExpectRuntimeAssert(string message) => LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex($".*{message}.*"));
-        internal static void ExpectRuntimeAsseert(string message) => ExpectRuntimeAssert(message);
+        internal static void ExpectRuntimeAssert(string message, TestDelegate action)
+        {
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex($".*{message}.*"));
+            action();
+        }
         internal static void ExpectException(string message) => LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex($".*{message}.*"));
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }
 #endif

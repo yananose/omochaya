@@ -176,9 +176,10 @@ namespace OmochayaTests
         {
             var task = SimpleTask();
 
-            Utils.ExpectAssert("オーナーが設定されていません");
-            Utils.ExpectAssert(Messages.Exceptions.OwnerCannotBeNull);
-            task.Start();
+            Utils.ExpectAssert("オーナーが設定されていません", () => {
+                task.Start();
+            });
+            // Utils.ExpectAssert(Messages.Exceptions.OwnerCannotBeNull);
 
             yield return null;
             Utils.LogGCAlloc();
@@ -911,11 +912,11 @@ namespace OmochayaTests
             {
                 using (var scope2 = Story.WarmupMode())
                 {
-                    Assert.AreSame(scope2, TaskWarmup.Shared, "内側のスコープが有効であるべき");
+                    Assert.AreSame(scope2, TaskWarmupper.Shared, "内側のスコープが有効であるべき");
                 }
-                Assert.AreSame(scope1, TaskWarmup.Shared, "外側のスコープに正しく復元されるべき");
+                Assert.AreSame(scope1, TaskWarmupper.Shared, "外側のスコープに正しく復元されるべき");
             }
-            Assert.IsNull(TaskWarmup.Shared, "すべてのスコープ終了後は無効であるべき");
+            Assert.IsNull(TaskWarmupper.Shared, "すべてのスコープ終了後は無効であるべき");
         }
 
         [Test]

@@ -36,7 +36,7 @@ namespace Omochaya.HiddenStory
         public void Start<S>(ref S s)
             where S : struct, IAsyncStateMachine
         {
-            if (TaskWarmup.IsValid) { TaskWarmup.Shared.Setup<S>(); }
+            if (TaskWarmupper.IsValid) { TaskWarmupper.Shared.Setup<S>(); }
             else { this.task = TaskManager.Shared.Entry(StateMachine.Alloc(in s)); } // 遅延起動のため常にプールする
         }
 
@@ -89,7 +89,7 @@ namespace Omochaya.HiddenStory
         public void Start<S>(ref S s)
             where S : struct, IAsyncStateMachine
         {
-            if (TaskWarmup.IsValid) { TaskWarmup.Shared.Setup<S>(); }
+            if (TaskWarmupper.IsValid) { TaskWarmupper.Shared.Setup<S>(); }
             else { this.task = TaskManager.Shared.Entry<R>(StateMachine.Alloc(in s)); } // 遅延起動のため常にプールする
         }
 
@@ -224,8 +224,14 @@ namespace Omochaya.HiddenStory
         static class Stock<S>
             where S : struct, IAsyncStateMachine
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static Stock()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             internal static readonly Core Shared = new();
@@ -249,8 +255,14 @@ namespace Omochaya.HiddenStory
         static class Pool<S>
             where S : struct, IAsyncStateMachine
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static Pool()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             internal static readonly Core Shared = new();

@@ -30,23 +30,26 @@ namespace Omochaya
         public static class Stock<T>
             where T : class, new()
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static StockBase<T> core;
-            internal static StockBase<T> Shared
-            {
-                [MethodImpl(MethodImplOptions.NoInlining)] get => core;
-                [MethodImpl(MethodImplOptions.NoInlining)] private set => core = value;
-            }
-#else
-            internal static readonly StockBase<T> Shared;
-#endif
             static Stock()
             {
-                if (typeof(IHandleable<T>).IsAssignableFrom(typeof(T))) { Shared = new HandleableStock(); }
-                else if (StockBase<T>.IsStockable) { Shared = new SimpleStock(); }
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = CreateCore();
+            internal static StockBase<T> Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
+#else
+            internal static readonly StockBase<T> Shared = CreateCore();
+#endif
+            static StockBase<T> CreateCore()
+            {
+                if (typeof(IHandleable<T>).IsAssignableFrom(typeof(T))) { return new HandleableStock(); }
+                if (StockBase<T>.IsStockable) { return new SimpleStock(); }
+                return null;
             }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -57,7 +60,7 @@ namespace Omochaya
                 return Shared.Rent();
             }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -68,7 +71,7 @@ namespace Omochaya
                 return Shared.Rent(out age);
             }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -79,7 +82,7 @@ namespace Omochaya
                 Shared.Return(item);
             }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
             [MethodImpl(MethodImplOptions.AggressiveInlining)]

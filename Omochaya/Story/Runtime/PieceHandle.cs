@@ -562,39 +562,55 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
 
         /// <summary>非Stockableな独自クラスを AllocInstance で再利用する際のリセット処理を登録します。</summary>
-        public static class Cleaner<T> where T : class, new()
+        public class Cleaner<T> where T : class, new()
         {
-            static readonly bool IsStringBuilder = typeof(T) == typeof(StringBuilder);
-            static readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
-            static Action<T> action;
+            readonly static Cleaner<T> Shared = new();
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+            bool hasWarned;
             static Cleaner()
+            {
+                Utils.DomainReloadResetter.Register(static () => Shared.hasWarned = false);
+            }
+#endif
+
+            readonly bool IsStringBuilder = typeof(T) == typeof(StringBuilder);
+            readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
+            Action<T> action;
+            Cleaner()
             {
                 if (typeof(IList).IsAssignableFrom(typeof(T)))
                 {
-                    action = static item => Unsafe.As<IList>(item).Clear();
+                    this.action = static item => Unsafe.As<IList>(item).Clear();
                 }
                 else if (typeof(IDictionary).IsAssignableFrom(typeof(T)))
                 {
-                    action = static item => Unsafe.As<IDictionary>(item).Clear();
+                    this.action = static item => Unsafe.As<IDictionary>(item).Clear();
                 }
             }
 
-            public static void Register(Action<T> action)
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void Register(Action<T> action) => Shared.RegisterInternal(action);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static void Clean(T item) => Shared.CleanInternal(item);
+
+            void RegisterInternal(Action<T> action)
             {
                 Dev.Assert(!IsStringBuilder && !IsResettable);
-                Cleaner<T>.action = action;
+                this.action = action;
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static void Clean(T item)
+            public void CleanInternal(T item)
             {
                 if (IsStringBuilder) { Unsafe.As<StringBuilder>(item).Clear(); }
                 else if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); } // インライン展開されて他の分岐が消えるなら全部この形式にしたい気分...
-                else if (action != null) { action(item); }
+                else if (this.action != null) { this.action(item); }
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-                else
+                else if (!this.hasWarned)
                 {
-                    action = static _ => {};
+                    this.hasWarned = true;
                     Dev.LogWarning($"[Piece] {typeof(T).Name} にはリセット処理が未設定のまま再利用されます。");
                 }
 #endif
@@ -604,8 +620,14 @@ namespace Omochaya
         static class BodyPool<T>
             where T : class, new()
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static BodyPool()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             internal static readonly Core Shared = new();
@@ -643,8 +665,14 @@ namespace Omochaya
         static class UnsafeBodyPool<T>
             where T : class, new()
         {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
-            static readonly Core core = new();
+#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+            static Core core;
+            static UnsafeBodyPool()
+            {
+                Init();
+                Utils.DomainReloadResetter.Register(Init);
+            }
+            static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
             internal static readonly Core Shared = new();

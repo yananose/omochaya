@@ -17,7 +17,7 @@ namespace Omochaya
     public static partial class Story
     {
         /// <summary>Enters a disposable warmup scope to safely pre-allocate pool capacities for tasks initialized within the block.</summary>
-        public static TaskWarmupper WarmupMode() => TaskWarmup.Create();
+        public static TaskWarmupper WarmupMode() => new();
 
         /// <summary>Configures and expands the capacity of the global task pools.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -26,10 +26,10 @@ namespace Omochaya
         /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this task.</summary>
         public static void Warmup(this Task self, int count = 0)
         {
-            if (TaskWarmup.IsValid)
+            if (TaskWarmupper.IsValid)
             {
                 Dev.RuntimeAssert(!self.IsValid, string.Format(Messages.Exceptions.CannotWarmupAllocatedPool, self));
-                TaskWarmup.Shared.Warmup(count);
+                TaskWarmupper.Shared.Warmup(count);
             }
             else
             {
@@ -53,43 +53,36 @@ namespace Omochaya.HiddenStory
     using System;
     using System.Runtime.CompilerServices;
 
-    static class TaskWarmup
-    {
-        static TaskWarmupper shared;
-
-        internal static TaskWarmupper Shared => TaskWarmup.shared;
-
-        internal static bool IsValid => TaskWarmup.shared != null;
-
-        internal static TaskWarmupper Create()
-        {
-            var ret = new TaskWarmupper();
-            ret.Parent = TaskWarmup.shared;
-            TaskWarmup.shared = ret;
-            return ret;
-        }
-
-        internal static void Destroy(this TaskWarmupper self)
-        {
-            Dev.Assert(TaskWarmup.shared == self);
-            if (self != null) { TaskWarmup.shared = self.Parent; }
-        }
-    }
-
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public class TaskWarmupper : IDisposable
     {
+        // statics
+        static TaskWarmupper shared;
+#if UNITY_EDITOR
+        static TaskWarmupper() => Utils.DomainReloadResetter.Register(static () => shared = null);
+#endif
+        internal static TaskWarmupper Shared => shared;
+        internal static bool IsValid => shared != null;
         // fields
         Piece.PoolCore pool;
         Type type;
         internal TaskWarmupper Parent;
 
+        // constructs
+        internal TaskWarmupper()
+        {
+            Parent = shared;
+            shared = this;
+        }
+
         // methods
 
-        /// <summary>Don't touch! Only for system.</summary>
-        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public void Dispose() => this.Destroy();
+        void IDisposable.Dispose()
+        {
+            Dev.Assert(this == shared, "先に削除すべき TaskWarmupper があります");
+            shared = this.Parent;
+        }
 
         internal void Setup<S>() where S : struct, IAsyncStateMachine
         {

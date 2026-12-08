@@ -250,7 +250,7 @@ namespace Omochaya
             public Task By(Task caller)
             {
                 if (IsValid) { TaskManager.Shared.UnsafeBy(this.Id.Index, caller); }
-                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
 
@@ -264,7 +264,7 @@ namespace Omochaya
             public Task At(Component owner)
             {
                 if (IsValid) { TaskManager.Shared.UnsafeAt(this.Id.Index, owner); }
-                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
 
@@ -274,7 +274,7 @@ namespace Omochaya
             public Task SetOwner(Component owner)
             {
                 if (IsValid) { TaskManager.Shared.UnsafeSyncOwner(this.Id.Index, owner); }
-                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
 
@@ -284,7 +284,7 @@ namespace Omochaya
             public void Keep()
             {
                 if (IsValid) { TaskManager.Shared.UnsafeKeep(this.Id.Index); }
-                else if (!TaskWarmup.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
             }
 
             /// <summary>Drives the task state machine forward manually by one step.</summary>

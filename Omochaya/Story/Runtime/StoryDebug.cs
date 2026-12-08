@@ -26,7 +26,7 @@ namespace Omochaya.HiddenStory
 
 // --------------------------------------------------------------------------------------------------------------------
 // エディタ向け機能
-#if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR
+#if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR // no debug でもエディタ実行なら残す
 
     public interface IPieceMonitorForDebug
     {
@@ -240,6 +240,31 @@ Dev.LoopBreak.Check(index.ToString());
         {
             Assert(topInfo.IsTop, string.Format(Messages.Exceptions.AlreadyAwaited, rootInfo.GetMethodName()));
             Assert(TaskManager.Shared.IsManualBand(topInfo.Offset), string.Format(message, topInfo.GetMethodName()));
+        }
+
+        internal class AssertException : Exception
+        {
+            internal AssertException() : base() {}
+            internal AssertException(string message) : base(message) {}
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static new void Assert(bool condition, string message)
+        {
+            if (!condition)
+            {
+                UnityEngine.Debug.Assert(false, message);
+                throw new AssertException(message); // catch されるとログが重複するが無限ループを回避
+            }
+        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static new void Assert(bool condition)
+        {
+            if (!condition)
+            {
+                UnityEngine.Debug.Assert(false);
+                throw new AssertException(); // catch されるとログが重複するが無限ループを回避
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -473,10 +498,15 @@ Dev.LoopBreak.Check("bad");
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void LogException(System.Exception exception) => UnityEngine.Debug.LogException(exception);
+        internal class AssertException : Exception
+        {
+            internal AssertException() : base() {}
+            internal AssertException(string message) : base(message) {}
+        }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition, string message) { if (!condition) { throw new Exception(message); } }
+        internal static void RuntimeAssert(bool condition, string message) { if (!condition) { throw new AssertException(message); } }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition) { if (!condition) { throw new Exception(); } }
+        internal static void RuntimeAssert(bool condition) { if (!condition) { throw new AssertException(); } }
 
 #endif // STORY_FULL_TUNE || STORY_NO_DEBUG
 

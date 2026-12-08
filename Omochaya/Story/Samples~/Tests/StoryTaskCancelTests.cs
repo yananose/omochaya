@@ -1148,16 +1148,17 @@ namespace OmochayaTests
         [Test]
         public void Task_CancelMode_タスク外からのTaskCancelMode変更は弾かれること()
         {
-            Utils.ExpectAssert(Messages.Exceptions.CannotSetTaskCancelModeOutsideTask);
-            Story.TaskCancelMode = Story.CancelMode.Safe;
+            Utils.ExpectAssert(Messages.Exceptions.CannotSetTaskCancelModeOutsideTask, () => {
+                Story.TaskCancelMode = Story.CancelMode.Safe;
+            });
         }
 
         [Test]
         public void Task_CancelMode_DefaultCancelModeに対するDontThrowの設定または開始後の変更は弾かれること()
         {
-            Utils.ExpectAssert(Messages.Exceptions.CannotSetDefaultCancelModeAfterStart);
-            Utils.ExpectAssert(Messages.Exceptions.CannotSetDontThrowAsDefault);
-            Story.DefaultCancelMode = Story.CancelMode.DontThrow;
+            Utils.ExpectAssert(Messages.Exceptions.CannotSetDefaultCancelModeAfterStart, () => {
+                Story.DefaultCancelMode = Story.CancelMode.DontThrow;
+            });
         }
 
         [UnityTest]

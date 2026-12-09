@@ -52,6 +52,7 @@ namespace Omochaya.HiddenStory
 
         internal static class StateMachinePool<S> { internal static readonly string Name = string.Format("[SM:Pool] {0}", Dev.Type<S>.Name); }
         internal static class StateMachineStock<S> { internal static readonly string Name = string.Format("[SM:Stock] {0}", Dev.Type<S>.Name); }
+        internal static class CompStock<T> { internal static readonly string Name = string.Format("[CompStock] {0}", Dev.Type<T>.Name); }
 
         internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message)
         {
@@ -175,6 +176,7 @@ LoopBreak.Check("bad");
 
         internal static class StateMachinePool<S> { internal static readonly string Name = default; }
         internal static class StateMachineStock<S> { internal static readonly string Name = default; }
+        internal static class CompStock<T> { internal static readonly string Name = default; }
 
 #endif // OMOCHAYA_DEBUG || UNITY_EDITOR
 

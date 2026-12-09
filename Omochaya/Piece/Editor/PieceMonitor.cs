@@ -14,7 +14,7 @@
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
-namespace Omochaya.HiddenStory
+namespace Omochaya.HiddenPiece
 {
     using System.Collections.Generic;
     using System.Linq;
@@ -155,7 +155,7 @@ namespace Omochaya.HiddenStory
             element.Q<Label>("Active").text = monitor.ActiveCount.ToString();
             element.Q<Label>("Worst").text = monitor.WorstCount.ToString();
             element.Q<Label>("Capacity").text = monitor.CapacityCount.ToString();
-            element.Q<Label>("Memory").text = monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : DevForEditor.FormatMemorySize(monitor.TotalBytes);
+            element.Q<Label>("Memory").text = monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes);
             element.Q<Label>("Name").text = monitor.PieceName;
             element.style.color = new StyleColor(0 < monitor.ActiveCount ? Color.white : Color.gray5);
         }
@@ -233,7 +233,6 @@ namespace Omochaya.HiddenStory
                             else { return -1; }
                         }
                         else if (b.TotalBytes != 0) { return 1; }
-                        else { string.CompareOrdinal(a.PieceName, b.PieceName); }
                         break;
                 }
                 if (result == 0) { result = string.CompareOrdinal(a.PieceName, b.PieceName); }
@@ -297,7 +296,7 @@ namespace Omochaya.HiddenStory
             double usageRate = grandTotalBytes > 0 ? grandTotalActiveBytes / grandTotalBytes : 0.0;
             string usageStr = string.Format(Messages.EditorUI.PieceMonitor_StatUsage, usageRate);
             
-            string memoryStr = string.Format(Messages.EditorUI.PieceMonitor_StatMemory, DevForEditor.FormatMemorySize((int)Mathf.Min(grandTotalBytes, int.MaxValue)));
+            string memoryStr = string.Format(Messages.EditorUI.PieceMonitor_StatMemory, Dev.FormatMemorySize((int)Mathf.Min(grandTotalBytes, int.MaxValue)));
 
             this.infoLabel.text = $"{countStr}    |    {usageStr}    |    {memoryStr}";
         }
@@ -313,7 +312,7 @@ namespace Omochaya.HiddenStory
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
-            if (state == PlayModeStateChange.EnteredEditMode) { Piece.Pool.DumpOnFinish(); }
+            if (state == PlayModeStateChange.EnteredEditMode) { Piece.DumpOnFinish(); }
         }
     }
 }

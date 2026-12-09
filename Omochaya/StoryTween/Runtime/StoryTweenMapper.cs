@@ -10,206 +10,204 @@
 namespace Omochaya
 {
     using UnityEngine;
-    using Omochaya.HiddenStory;
+    using Omochaya.HiddenStoryTween;
     using System.Runtime.CompilerServices;
 
-    using IXY = HiddenStory.Mover.ICarrier<UnityEngine.Vector2>;
+    using IXY = HiddenStoryTween.Mover.ICarrier<UnityEngine.Vector2>;
     using X_ = StoryVector2.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _Y = StoryVector2.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using XY = StoryVector2.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
 
-    using IXYZ = HiddenStory.Mover.ICarrier<UnityEngine.Vector3>;
+    using IXYZ = HiddenStoryTween.Mover.ICarrier<UnityEngine.Vector3>;
     using X__ = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _Y_ = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using __Z = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using _YZ = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using X_Z = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using XY_ = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using XYZ = StoryVector3.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
 
-    using IRGBA = HiddenStory.Mover.ICarrier<UnityEngine.Color>;
+    using IRGBA = HiddenStoryTween.Mover.ICarrier<UnityEngine.Color>;
     using R___ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _G__ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using __B_ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using ___A = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using RG__ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using __BA = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using R_B_ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _G_A = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using R__A = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using _GB_ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _GBA = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using R_BA = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using RG_A = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using RGB_ = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using RGBA = StoryColor.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
 
-    using IXYWH = HiddenStory.Mover.ICarrier<UnityEngine.Rect>;
+    using IXYWH = HiddenStoryTween.Mover.ICarrier<UnityEngine.Rect>;
     using X___ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _Y__ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using __W_ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using ___H = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using XY__ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using __WH = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using X_W_ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _Y_H = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using X__H = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using _YW_ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using _YWH = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using X_WH = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
     using XY_H = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore,
+        HiddenStoryTween.Mover.AxisUse>;
     using XYW_ = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisIgnore>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisIgnore>;
     using XYWH = StoryRect.GenericMapper<
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse,
-        HiddenStory.Mover.AxisUse>;
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse,
+        HiddenStoryTween.Mover.AxisUse>;
 
-    /// <summary>Don't touch! Only for system.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class StoryFloat ///////////////////////////////////////////////////////////////////////////////////
     {
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
@@ -253,8 +251,6 @@ namespace Omochaya
         }
     }
 
-    /// <summary>Don't touch! Only for system.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class StoryVector2 ///////////////////////////////////////////////////////////////////////////////////
     {
 #if STORY_MOVER_FAST
@@ -393,8 +389,6 @@ namespace Omochaya
         }
     }
 
-    /// <summary>Don't touch! Only for system.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class StoryVector3 ///////////////////////////////////////////////////////////////////////////////////
     {
 #if STORY_MOVER_FAST
@@ -580,8 +574,6 @@ namespace Omochaya
         }
     }
 
-    /// <summary>Don't touch! Only for system.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class StoryColor ///////////////////////////////////////////////////////////////////////////////////
     {
 #if STORY_MOVER_FAST
@@ -834,8 +826,6 @@ namespace Omochaya
         }
     }
 
-    /// <summary>Don't touch! Only for system.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class StoryQuaternion ///////////////////////////////////////////////////////////////////////////////////
     {
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
@@ -881,8 +871,6 @@ namespace Omochaya
         }
     }
 
-    /// <summary>Don't touch! Only for system.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class StoryRect ///////////////////////////////////////////////////////////////////////////////////
     {
 #if STORY_MOVER_FAST

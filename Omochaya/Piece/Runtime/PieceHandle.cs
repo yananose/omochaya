@@ -8,16 +8,122 @@
 // 
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.piece.Editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.Editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.tween")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.Tests")]
+
 namespace Omochaya
 {
     using System;
     using System.Collections;
+    using System.Collections.Generic;
     using System.Runtime.CompilerServices;
     using System.Text;
-    using HiddenStory;
+    using HiddenPiece;
 
     public static partial class Piece
     {
+
+        /// <summary></summary>
+        public static class DomainReloadResetter
+        {
+#if UNITY_EDITOR
+            static readonly List<Action> resetActions = new();
+
+            /// <summary></summary>
+            public static void Register(Action resetAction) => resetActions.Add(resetAction);
+
+            /// <summary></summary>
+#if STORY_NO_RUNTIME_INIT
+#else
+            [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+#endif
+            public static void ResetAll()
+            {
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+                IPieceMonitorForDebug.Monitors.Clear();
+#endif
+                var count = resetActions.Count; // action中に追加されてもいいように
+                for (var i=0; i<count; ++i) { resetActions[i](); }
+            }
+#else
+            [System.Diagnostics.Conditional("DUMMY")] public static void ResetAll() { }
+            [System.Diagnostics.Conditional("DUMMY")] public static void Register(Action _) { }
+#endif
+        }
+
+
+#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+        class CleanUpForMonitor
+        {
+            public static CleanUpForMonitor Shared;
+            static CleanUpForMonitor()
+            {
+                Init();
+                DomainReloadResetter.Register(Init);
+            }
+            static void Init() => Shared = new();
+
+            Action action;
+            internal void SetCleanUpForFinishInternal(Action action) => this.action = action;
+            internal void DumpInternal(bool forLeak = false, string format = null)
+            {
+                var sb = new System.Text.StringBuilder();
+                format ??= "Active: {0}, Worst: {1}, Capacity: {2}, Memory: {3}, Name: {4}";
+                format += "\n";
+                foreach (var monitor in IPieceMonitorForDebug.Monitors)
+                {
+                    if (forLeak && monitor.ActiveCount == 0) { continue; }
+                    sb.AppendFormat(format
+                    , monitor.ActiveCount
+                    , monitor.WorstCount
+                    , monitor.CapacityCount
+                    , monitor.TotalBytes == 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes)
+                    , monitor.PieceName);
+                }
+                if (!forLeak) { Dev.Log(sb); }
+                else if (0 < sb.Length) { Dev.LogWarning($"Leaked !!!\n{sb}"); }
+                else { Dev.Log("No Leaked."); }
+            }
+            internal void DumpOnFinishInternal()
+            {
+                if (this.action == null) { return; }
+                this.action();
+                this.action = null;
+                Dump(true);
+            }
+        }
+
+        /// <summary></summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void SetCleanUpForFinish(Action action)
+            => CleanUpForMonitor.Shared.SetCleanUpForFinishInternal(action);
+
+        /// <summary></summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void Dump(bool forLeak = false, string format = null)
+            => CleanUpForMonitor.Shared.DumpInternal(forLeak, format);
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void DumpOnFinish()
+            => CleanUpForMonitor.Shared.DumpOnFinishInternal();
+#else
+        /// <summary></summary>
+        [System.Diagnostics.Conditional("DUMMY")] public static void SetCleanUpForFinish(Action action) {}
+
+        /// <summary></summary>
+        [System.Diagnostics.Conditional("DUMMY")] public static void Dump(bool forLeak = false, string format = null) {}
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        [System.Diagnostics.Conditional("DUMMY")] internal static void DumpOnFinish() {}
+#endif
+
         public interface IUnsafeNode { void UnsafeFree(int index); }
 
         public interface INode : IUnsafeNode { bool IsValid(Id id); }
@@ -570,7 +676,7 @@ namespace Omochaya
             bool hasWarned;
             static Cleaner()
             {
-                Utils.DomainReloadResetter.Register(static () => Shared.hasWarned = false);
+                DomainReloadResetter.Register(static () => Shared.hasWarned = false);
             }
 #endif
 
@@ -625,7 +731,7 @@ namespace Omochaya
             static BodyPool()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -654,7 +760,7 @@ namespace Omochaya
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.BodyPool<T>.Name;
+                public override string PieceName => PieceDev.BodyPool<T>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override int TotalBytes => 0; // インスタンスのサイズが取れないので。
@@ -670,7 +776,7 @@ namespace Omochaya
             static UnsafeBodyPool()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -699,7 +805,7 @@ namespace Omochaya
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.UnsafeBodyPool<T>.Name;
+                public override string PieceName => PieceDev.UnsafeBodyPool<T>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override int TotalBytes => 0; // インスタンスのサイズが取れないので。

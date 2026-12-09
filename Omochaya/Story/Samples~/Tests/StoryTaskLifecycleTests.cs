@@ -523,9 +523,9 @@ namespace OmochayaTests
             var ownerMatches = true;
 
             var tempObjA = new GameObject("TempOwnerA");
-            var tempOwnerA = tempObjA.AddComponent<Story.TaskBehaviour>();
+            var tempOwnerA = tempObjA.AddComponent<Story.Behaviour>();
             var tempObjB = new GameObject("TempOwnerB");
-            var tempOwnerB = tempObjB.AddComponent<Story.TaskBehaviour>();
+            var tempOwnerB = tempObjB.AddComponent<Story.Behaviour>();
             var tempObjC = new GameObject("TempOwnerC");
             var tempOwnerC = tempObjC.AddComponent<TempOwner>();
 
@@ -553,7 +553,7 @@ namespace OmochayaTests
 
             // ※ Safeモードでのオーナー破棄キャンセルは例外スローを伴うため LogGCAlloc 対象外
 
-            async Story.Task ParentTask(Story.TaskBehaviour ownerA, Story.TaskBehaviour ownerB, TempOwner ownerC)
+            async Story.Task ParentTask(Story.Behaviour ownerA, Story.Behaviour ownerB, TempOwner ownerC)
             {
                 ownerMatches &= ReferenceEquals(this.owner, Story.RunningOwner);
                 state = 0;
@@ -580,7 +580,7 @@ namespace OmochayaTests
             }
         }
 
-        class TempOwner : Story.TaskBehaviour
+        class TempOwner : Story.Behaviour
         {
             public bool OwnerMatched;
 
@@ -912,11 +912,11 @@ namespace OmochayaTests
             {
                 using (var scope2 = Story.WarmupMode())
                 {
-                    Assert.AreSame(scope2, TaskWarmupper.Shared, "内側のスコープが有効であるべき");
+                    Assert.AreSame(scope2, StoryWarmupper.Shared, "内側のスコープが有効であるべき");
                 }
-                Assert.AreSame(scope1, TaskWarmupper.Shared, "外側のスコープに正しく復元されるべき");
+                Assert.AreSame(scope1, StoryWarmupper.Shared, "外側のスコープに正しく復元されるべき");
             }
-            Assert.IsNull(TaskWarmupper.Shared, "すべてのスコープ終了後は無効であるべき");
+            Assert.IsNull(StoryWarmupper.Shared, "すべてのスコープ終了後は無効であるべき");
         }
 
         [Test]

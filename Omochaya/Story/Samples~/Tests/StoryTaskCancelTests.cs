@@ -101,14 +101,14 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Task_オーナー破棄時にITaskOwnerと通常Componentの両方で自動キャンセルされること()
+        public IEnumerator Task_オーナー破棄時にStory.IOwnerと通常Componentの両方で自動キャンセルされること()
         {
             var fastOwnerFinally = false;
             var normalOwnerFinally = false;
 
-            // 1. ITaskOwner (TaskBehaviour)
+            // 1. Story.IOwner (Story.Behaviour)
             var fastObj = new GameObject("FastOwner");
-            var fastOwner = fastObj.AddComponent<Story.TaskBehaviour>();
+            var fastOwner = fastObj.AddComponent<Story.Behaviour>();
 
             // 2. 通常 Component (偽装nullチェック経路)
             var normalObj = new GameObject("NormalOwner");
@@ -127,7 +127,7 @@ namespace OmochayaTests
 
             yield return null;
 
-            Assert.IsTrue(fastOwnerFinally, "ITaskOwner破棄時にfinallyが実行されるべき");
+            Assert.IsTrue(fastOwnerFinally, "Story.IOwner破棄時にfinallyが実行されるべき");
             Assert.IsTrue(normalOwnerFinally, "通常Component破棄時（偽装null検知）にもfinallyが実行されるべき");
             Assert.IsFalse(fastTask.IsValid);
             Assert.IsFalse(normalTask.IsValid);
@@ -233,7 +233,7 @@ namespace OmochayaTests
         {
             var otherReceived = 0;
             var childObj = new GameObject("ActiveChildOwner");
-            var childOwner = childObj.AddComponent<Story.TaskBehaviour>();
+            var childOwner = childObj.AddComponent<Story.Behaviour>();
 
             var pausedParent = PausedParentTask(childOwner);
             pausedParent.Start(this.owner);
@@ -257,12 +257,12 @@ namespace OmochayaTests
             Assert.IsFalse(pausedParent.IsValid);
             Object.Destroy(childObj);
 
-            async Story.Task PausedParentTask(Story.TaskBehaviour subOwner)
+            async Story.Task PausedParentTask(Story.Behaviour subOwner)
             {
                 var _ = await ChildResultTask(111).At(subOwner);
             }
 
-            async Story.Task ActiveParentTask(Story.TaskBehaviour subOwner)
+            async Story.Task ActiveParentTask(Story.Behaviour subOwner)
             {
                 otherReceived = await ChildResultTask(777).At(subOwner);
             }
@@ -347,7 +347,7 @@ namespace OmochayaTests
         }
 
         // ------------------------------------------------------------------------
-        // 親子チェインキャンセル・stopIndex境界・Uncanceled のテスト
+        // 親子チェインキャンセル・stopIndex境界・Uncancel のテスト
         // ------------------------------------------------------------------------
 
         [UnityTest]
@@ -459,7 +459,7 @@ namespace OmochayaTests
             var finallyAwaitCompleted = false;
 
             var tempObj = new GameObject("TempOwner");
-            var tempOwner = tempObj.AddComponent<Story.TaskBehaviour>();
+            var tempOwner = tempObj.AddComponent<Story.Behaviour>();
 
             var task = FinallyAwaitTask();
             task.Start(tempOwner);
@@ -485,7 +485,7 @@ namespace OmochayaTests
                 }
                 finally
                 {
-                    Story.Uncanceled();
+                    Story.Uncancel();
                     await Story.WaitFrame(5);
                     finallyAwaitCompleted = true;
                 }
@@ -572,7 +572,7 @@ namespace OmochayaTests
                 }
                 finally
                 {
-                    Story.Uncanceled();
+                    Story.Uncancel();
                     await Story.WaitFrame(5);
                     childFinallyCompleted = true;
                 }
@@ -619,7 +619,7 @@ namespace OmochayaTests
                 }
                 finally
                 {
-                    Story.Uncanceled();
+                    Story.Uncancel();
                     await Story.WaitFrame(10);
                     unprotectedReachedEnd = true;
                 }
@@ -633,7 +633,7 @@ namespace OmochayaTests
                 }
                 finally
                 {
-                    Story.Uncanceled();
+                    Story.Uncancel();
                     try
                     {
                         await Story.WaitFrame(10);
@@ -656,9 +656,9 @@ namespace OmochayaTests
             var validWithoutUncancel = true;
 
             var tempObjA = new GameObject("TempOwnerA");
-            var tempOwnerA = tempObjA.AddComponent<Story.TaskBehaviour>();
+            var tempOwnerA = tempObjA.AddComponent<Story.Behaviour>();
             var tempObjB = new GameObject("TempOwnerB");
-            var tempOwnerB = tempObjB.AddComponent<Story.TaskBehaviour>();
+            var tempOwnerB = tempObjB.AddComponent<Story.Behaviour>();
 
             var parent = ParentTask(tempOwnerA, tempOwnerB);
             parent.Start(this.owner);
@@ -676,7 +676,7 @@ namespace OmochayaTests
             Assert.IsFalse(validWithoutUncancel, "Uncanceledせずに終了した場合はHasValidResultがfalseになるべき");
             Assert.AreEqual(0, valWithoutUncancel, "Uncanceledせずに終了した場合はdefault値が返るべき");
 
-            async Story.Task ParentTask(Story.TaskBehaviour ownerA, Story.TaskBehaviour ownerB)
+            async Story.Task ParentTask(Story.Behaviour ownerA, Story.Behaviour ownerB)
             {
                 valWithUncancel = await RecoverChildTask(true).At(ownerA);
                 validWithUncancel = Story.HasValidResult();
@@ -693,7 +693,7 @@ namespace OmochayaTests
                 }
                 catch (System.Exception e) when (Story.IsCanceledException(e))
                 {
-                    if (callUncancel) { Story.Uncanceled(); }
+                    if (callUncancel) { Story.Uncancel(); }
                 }
                 return 123;
             }
@@ -1002,7 +1002,7 @@ namespace OmochayaTests
             var nextLineReached = false;
             var finallyReached = false;
 
-            TaskManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Drop;
+            StoryManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Drop;
 
             var task = DefaultModeTask();
             task.Start(this.owner);
@@ -1015,7 +1015,7 @@ namespace OmochayaTests
             Assert.IsFalse(finallyReached, "デフォルトDrop時はfinallyが実行されないべき");
             Assert.IsFalse(task.IsValid);
 
-            TaskManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Safe;
+            StoryManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Safe;
             nextLineReached = false;
             finallyReached = false;
 
@@ -1100,7 +1100,7 @@ namespace OmochayaTests
             yield return null;
 
             var tempObj = new GameObject("TempOwner");
-            var tempOwner = tempObj.AddComponent<Story.TaskBehaviour>();
+            var tempOwner = tempObj.AddComponent<Story.Behaviour>();
 
             taskA = TaskA_Canceled().At(tempOwner);
             var taskC = TaskC_Survivor(taskA);

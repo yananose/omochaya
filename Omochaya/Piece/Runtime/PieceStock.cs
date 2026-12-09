@@ -12,7 +12,7 @@ namespace Omochaya
 {
     using System.Runtime.CompilerServices;
     using UnityEngine;
-    using HiddenStory;
+    using HiddenPiece;
 
     public static partial class Piece
     {
@@ -35,7 +35,7 @@ namespace Omochaya
             static Stock()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                DomainReloadResetter.Register(Init);
             }
             static void Init() => core = CreateCore();
             internal static StockBase<T> Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -148,7 +148,7 @@ namespace Omochaya
 
             // construcors
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            public StockBase() => Dev.PieceMonitorRegister(this);
+            public StockBase() => PieceDev.PieceMonitorRegister(this);
 #endif
 
             // methods
@@ -250,7 +250,7 @@ namespace Omochaya
             int IPieceMonitorForDebug.CapacityCount => Capacity;
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public virtual string PieceName => Dev.Stock<T>.Name;
+            public virtual string PieceName => PieceDev.Stock<T>.Name;
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public virtual int TotalBytes => Dev.Type<T>.Size * Capacity;

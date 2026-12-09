@@ -14,9 +14,10 @@ namespace Omochaya
     using UnityEngine;
     using UnityEngine.LowLevel;
     using UnityEngine.PlayerLoop;
-    using HiddenStory;
+    using HiddenPiece;
+    using HiddenStoryTween;
 
-    public static partial class Story
+    public static partial class StoryTween
     {
         /// <summary>Retrieves the current scaled time as a double-precision starting point for tween operations.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -28,7 +29,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval with a structural updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U, E>(float interval, in U updater, E ease, ref double start)
+        public static Story.Task Tween<U, E>(float interval, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -39,7 +40,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval with a structural updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U, E>(float interval, in U updater, E ease)
+        public static Story.Task Tween<U, E>(float interval, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -49,7 +50,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval with a structural updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U>(float interval, in U updater, ref double start)
+        public static Story.Task Tween<U>(float interval, in U updater, ref double start)
             where U : struct, IUpdater
         {
             return Tween(interval, updater, Ease.None, ref start);
@@ -57,7 +58,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval with a structural updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U>(float interval, in U updater)
+        public static Story.Task Tween<U>(float interval, in U updater)
             where U : struct, IUpdater
         {
             var start = GetStart();
@@ -66,7 +67,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task Tween<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
@@ -75,7 +76,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<E, T>(float interval, T args, Action<T, float> update, E ease)
+        public static Story.Task Tween<E, T>(float interval, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var start = GetStart();
@@ -85,7 +86,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<T>(float interval, T args, Action<T, float> update, ref double start)
+        public static Story.Task Tween<T>(float interval, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
             return Tween(interval, updater, Ease.None, ref start);
@@ -93,7 +94,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<T>(float interval, T args, Action<T, float> update)
+        public static Story.Task Tween<T>(float interval, T args, Action<T, float> update)
         {
             var start = GetStart();
             var updater = Updater(args, update);
@@ -104,7 +105,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed from a start to a target value with easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
+        public static Story.Task Tween<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -115,7 +116,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed from a start to a target value with easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U, E>(float from, float to, float speed, in U updater, E ease)
+        public static Story.Task Tween<U, E>(float from, float to, float speed, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -125,7 +126,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed from a start to a target value, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U>(float from, float to, float speed, in U updater, ref double start)
+        public static Story.Task Tween<U>(float from, float to, float speed, in U updater, ref double start)
             where U : struct, IUpdater
         {
             return Tween(from, to, speed, updater, Ease.None, ref start);
@@ -133,7 +134,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed from a start to a target value, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<U>(float from, float to, float speed, in U updater)
+        public static Story.Task Tween<U>(float from, float to, float speed, in U updater)
             where U : struct, IUpdater
         {
             var start = GetStart();
@@ -142,7 +143,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task Tween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
@@ -151,7 +152,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
+        public static Story.Task Tween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
@@ -161,7 +162,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
+        public static Story.Task Tween<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
             return Tween(from, to, speed, updater, Ease.None, ref start);
@@ -169,7 +170,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Tween<T>(float from, float to, float speed, T args, Action<T, float> update)
+        public static Story.Task Tween<T>(float from, float to, float speed, T args, Action<T, float> update)
         {
             var updater = Updater(args, update);
             var start = GetStart();
@@ -179,7 +180,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval with a structural updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U, E>(float interval, in U updater, E ease, ref double start)
+        public static Story.Task UnscaledTween<U, E>(float interval, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -190,7 +191,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval with a structural updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U, E>(float interval, in U updater, E ease)
+        public static Story.Task UnscaledTween<U, E>(float interval, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -200,7 +201,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval with a structural updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U>(float interval, in U updater, ref double start)
+        public static Story.Task UnscaledTween<U>(float interval, in U updater, ref double start)
             where U : struct, IUpdater
         {
             return UnscaledTween(interval, updater, Ease.None, ref start);
@@ -208,7 +209,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval with a structural updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U>(float interval, in U updater)
+        public static Story.Task UnscaledTween<U>(float interval, in U updater)
             where U : struct, IUpdater
         {
             var start = GetUnscaledStart();
@@ -217,7 +218,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task UnscaledTween<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
@@ -226,7 +227,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<E, T>(float interval, T args, Action<T, float> update, E ease)
+        public static Story.Task UnscaledTween<E, T>(float interval, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var start = GetUnscaledStart();
@@ -236,7 +237,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<T>(float interval, T args, Action<T, float> update, ref double start)
+        public static Story.Task UnscaledTween<T>(float interval, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
             return UnscaledTween(interval, updater, Ease.None, ref start);
@@ -244,7 +245,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<T>(float interval, T args, Action<T, float> update)
+        public static Story.Task UnscaledTween<T>(float interval, T args, Action<T, float> update)
         {
             var start = GetUnscaledStart();
             var updater = Updater(args, update);
@@ -255,7 +256,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed from a start to a target value with easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
+        public static Story.Task UnscaledTween<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -266,7 +267,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed from a start to a target value with easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U, E>(float from, float to, float speed, in U updater, E ease)
+        public static Story.Task UnscaledTween<U, E>(float from, float to, float speed, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
@@ -276,7 +277,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed from a start to a target value, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U>(float from, float to, float speed, in U updater, ref double start)
+        public static Story.Task UnscaledTween<U>(float from, float to, float speed, in U updater, ref double start)
             where U : struct, IUpdater
         {
             return UnscaledTween(from, to, speed, updater, Ease.None, ref start);
@@ -284,7 +285,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed from a start to a target value, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<U>(float from, float to, float speed, in U updater)
+        public static Story.Task UnscaledTween<U>(float from, float to, float speed, in U updater)
             where U : struct, IUpdater
         {
             var start = GetUnscaledStart();
@@ -293,7 +294,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task UnscaledTween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
@@ -302,7 +303,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
+        public static Story.Task UnscaledTween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
@@ -312,7 +313,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
+        public static Story.Task UnscaledTween<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
             return UnscaledTween(from, to, speed, updater, Ease.None, ref start);
@@ -320,7 +321,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledTween<T>(float from, float to, float speed, T args, Action<T, float> update)
+        public static Story.Task UnscaledTween<T>(float from, float to, float speed, T args, Action<T, float> update)
         {
             var updater = Updater(args, update);
             var start = GetUnscaledStart();
@@ -362,15 +363,15 @@ namespace Omochaya
         static UpdaterImpl<T> Updater<T>(T args, Action<T, float> action) => new UpdaterImpl<T>(args, action);
 
         // task
-        static async Task ImmediateTask<U>(U updater, float end)
+        static async Story.Task ImmediateTask<U>(U updater, float end)
             where U : struct, IUpdater
         {
             updater.Update(end);
-            await Void;
+            await Story.Void;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static Task TweenTask<TS, U, E>(TS _, float interval, in U updater, E ease, ref double start)
+        static Story.Task TweenTask<TS, U, E>(TS _, float interval, in U updater, E ease, ref double start)
             where TS : struct, ITimeSource
             where U : struct, IUpdater
             where E : struct, IEase
@@ -380,13 +381,13 @@ namespace Omochaya
         }
 
         // task
-        static async Task IntervalTask<TS, U, E>(Stepper<TS> stepper, U updater, E ease)
+        static async Story.Task IntervalTask<TS, U, E>(Stepper<TS> stepper, U updater, E ease)
             where TS : struct, ITimeSource
             where U : struct, IUpdater
             where E : struct, IEase
         {
-            TaskCancelMode = CancelMode.Drop;
-            while (stepper.Step(updater, ease)) { await Yield; }
+            Story.TaskCancelMode = Story.CancelMode.Drop;
+            while (stepper.Step(updater, ease)) { await Story.Yield; }
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -458,8 +459,8 @@ namespace Omochaya
                 if (diff < 0)
                 {
 #if UNITY_EDITOR
-                    if (timeAsDouble < this.start) { /*Dev.Log(string.Format(Messages.Warnings.TimeRewoundDelayedStart, diff));*/ }
-                    else { Dev.LogWarning(string.Format(Messages.Warnings.TimeRewoundA, diff)); }
+                    if (timeAsDouble < this.start) { /*Dev.Log(string.Format(HiddenStoryTween.Messages.Warnings.TimeRewoundDelayedStart, diff));*/ }
+                    else { Dev.LogWarning(string.Format(HiddenStoryTween.Messages.Warnings.TimeRewoundA, diff)); }
 #endif
                     this.seek = -1f;
                     return;
@@ -469,14 +470,14 @@ namespace Omochaya
                 if (delta * 1.25 < diff)
                 {
                     diff -= delta;
-                    Dev.LogWarning(string.Format(Messages.Warnings.SkippedUnexecutedFrames, diff));
+                    Dev.LogWarning(string.Format(HiddenStoryTween.Messages.Warnings.SkippedUnexecutedFrames, diff));
                     this.start += diff;
                 }
                 this.prev = timeAsDouble;
 
                 var seek = (float)(timeAsDouble - this.start);
 #if UNITY_EDITOR
-                if (seek < 0f) { Dev.LogWarning(string.Format(Messages.Warnings.TimeRewoundB, seek)); }
+                if (seek < 0f) { Dev.LogWarning(string.Format(HiddenStoryTween.Messages.Warnings.TimeRewoundB, seek)); }
 #endif
                 this.seek = seek;
             }
@@ -506,14 +507,14 @@ namespace Omochaya
                 var diff = timeAsDouble - start;
                 double delta = default(TS).DeltaTime;
                 if (diff <= delta * 1.25) { return; }
-                Dev.LogWarning(string.Format(Messages.Warnings.AdjustedUnexecutedFrames, diff));
+                Dev.LogWarning(string.Format(HiddenStoryTween.Messages.Warnings.AdjustedUnexecutedFrames, diff));
                 start = timeAsDouble;
             }
         }
 
         /// <summary>Converts a structural tween plan into a zero-allocation task executed over a specific interval with easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Interval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease, ref double start)
+        public static Story.Task Interval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -523,7 +524,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation task executed over a specific interval with easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Interval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease)
+        public static Story.Task Interval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -534,7 +535,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation linear task executed over a specific interval, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Interval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval, ref double start)
+        public static Story.Task Interval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -544,7 +545,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation linear task executed over a specific interval, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Interval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval)
+        public static Story.Task Interval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -555,7 +556,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation task driven by movement speed and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Speed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease, ref double start)
+        public static Story.Task Speed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -565,7 +566,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation task driven by movement speed and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Speed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease)
+        public static Story.Task Speed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -576,7 +577,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation linear task driven by movement speed, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Speed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed, ref double start)
+        public static Story.Task Speed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -586,7 +587,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation linear task driven by movement speed, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task Speed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed)
+        public static Story.Task Speed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -597,7 +598,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled time task executed over a specific interval with easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledInterval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease, ref double start)
+        public static Story.Task UnscaledInterval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -607,7 +608,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled time task executed over a specific interval with easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledInterval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease)
+        public static Story.Task UnscaledInterval<C, M, T, E>(this Mover.Plan<C, M, T> plan, float interval, E ease)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -618,7 +619,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled linear time task executed over a specific interval, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledInterval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval, ref double start)
+        public static Story.Task UnscaledInterval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -628,7 +629,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled linear time task executed over a specific interval, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledInterval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval)
+        public static Story.Task UnscaledInterval<C, M, T>(this Mover.Plan<C, M, T> plan, float interval)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -639,7 +640,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled time task driven by movement speed and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledSpeed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease, ref double start)
+        public static Story.Task UnscaledSpeed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -649,7 +650,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled time task driven by movement speed and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledSpeed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease)
+        public static Story.Task UnscaledSpeed<C, M, T, E>(this Mover.Plan<C, M, T> plan, float speed, E ease)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
             where E : struct, IEase
@@ -660,7 +661,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled linear time task driven by movement speed, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledSpeed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed, ref double start)
+        public static Story.Task UnscaledSpeed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed, ref double start)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -670,7 +671,7 @@ namespace Omochaya
 
         /// <summary>Converts a structural tween plan into a zero-allocation unscaled linear time task driven by movement speed, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task UnscaledSpeed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed)
+        public static Story.Task UnscaledSpeed<C, M, T>(this Mover.Plan<C, M, T> plan, float speed)
             where C : struct, Mover.ICarrier<T>
             where M : struct, Mover.IMapper<T>
         {
@@ -719,16 +720,6 @@ namespace Omochaya
         //     plan.CreateDummy(default(UnscaledTime), ease).Warmup(count);
         // }
 
-        /// <summary>Don't touch! Only for system.</summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Component GetOwner(Component self, Component owner)
-        {
-            if (self == null) { return self; } // 自身が偽装nullなら偽装nullを返してタスク生成を失敗させる（タスク生成すらしないほうがいいが）
-            if (owner is not null) { return owner; }
-            if (self.TryGetComponent<ITaskOwner>(out var other)) { return (Component)other; }
-            return self;
-        }
-
 #if STORY_NO_TIME_CACHE
 #else
 
@@ -769,7 +760,7 @@ namespace Omochaya
                 var customLoop = new PlayerLoopSystem { type = typeof(Time), updateDelegate = Time.UpdateCache };
 
                 if (PlayerLoopUtility.AppendToPhase<EarlyUpdate>(ref defaultLoop, customLoop)) { PlayerLoop.SetPlayerLoop(defaultLoop); }
-                else { Dev.LogError(Messages.Exceptions.TimeCacheInjectionFailed); }
+                else { Dev.LogError(HiddenStoryTween.Messages.Exceptions.TimeCacheInjectionFailed); }
             }
         }
 
@@ -822,10 +813,11 @@ namespace Omochaya
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
-namespace Omochaya.HiddenStory
+namespace Omochaya.HiddenStoryTween
 {
     using System.Runtime.CompilerServices;
     using UnityEngine;
+    using HiddenPiece;
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -894,7 +886,7 @@ namespace Omochaya.HiddenStory
             public Carrier(CS self, Component owner) 
             { 
                 this.self = self;
-                this.owner = Story.GetOwner(self, owner); 
+                this.owner = GetOwner(self, owner); 
             }
 
             // methods
@@ -903,6 +895,16 @@ namespace Omochaya.HiddenStory
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void SetCurrent(T value) => default(CP).Set(this.self, value);
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static Component GetOwner(Component self, Component owner)
+        {
+            if (self == null) { return self; } // 自身が偽装nullなら偽装nullを返してタスク生成を失敗させる（タスク生成すらしないほうがいいが）
+            if (owner is not null) { return owner; }
+            if (self.TryGetComponent<Story.IOwner>(out var other)) { return (Component)other; }
+            return self;
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -1051,22 +1053,22 @@ namespace Omochaya.HiddenStory
         internal static Story.Task CreateTask<C, M, T, TS, E>(this in Plan<C, M, T> self, in TS _, in TimeArg arg, E ease, ref double start)
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>
-            where TS : struct, Story.ITimeSource
-            where E : struct, Story.IEase
+            where TS : struct, StoryTween.ITimeSource
+            where E : struct, StoryTween.IEase
             => Task(new Creator<TS, C, M, T>(self, arg, ref start), ease).SetOwner(self.Carrier.Owner);
         internal static Story.Task CreateDummy<C, M, T, TS, E>(this in Plan<C, M, T> self, in TS _, E ease)
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>
-            where TS : struct, Story.ITimeSource
-            where E : struct, Story.IEase
+            where TS : struct, StoryTween.ITimeSource
+            where E : struct, StoryTween.IEase
             => Task(default(Creator<TS, C, M, T>), ease);
 
         // task
         static async Story.Task Task<TS, C, M, T, E>(Creator<TS, C, M, T> creator, E ease)
-            where TS : struct, Story.ITimeSource
+            where TS : struct, StoryTween.ITimeSource
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>
-            where E : struct, Story.IEase
+            where E : struct, StoryTween.IEase
         {
             if (creator.IsImmediate)
             {
@@ -1082,7 +1084,7 @@ namespace Omochaya.HiddenStory
         readonly struct Creator<TS, C, M, T>
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>
-            where TS : struct, Story.ITimeSource
+            where TS : struct, StoryTween.ITimeSource
         {
             // fields
 
@@ -1095,7 +1097,7 @@ namespace Omochaya.HiddenStory
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる（インライン化するとeaseごとに生成されるので）
             internal Creator(in Plan<C, M, T> plan, in TimeArg timeArg, ref double start)
             {
-                Story.Stepper<TS>.AdjustStart(ref start);
+                StoryTween.Stepper<TS>.AdjustStart(ref start);
                 this.plan = plan;
                 this.timeArg = timeArg;
                 this.start = start;
@@ -1124,7 +1126,7 @@ namespace Omochaya.HiddenStory
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                     // 変化したら警告
-                    if ((float.Epsilon < this.timeArg.Interval) && this.timeArg.Interval != interval) { Dev.LogWarning(Messages.Warnings.MovementDurationChanged); }
+                    if ((float.Epsilon < this.timeArg.Interval) && this.timeArg.Interval != interval) { Dev.LogWarning(HiddenStoryTween.Messages.Warnings.MovementDurationChanged); }
 #endif
                 }
                 else if (this.timeArg.IsSpeed)
@@ -1135,7 +1137,7 @@ namespace Omochaya.HiddenStory
 
                 // 生成
                 var start = this.start;
-                var stepper = new Story.Stepper<TS>(interval, ref start);
+                var stepper = new StoryTween.Stepper<TS>(interval, ref start);
                 return new(stepper, this.plan);
             }
 
@@ -1150,14 +1152,14 @@ namespace Omochaya.HiddenStory
             }
         }
 
-        struct Updater<TS, C, M, T> : Story.IUpdater
+        struct Updater<TS, C, M, T> : StoryTween.IUpdater
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>
-            where TS : struct, Story.ITimeSource
+            where TS : struct, StoryTween.ITimeSource
         {
             // fields
 
-            Story.Stepper<TS> stepper;
+            StoryTween.Stepper<TS> stepper;
             C carrier;
             readonly M mapper;
             readonly T to, diff;
@@ -1166,7 +1168,7 @@ namespace Omochaya.HiddenStory
             // constructors
 
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            internal Updater(in Story.Stepper<TS> stepper, Plan<C, M, T> plan)
+            internal Updater(in StoryTween.Stepper<TS> stepper, Plan<C, M, T> plan)
             {
                 this.stepper = stepper;
                 this.carrier = plan.Carrier;
@@ -1181,7 +1183,7 @@ namespace Omochaya.HiddenStory
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal bool Step<E>(E ease)
-                where E : struct, Story.IEase
+                where E : struct, StoryTween.IEase
                 => this.stepper.Step(this, ease);
 
             /// <summary>Don't touch! Only for system.</summary>

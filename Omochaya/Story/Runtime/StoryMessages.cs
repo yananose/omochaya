@@ -14,7 +14,7 @@
 
 namespace Omochaya.HiddenStory
 {
-    static class Messages
+    internal static class Messages
     {
 #if true
         // ------------------------------------------------------------------------
@@ -44,10 +44,6 @@ namespace Omochaya.HiddenStory
             internal const string MustWarmupInBlock = "using(WarmupMode()){{}} 内で作成したタスクはブロック内で Warmup() してください";
             internal const string MustWarmupImmediately = "using(WarmupMode()){{}} 内で作成したタスクは Warmup() 以外の目的で使用することはできません。即座に Warmup() してください : {0}";
             internal const string MustSpecifyTaskInWarmupMode = "Warmupモード中に作成したタスクを指定してください";
-            internal const string InvalidArguments = "引数が不正です。";
-            internal const string CannotNormalizeEase = "始点と終点が近すぎるため正規化できません。";
-            internal const string CannotStitchEase = "傾きが相反するイージング関数同士は縫い合わせる（Stitch）ことができません。";
-            internal const string TimeCacheInjectionFailed = "[TimeCache] プレイヤーループへの挿入に失敗しました。";
         }
 
         // ------------------------------------------------------------------------
@@ -55,19 +51,10 @@ namespace Omochaya.HiddenStory
         // ------------------------------------------------------------------------
         internal static class Warnings
         {
-            internal const string ExpandOnly = "プールは拡張のみ可能です({0} -> {1})";
-            internal const string ArrayExpanded = "配列が拡張されました: {0} -> {1}({2}) [{3}]";
             internal const string CannotCustomizeAfterStart = "使用を開始した後はカスタムできません";
             internal const string UnhandledResult = "結果が受け取られませんでした：{0}";
             internal const string ResizingAllocatedPool = "割り当て済みのプールをリサイズします。初期容量を指定したい場合は using(WarmupMode()){{}} 内で Warmup() してください : {0}";
             internal const string IgnoredWarmupForAllocatedPool = "割り当て済みのプールを Warmup() しようとしたため無視します : {0}";
-            internal const string PoolCapacityInitFailed = "{0} のプール容量の初期化に失敗しました。";
-            internal const string TimeRewoundDelayedStart = "巻き戻ってるので実行しない(SetStart で遅延起動)：{0}";
-            internal const string TimeRewoundA = "巻き戻ってるので実行しない(A)：{0}";
-            internal const string TimeRewoundB = "巻き戻ってるので実行しない(B)：{0}";
-            internal const string SkippedUnexecutedFrames = "実行してないフレームがあったので飛ばす：{0}";
-            internal const string AdjustedUnexecutedFrames = "1フレーム以上過去の開始時刻が指定されたので補正する：{0}";
-            internal const string MovementDurationChanged = "移動期間が変化しました。";
         }
 
         // ------------------------------------------------------------------------
@@ -75,7 +62,6 @@ namespace Omochaya.HiddenStory
         // ------------------------------------------------------------------------
         internal static class EditorUI
         {
-            // Task Monitor 関連
             internal const string TaskMonitor_PlayModeOnly = "Playモードに入ると、実行中のタスクのリアルタイム状況が表示されます。";
             internal const string TaskMonitor_MenuPingOwner = "オーナーを検索";
             internal const string TaskMonitor_MenuForceFree = "強制終了";
@@ -87,17 +73,6 @@ namespace Omochaya.HiddenStory
             internal const string TaskMonitor_StatFixed = "Fixed: {0}";
             internal const string TaskMonitor_StatWait = "Wait: {0}";
             internal const string TaskMonitor_StatTotal = "Total: {0}";
-
-            // Pool Monitor 関連
-            internal const string PieceMonitor_PlayModeOnly = "Playモードに入ると、生成されたプールのリアルタイム状況が表示されます。";
-            internal const string PieceMonitor_ColActive = "Active";
-            internal const string PieceMonitor_ColWorst = "Worst";
-            internal const string PieceMonitor_ColCapacity = "Capacity";
-            internal const string PieceMonitor_ColMemory = "Total Memory";
-            internal const string PieceMonitor_ColName = "Pool Name";
-            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
-            internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
-            internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
 
         // ------------------------------------------------------------------------
@@ -109,7 +84,6 @@ namespace Omochaya.HiddenStory
             internal const string StatePinned = "[PINNED]";
             internal const string StateDead = "[DEAD]";
             internal const string OwnerNull = "[null]";
-            internal const string TypeUnknown = "Unknown";
         }
 #else
         // ------------------------------------------------------------------------
@@ -139,10 +113,6 @@ namespace Omochaya.HiddenStory
             internal const string MustWarmupInBlock = "Tasks created inside using(WarmupMode()){{}} must be warmed up within the block.";
             internal const string MustWarmupImmediately = "Tasks created inside using(WarmupMode()){{}} cannot be used for any purpose other than Warmup(). Please call Warmup() immediately : {0}";
             internal const string MustSpecifyTaskInWarmupMode = "Please specify a task created during Warmup mode.";
-            internal const string InvalidArguments = "Invalid arguments.";
-            internal const string CannotNormalizeEase = "Cannot normalize because the start and end points are too close.";
-            internal const string CannotStitchEase = "Cannot stitch easing functions with opposing slopes.";;
-            internal const string TimeCacheInjectionFailed = "[TimeCache] Failed to inject into the PlayerLoop.";
         }
 
         // ------------------------------------------------------------------------
@@ -150,19 +120,10 @@ namespace Omochaya.HiddenStory
         // ------------------------------------------------------------------------
         internal static class Warnings
         {
-            internal const string ExpandOnly = "Expands can only expand the pool. ({0} -> {1})";
-            internal const string ArrayExpanded = "Array is expanded: {0} -> {1}({2}) [{3}]";
             internal const string CannotCustomizeAfterStart = "Cannot customize after execution has started.";
             internal const string UnhandledResult = "Result was not received (unhandled): {0}";
             internal const string ResizingAllocatedPool = "Resizing an already allocated pool. If you want to specify the initial capacity, please call Warmup() inside using(WarmupMode()){{}} : {0}";
             internal const string IgnoredWarmupForAllocatedPool = "Ignored an attempt to call Warmup() on an already allocated pool : {0}";
-            internal const string PoolCapacityInitFailed = "Pool capacity initialization failed for {0}";
-            internal const string TimeRewoundDelayedStart = "Time has rewound, execution skipped (Delayed start via SetStart): {0}";
-            internal const string TimeRewoundA = "Time has rewound, execution skipped (A): {0}";
-            internal const string TimeRewoundB = "Time has rewound, execution skipped (B): {0}";
-            internal const string SkippedUnexecutedFrames = "Skipping unexecuted frames: {0}";
-            internal const string AdjustedUnexecutedFrames = ": {0}";
-            internal const string MovementDurationChanged = "Movement duration has changed.";
         }
 
         // ------------------------------------------------------------------------
@@ -170,7 +131,6 @@ namespace Omochaya.HiddenStory
         // ------------------------------------------------------------------------
         internal static class EditorUI
         {
-            // Task Monitor
             internal const string TaskMonitor_PlayModeOnly = "Tasks are only displayed during Play Mode.";
             internal const string TaskMonitor_MenuPingOwner = "Ping Owner";
             internal const string TaskMonitor_MenuForceFree = "Force Free Task";
@@ -182,17 +142,6 @@ namespace Omochaya.HiddenStory
             internal const string TaskMonitor_StatFixed = "Fixed: {0}";
             internal const string TaskMonitor_StatWait = "Wait: {0}";
             internal const string TaskMonitor_StatTotal = "Total: {0}";
-
-            // Pool Monitor
-            internal const string PieceMonitor_PlayModeOnly = "Real-time pool status will be displayed when entering Play Mode.";
-            internal const string PieceMonitor_ColActive = "Active";
-            internal const string PieceMonitor_ColWorst = "Worst";
-            internal const string PieceMonitor_ColCapacity = "Capacity";
-            internal const string PieceMonitor_ColMemory = "Total Memory";
-            internal const string PieceMonitor_ColName = "Pool Name";
-            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
-            internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
-            internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
 
         // ------------------------------------------------------------------------
@@ -204,7 +153,6 @@ namespace Omochaya.HiddenStory
             internal const string StatePinned = "[Pinned]";
             internal const string StateDead = "[Dead]";
             internal const string OwnerNull = "null";
-            internal const string TypeUnknown = "Unknown";
         }
 #endif
     }

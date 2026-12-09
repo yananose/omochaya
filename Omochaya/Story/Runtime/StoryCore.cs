@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="StoryTaskCcore.cs" company="Omochaya">
+// <copyright file="StoryCcore.cs" company="Omochaya">
 //   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
@@ -16,28 +16,29 @@ namespace Omochaya.HiddenStory
 {
     using System;
     using System.Runtime.CompilerServices;
+    using HiddenPiece;
 
     // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
     // builder
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public struct TaskMethodBuilder
+    public struct StoryMethodBuilder
     {
         // fields
         Story.Task task;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public static TaskMethodBuilder Create() => default;
+        public static StoryMethodBuilder Create() => default;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public void Start<S>(ref S s)
             where S : struct, IAsyncStateMachine
         {
-            if (TaskWarmupper.IsValid) { TaskWarmupper.Shared.Setup<S>(); }
-            else { this.task = TaskManager.Shared.Entry(StateMachine.Alloc(in s)); } // 遅延起動のため常にプールする
+            if (StoryWarmupper.IsValid) { StoryWarmupper.Shared.Setup<S>(); }
+            else { this.task = StoryManager.Shared.Entry(StateMachine.Alloc(in s)); } // 遅延起動のため常にプールする
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -46,11 +47,11 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly void SetResult() => TaskManager.Shared.SetResult();
+        public readonly void SetResult() => StoryManager.Shared.SetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly void SetException(Exception e) => TaskManager.Shared.SetException(e);
+        public readonly void SetException(Exception e) => StoryManager.Shared.SetException(e);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -58,7 +59,7 @@ namespace Omochaya.HiddenStory
         public readonly void AwaitOnCompleted<A, S>(ref A a, ref S s)
             where A : INotifyCompletion
             where S : IAsyncStateMachine
-            => Dev.ValidateAwaiter<A>();
+            => StoryDev.ValidateAwaiter<A>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -66,7 +67,7 @@ namespace Omochaya.HiddenStory
         public readonly void AwaitUnsafeOnCompleted<A, S>(ref A a, ref S s)
             where A : ICriticalNotifyCompletion
             where S : IAsyncStateMachine
-            => Dev.ValidateAwaiter<A>();
+            => StoryDev.ValidateAwaiter<A>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -75,22 +76,22 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public struct TaskMethodBuilder<R>
+    public struct StoryMethodBuilder<R>
     {
         // fields
         Story.Task<R> task;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public static TaskMethodBuilder<R> Create() => default;
+        public static StoryMethodBuilder<R> Create() => default;
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public void Start<S>(ref S s)
             where S : struct, IAsyncStateMachine
         {
-            if (TaskWarmupper.IsValid) { TaskWarmupper.Shared.Setup<S>(); }
-            else { this.task = TaskManager.Shared.Entry<R>(StateMachine.Alloc(in s)); } // 遅延起動のため常にプールする
+            if (StoryWarmupper.IsValid) { StoryWarmupper.Shared.Setup<S>(); }
+            else { this.task = StoryManager.Shared.Entry<R>(StateMachine.Alloc(in s)); } // 遅延起動のため常にプールする
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -99,11 +100,11 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly void SetResult(R result) => TaskManager.Shared.SetResult(result);
+        public readonly void SetResult(R result) => StoryManager.Shared.SetResult(result);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public readonly void SetException(Exception e) => TaskManager.Shared.SetException(e);
+        public readonly void SetException(Exception e) => StoryManager.Shared.SetException(e);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -111,7 +112,7 @@ namespace Omochaya.HiddenStory
         public readonly void AwaitOnCompleted<A, S>(ref A a, ref S s)
             where A : INotifyCompletion
             where S : IAsyncStateMachine
-            => Dev.ValidateAwaiter<A>();
+            => StoryDev.ValidateAwaiter<A>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -119,7 +120,7 @@ namespace Omochaya.HiddenStory
         public readonly void AwaitUnsafeOnCompleted<A, S>(ref A a, ref S s)
             where A : ICriticalNotifyCompletion
             where S : IAsyncStateMachine
-            => Dev.ValidateAwaiter<A>();
+            => StoryDev.ValidateAwaiter<A>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -229,7 +230,7 @@ namespace Omochaya.HiddenStory
             static Stock()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                Piece.DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -245,13 +246,13 @@ namespace Omochaya.HiddenStory
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.StateMachineStock<S>.Name;
+                public override string PieceName => StoryDev.StateMachineStock<S>.Name;
                 public override int TotalBytes => (Dev.Type<S>.Size + Unsafe.SizeOf<MonoNode<S>>()/* Nextのサイズ */) * Capacity;
 #endif
             }
         }
 
-        public // TaskWarmupper のため
+        public // StoryWarmupper のため
         static class Pool<S>
             where S : struct, IAsyncStateMachine
         {
@@ -260,7 +261,7 @@ namespace Omochaya.HiddenStory
             static Pool()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                Piece.DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -338,7 +339,7 @@ namespace Omochaya.HiddenStory
                 string INode.Name => Dev.Type<S>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.StateMachinePool<S>.Name;
+                public override string PieceName => StoryDev.StateMachinePool<S>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override int TotalBytes => (base.ItemSize + Unsafe.SizeOf<S>()) * Length;
@@ -370,13 +371,13 @@ namespace Omochaya.HiddenStory
         public bool IsCompleted
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => !TaskManager.Shared.IsNotCompleted(this.task);
+            get => !StoryManager.Shared.IsNotCompleted(this.task);
         }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void GetResult() => TaskManager.Shared.GetResult();
+        public void GetResult() => StoryManager.Shared.GetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -400,13 +401,13 @@ namespace Omochaya.HiddenStory
         public bool IsCompleted
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => !TaskManager.Shared.IsNotCompleted(this.task);
+            get => !StoryManager.Shared.IsNotCompleted(this.task);
         }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public R GetResult() => TaskManager.Shared.GetResult<R>();
+        public R GetResult() => StoryManager.Shared.GetResult<R>();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -433,7 +434,7 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                Dev.Assert(TaskManager.Shared.IsRunningValid);
+                Dev.Assert(StoryManager.Shared.IsRunningValid);
                 return true;
             }
         }
@@ -443,7 +444,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void GetResult()
         {
-            TaskManager.Shared.GetRunningInfo().Warmup(this.count);
+            StoryManager.Shared.GetRunningInfo().Warmup(this.count);
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -476,8 +477,8 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                Dev.Assert(TaskManager.Shared.IsRunningValid);
-                TaskManager.Shared.LastAwaitBandNo = this.bandNo;
+                Dev.Assert(StoryManager.Shared.IsRunningValid);
+                StoryManager.Shared.LastAwaitBandNo = this.bandNo;
                 return false;
             }
         }
@@ -485,7 +486,7 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void GetResult() => TaskManager.Shared.GetResult();
+        public void GetResult() => StoryManager.Shared.GetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -509,15 +510,15 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                Dev.Assert(TaskManager.Shared.IsRunningValid);
-                return TaskManager.Shared.CancelByAwait();
+                Dev.Assert(StoryManager.Shared.IsRunningValid);
+                return StoryManager.Shared.CancelByAwait();
             }
         }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void GetResult() => TaskManager.Shared.GetResult();
+        public void GetResult() => StoryManager.Shared.GetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -541,15 +542,15 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                Dev.Assert(TaskManager.Shared.IsRunningValid);
-                return TaskManager.Shared.BreakByAwait();
+                Dev.Assert(StoryManager.Shared.IsRunningValid);
+                return StoryManager.Shared.BreakByAwait();
             }
         }
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void GetResult() => TaskManager.Shared.GetResult();
+        public void GetResult() => StoryManager.Shared.GetResult();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -573,7 +574,7 @@ namespace Omochaya.HiddenStory
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                Dev.Assert(TaskManager.Shared.IsRunningValid);
+                Dev.Assert(StoryManager.Shared.IsRunningValid);
                 return true;
             }
         }
@@ -599,12 +600,12 @@ namespace Omochaya.HiddenStory
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly struct TaskEnumerator : IDisposable
+    public readonly struct StoryEnumerator : IDisposable
     {
         readonly Story.Task task;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal TaskEnumerator(Story.Task task)
+        internal StoryEnumerator(Story.Task task)
         {
             this.task = task;
         }
@@ -620,7 +621,7 @@ namespace Omochaya.HiddenStory
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool MoveNext() => TaskManager.Shared.MoveNext(this.task);
+        public bool MoveNext() => StoryManager.Shared.MoveNext(this.task);
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

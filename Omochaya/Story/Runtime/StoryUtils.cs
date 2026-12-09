@@ -30,7 +30,7 @@ namespace Omochaya
 
         /// <summary>Anchors the current task to a specific owner component to govern its lifecycle.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void At(Component owner) => TaskManager.Shared.RunningTaskSyncOwner(owner);
+        public static void At(Component owner) => StoryManager.Shared.RunningTaskSyncOwner(owner);
 
         /// <summary>Suspends the execution for the specified amount of seconds.</summary>
         /// <remarks>

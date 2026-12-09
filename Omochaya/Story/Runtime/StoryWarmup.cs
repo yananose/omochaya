@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="StoryTaskWarmup.cs" company="Omochaya">
+// <copyright file="StoryWarmup.cs" company="Omochaya">
 //   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
@@ -12,30 +12,31 @@
 namespace Omochaya
 {
     using System.Runtime.CompilerServices;
+    using HiddenPiece;
     using HiddenStory;
 
     public static partial class Story
     {
         /// <summary>Enters a disposable warmup scope to safely pre-allocate pool capacities for tasks initialized within the block.</summary>
-        public static TaskWarmupper WarmupMode() => new();
+        public static StoryWarmupper WarmupMode() => new();
 
         /// <summary>Configures and expands the capacity of the global task pools.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Warmup(int count) => TaskManager.Shared.Custom(DEFAULT_BAND_COUNT, count);
+        public static void Warmup(int count) => StoryManager.Shared.Custom(DEFAULT_BAND_COUNT, count);
 
         /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this task.</summary>
         public static void Warmup(this Task self, int count = 0)
         {
-            if (TaskWarmupper.IsValid)
+            if (StoryWarmupper.IsValid)
             {
-                Dev.RuntimeAssert(!self.IsValid, string.Format(Messages.Exceptions.CannotWarmupAllocatedPool, self));
-                TaskWarmupper.Shared.Warmup(count);
+                Dev.RuntimeAssert(!self.IsValid, string.Format(HiddenStory.Messages.Exceptions.CannotWarmupAllocatedPool, self));
+                StoryWarmupper.Shared.Warmup(count);
             }
             else
             {
                 ref var info = ref self.Info();
-                Dev.RuntimeAssert(info.IsValid, Messages.Exceptions.MustWarmupInBlock);
-                Dev.LogWarning(string.Format(Messages.Warnings.ResizingAllocatedPool, self));
+                Dev.RuntimeAssert(info.IsValid, HiddenStory.Messages.Exceptions.MustWarmupInBlock);
+                Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.ResizingAllocatedPool, self));
                 info.Warmup(count);
             }
         }
@@ -52,25 +53,26 @@ namespace Omochaya.HiddenStory
 {
     using System;
     using System.Runtime.CompilerServices;
+    using HiddenPiece;
 
     /// <summary>Don't touch! Only for system.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public class TaskWarmupper : IDisposable
+    public class StoryWarmupper : IDisposable
     {
         // statics
-        static TaskWarmupper shared;
+        static StoryWarmupper shared;
 #if UNITY_EDITOR
-        static TaskWarmupper() => Utils.DomainReloadResetter.Register(static () => shared = null);
+        static StoryWarmupper() => Piece.DomainReloadResetter.Register(static () => shared = null);
 #endif
-        internal static TaskWarmupper Shared => shared;
+        internal static StoryWarmupper Shared => shared;
         internal static bool IsValid => shared != null;
         // fields
         Piece.PoolCore pool;
         Type type;
-        internal TaskWarmupper Parent;
+        internal StoryWarmupper Parent;
 
         // constructs
-        internal TaskWarmupper()
+        internal StoryWarmupper()
         {
             Parent = shared;
             shared = this;
@@ -80,7 +82,7 @@ namespace Omochaya.HiddenStory
 
         void IDisposable.Dispose()
         {
-            Dev.Assert(this == shared, "先に削除すべき TaskWarmupper があります");
+            Dev.Assert(this == shared, "先に削除すべき StoryWarmupper があります");
             shared = this.Parent;
         }
 

@@ -17,6 +17,7 @@ namespace Omochaya
     using System;
     using System.Runtime.CompilerServices;
     using UnityEngine;
+    using HiddenPiece;
     using HiddenStory;
 
     /*
@@ -28,7 +29,7 @@ namespace Omochaya
 
     【前提】
     ・Story.Update() を毎フレーム実行すること。
-    ・自動タスクは毎フレーム TaskManager.Update でステートマシンが MoveNext される。順番は後で登録された（自動タスクになった）ものほど先に実行される。
+    ・自動タスクは毎フレーム StoryManager.Update でステートマシンが MoveNext される。順番は後で登録された（自動タスクになった）ものほど先に実行される。
     ・手動タスクは任意のタイミングで MoveNext や foreach 等で実行する。
     ・タスクAがタスクBをawaitするとタスクAの代わりにタスクBが実行されるようになる。タスクBが終了するとタスクAが実行されるようになる。
 
@@ -54,13 +55,13 @@ namespace Omochaya
     ・Story.Task で他の非同期タスクを await することはできない。await できるのは Story.Task, Story.Yield系、Story.Cancel、Story.Break、Story.WarmupByAwait、Story.Void のみ。
     ・await されたタスク及び Start したタスクを await することはできない。 待つ場合は while (task.IsValid) { await Story.Yield; } すること。なお、結果を受け取ることはできない。
     ・await が終了したタスクから結果を受け取ることはできない。
-    ・高速化のため、可能であれば owner に指定するコンポーネントは ITaskOwner インターフェイスを実装すること。Story.TaskBehaviour を継承してもよい。
+    ・高速化のため、可能であれば owner に指定するコンポーネントは Story.IOwner インターフェイスを実装すること。Story.Behaviour を継承してもよい。
     ・Story.Task がキャンセル（Task.Stop 実行 / foreach 中の break / owner 等消失による削除）された場合は finally ブロックを実行する。
     ・キャンセル発生以降は owner に指定したコンポーネントを参照してはならない。
     ・キャンセル発生以降は owner を無視するので await する場合は使用者が責任を持って解放すること。
-    ・キャンセル発生以降は、await task や task.MoveNext することはできない。する場合は Story.Uncanceled() でキャンセル状態を解除すること。
+    ・キャンセル発生以降は、await task や task.MoveNext することはできない。する場合は Story.Uncancel() でキャンセル状態を解除すること。
     ・子がキャンセルされても親はキャンセルされずに続きの処理を再開する。その際、親が受け取る結果は default となる。await の直後であれば Story.HasValidResult == false でキャンセルされたかどうか検知できる。
-    ・Story.Uncanceled() でキャンセル状態を解除している場合は Story.HasValidResult == true となるので、親へキャンセルを伝える場合は await Story.Cancel すること。
+    ・Story.Uncancel() でキャンセル状態を解除している場合は Story.HasValidResult == true となるので、親へキャンセルを伝える場合は await Story.Cancel すること。
 
     */
     public static partial class Story
@@ -85,63 +86,63 @@ namespace Omochaya
         public static CancelMode DefaultCancelMode
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => TaskManager.Shared.DefaultCancelMode;
+            get => StoryManager.Shared.DefaultCancelMode;
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set => TaskManager.Shared.DefaultCancelMode = value;
+            set => StoryManager.Shared.DefaultCancelMode = value;
         }
 
         /// <summary>Gets or sets the cancellation behavior specifically for the currently executing task.</summary>
         public static CancelMode TaskCancelMode
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => TaskManager.Shared.TaskCancelMode;
+            get => StoryManager.Shared.TaskCancelMode;
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set => TaskManager.Shared.TaskCancelMode = value;
+            set => StoryManager.Shared.TaskCancelMode = value;
         }
 
         /// <summary>Gets a value indicating whether the currently executing task has been canceled.</summary>
         public static bool IsCanceled
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => TaskManager.Shared.GetRunningInfo().ShouldCancel;
+            get => StoryManager.Shared.GetRunningInfo().ShouldCancel;
         }
 
         /// <summary></summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Uncanceled() => TaskManager.Shared.GetRunningInfo().Uncancel();
+        public static void Uncancel() => StoryManager.Shared.GetRunningInfo().Uncancel();
 
         /// <summary>The default number of execution bands (Auto, Late, and Fixed) allocated for the task manager.</summary>
         public const int DEFAULT_BAND_COUNT = 3;
 
         /// <summary>The default initial capacity allocated for task pools and execution band arrays.</summary>
-        public const int DEFAULT_TASK_COUNT = 1024;
+        public const int DEFAULT_CAPACITY = 1024;
 
         /// <summary>Configures and expands the capacity of the global task execution bands and pools.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Custom(
             int bandCount = DEFAULT_BAND_COUNT,
-            int taskCount = DEFAULT_TASK_COUNT,
+            int taskCount = DEFAULT_CAPACITY,
             Story.CancelMode defaultCancelMode = Story.CancelMode.Safe)
         {
             DefaultCancelMode = defaultCancelMode;
-            TaskManager.Shared.Custom(bandCount, taskCount);
+            StoryManager.Shared.Custom(bandCount, taskCount);
         }
 
         /// <summary>Drives the global task manager loop forward, executing all registered automated tasks for the current frame.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Update() => TaskManager.Shared.Update();
+        public static void Update() => StoryManager.Shared.Update();
 
         /// <summary>Drives the late task manager loop forward, executing all registered automated late tasks.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void LateUpdate() => TaskManager.Shared.BandUpdate(1);
+        public static void LateUpdate() => StoryManager.Shared.BandUpdate(1);
 
         /// <summary>Drives the fixed task manager loop forward, executing all registered automated fixed tasks.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void FixedUpdate() => TaskManager.Shared.BandUpdate(2);
+        public static void FixedUpdate() => StoryManager.Shared.BandUpdate(2);
 
         /// <summary>Drives a specific execution band loop forward based on the provided band index.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void BandUpdate(int bandNo) => TaskManager.Shared.BandUpdate(bandNo);
+        public static void BandUpdate(int bandNo) => StoryManager.Shared.BandUpdate(bandNo);
 
         /// <summary>A globally accessible token to await a single-frame yield.</summary>
         public static AwaitYield Yield => new(0);
@@ -153,7 +154,7 @@ namespace Omochaya
         public static AwaitYield YieldFixed => new(2);
 
         /// <summary>A globally accessible token to await a same-frame yield.</summary>
-        public static AwaitYield YieldSame => new(TaskManager.SAME_BAND);
+        public static AwaitYield YieldSame => new(StoryManager.SAME_BAND);
 
         /// <summary>Creates a custom yield token bound to a specific execution band index.</summary>
         public static AwaitYield YieldNo(int bandNo) => new(bandNo);
@@ -175,23 +176,23 @@ namespace Omochaya
         public static Component RunningOwner
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => TaskManager.Shared.GetRunningInfo().Owner;
+            get => StoryManager.Shared.GetRunningInfo().Owner;
         }
 
         /// <summary>Determines whether the last awaited task completed successfully and returned a valid result.</summary>
         /// 値が保証されるのは、await task の直後、または MoveNext() / Start() が false（終了）を返した直後のみ。
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool HasValidResult() => TaskManager.Shared.HasValidResult;
+        public static bool HasValidResult() => StoryManager.Shared.HasValidResult;
 
         /// <summary>Determines whether the specified exception indicates a task cancellation.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool IsCanceledException(Exception e) => TaskManager.Shared.IsCanceledException(e);
+        public static bool IsCanceledException(Exception e) => StoryManager.Shared.IsCanceledException(e);
 
         // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
         // タスク（ハンドラ）
 
         /// <summary>Represents a zero-allocation asynchronous task handle.</summary>
-        [AsyncMethodBuilder(typeof(TaskMethodBuilder))]
+        [AsyncMethodBuilder(typeof(StoryMethodBuilder))]
         public readonly struct Task : IEquatable<Task>
         {
             // fields
@@ -234,14 +235,14 @@ namespace Omochaya
 
             /// <summary>Registers the task to the automation loop using its pre-assigned owner component.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public bool Start() => TaskManager.Shared.Boot(this);
+            public bool Start() => StoryManager.Shared.Boot(this);
 
             /// <summary>Explicitly releases and cancels the task, recycling its resources.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Stop()
             {
                 if (IsEmpty) { return; }
-                TaskManager.Shared.Free(this);
+                StoryManager.Shared.Free(this);
             }
 
             /// <summary></summary>
@@ -249,8 +250,8 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task By(Task caller)
             {
-                if (IsValid) { TaskManager.Shared.UnsafeBy(this.Id.Index, caller); }
-                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                if (IsValid) { StoryManager.Shared.UnsafeBy(this.Id.Index, caller); }
+                else if (!StoryWarmupper.IsValid) { Dev.LogError(HiddenStory.Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
 
@@ -263,8 +264,8 @@ namespace Omochaya
             // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する。合わせて起動タスクを解除する。基本的にStartやawaitの直前に実行する
             public Task At(Component owner)
             {
-                if (IsValid) { TaskManager.Shared.UnsafeAt(this.Id.Index, owner); }
-                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                if (IsValid) { StoryManager.Shared.UnsafeAt(this.Id.Index, owner); }
+                else if (!StoryWarmupper.IsValid) { Dev.LogError(HiddenStory.Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
 
@@ -273,8 +274,8 @@ namespace Omochaya
             // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する
             public Task SetOwner(Component owner)
             {
-                if (IsValid) { TaskManager.Shared.UnsafeSyncOwner(this.Id.Index, owner); }
-                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                if (IsValid) { StoryManager.Shared.UnsafeSyncOwner(this.Id.Index, owner); }
+                else if (!StoryWarmupper.IsValid) { Dev.LogError(HiddenStory.Messages.Exceptions.CannotOperateInvalidTask); }
                 return this;
             }
 
@@ -283,13 +284,13 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep()
             {
-                if (IsValid) { TaskManager.Shared.UnsafeKeep(this.Id.Index); }
-                else if (!TaskWarmupper.IsValid) { Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask); }
+                if (IsValid) { StoryManager.Shared.UnsafeKeep(this.Id.Index); }
+                else if (!StoryWarmupper.IsValid) { Dev.LogError(HiddenStory.Messages.Exceptions.CannotOperateInvalidTask); }
             }
 
             /// <summary>Drives the task state machine forward manually by one step.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public bool MoveNext() => TaskManager.Shared.MoveNext(this);
+            public bool MoveNext() => StoryManager.Shared.MoveNext(this);
 
             /// <summary>Determines whether this task matches the specified task.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -323,11 +324,11 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public TaskEnumerator GetEnumerator() => new(this);
+            public StoryEnumerator GetEnumerator() => new(this);
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             /// <summary>Returns a string that represents the current task status and identification.</summary>
-            public override string ToString() => Dev.ToString(this);
+            public override string ToString() => StoryDev.ToString(this);
 #endif
         }
 
@@ -335,7 +336,7 @@ namespace Omochaya
         // タスク（ハンドラ）：戻り値あり版
 
         /// <summary>Represents a zero-allocation asynchronous task handle that yields a result of type <typeparamref name="R"/>.</summary>
-        [AsyncMethodBuilder(typeof(TaskMethodBuilder<>))]
+        [AsyncMethodBuilder(typeof(StoryMethodBuilder<>))]
         public readonly struct Task<R> : IEquatable<Task<R>>
         {
             // fields
@@ -460,7 +461,7 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public TaskEnumerator GetEnumerator() => this.rawTask.GetEnumerator();
+            public StoryEnumerator GetEnumerator() => this.rawTask.GetEnumerator();
 
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
             /// <summary>Returns a string that represents the current task status and identification.</summary>
@@ -472,7 +473,7 @@ namespace Omochaya
         // 偽装nullチェック回避と一時停止対応用
 
         /// <summary>Defines a owner object that governs the lifecycle and destruction state of associated tasks.</summary>
-        public interface ITaskOwner
+        public interface IOwner
         {
             /// <summary>Gets or sets a value indicating whether the owner object has been destroyed.</summary>
             bool IsDestroyed { get; set; }
@@ -480,8 +481,8 @@ namespace Omochaya
             bool IsPaused { get; }
         }
 
-        /// <summary>A base MonoBehaviour that implements ITaskOwner to manage tasks bound to its lifecycle.</summary>
-        public class TaskBehaviour : MonoBehaviour, ITaskOwner // 実装漏れ回避用
+        /// <summary>A base MonoBehaviour that implements Story.IOwner to manage tasks bound to its lifecycle.</summary>
+        public class Behaviour : MonoBehaviour, IOwner // 実装漏れ回避用
         {
             /// <summary>Invoked when the component is destroyed, allowing derived classes to perform custom cleanup.</summary>
             protected virtual void OnDestroyed() {}
@@ -526,20 +527,20 @@ namespace Omochaya
         /// <summary>Gets a reference to the custom extra metadata structure bound to the currently executing task.</summary>
         public static ref E GetExtra<E>()
         {
-            Dev.RuntimeAssert(TaskManager.Shared.IsRunningValid);
-            return ref TaskManager.Shared.GetRunningInfo2().GetExtra<E>();
+            Dev.RuntimeAssert(StoryManager.Shared.IsRunningValid);
+            return ref StoryManager.Shared.GetRunningInfo2().GetExtra<E>();
         }
 
         /// <summary>Gets a reference to the custom extra metadata structure bound to this specific task handle.</summary>
-        public static ref E GetExtra<E>(this Story.Task self)
+        public static ref E GetExtra<E>(this Task self)
         {
             ref var info2 = ref self.Info2();
-            Dev.RuntimeAssert(info2.IsValid, Messages.Exceptions.InvalidExtraOperation);
+            Dev.RuntimeAssert(info2.IsValid, HiddenStory.Messages.Exceptions.InvalidExtraOperation);
             return ref info2.GetExtra<E>();
         }
 
         /// <summary>Assigns a custom extra metadata structure directly to the specified task handle.</summary>
-        public static void SetExtra<E>(this Story.Task self, in E extra)
+        public static void SetExtra<E>(this Task self, in E extra)
         {
             self.GetExtra<E>() = extra;
         }
@@ -557,6 +558,7 @@ namespace Omochaya.HiddenStory
     using System.Runtime.InteropServices;
     using System.Text;
     using UnityEngine;
+    using HiddenPiece;
 
     static partial class Extensions
     {
@@ -592,7 +594,7 @@ namespace Omochaya.HiddenStory
         static TaskInfo()
         {
             Dev.Assert(Unsafe.SizeOf<TaskInfo>() == 32);
-            Invalid.Offset = TaskManager.INVALID_OFFSET;
+            Invalid.Offset = StoryManager.INVALID_OFFSET;
         }
 
         // inner classes
@@ -723,7 +725,7 @@ namespace Omochaya.HiddenStory
         public readonly bool IsTop
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => this.Offset != TaskManager.INVALID_OFFSET;
+            get => this.Offset != StoryManager.INVALID_OFFSET;
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -736,7 +738,7 @@ namespace Omochaya.HiddenStory
                 // 最頻出の「キャンセルもキープもされていない」ケースを1回のビット演算で通過させる
                 if ((this.flags & (Flags.WillCancel | Flags.IsPinned)) != 0) { return WillCancel; }
                 if (this.owner is null) { return false; } // オーナーが設定されてなければキャンセル扱いしない
-                if (IsFastOwner) { return ((Story.ITaskOwner)this.owner).IsDestroyed; }
+                if (IsFastOwner) { return ((Story.IOwner)this.owner).IsDestroyed; }
                 return this.owner == null; // 偽装nullチェック
             }
         }
@@ -749,7 +751,7 @@ namespace Omochaya.HiddenStory
             get
             {
                 if (IsPinned) { return true; } // キープされていたらオーナーは無視
-                if (IsFastOwner) { return !((Story.ITaskOwner)this.owner).IsDestroyed; }
+                if (IsFastOwner) { return !((Story.IOwner)this.owner).IsDestroyed; }
                 return this.owner != null; // 偽装nullチェック（オーナーが設定されていなければならない）
             }
         }
@@ -763,7 +765,7 @@ namespace Omochaya.HiddenStory
             {
                 if (IsFastOwner)
                 {
-                    var owner = (Story.ITaskOwner)this.owner;
+                    var owner = (Story.IOwner)this.owner;
                     return !owner.IsDestroyed && owner.IsPaused;
                 }
                 return false;
@@ -775,7 +777,7 @@ namespace Omochaya.HiddenStory
         public readonly bool UnsafeIsPaused // ShouldCancel == false が確定している前提の高速版
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => IsFastOwner && ((Story.ITaskOwner)this.owner).IsPaused;
+            get => IsFastOwner && ((Story.IOwner)this.owner).IsPaused;
         }
 
         // methods
@@ -798,7 +800,7 @@ namespace Omochaya.HiddenStory
         public void SetOwner(Component owner)
         {
             this.owner = owner;
-            IsFastOwner = owner is Story.ITaskOwner;
+            IsFastOwner = owner is Story.IOwner;
             IsPinned = false; // ピン留めを外してオーナー依存に戻す
         }
 
@@ -818,7 +820,7 @@ namespace Omochaya.HiddenStory
         public void Free()
         {
             this.stateMachine.Free();
-            this.stateMachine = default; // TaskManager からしか呼ばれないので不要だけど、一応 stateMachine の多重解放を予防（null参照で止める）
+            this.stateMachine = default; // StoryManager からしか呼ばれないので不要だけど、一応 stateMachine の多重解放を予防（null参照で止める）
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -916,7 +918,7 @@ namespace Omochaya.HiddenStory
             this.IsValid = true;
             this.Next = this.Prev = index;
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            if (Omochaya.HiddenStory.Dev.EnableTaskTracking)
+            if (StoryDev.EnableTaskTracking)
             {
                 var st = new System.Diagnostics.StackTrace(3, true);
                 var sb = new System.Text.StringBuilder(2048);

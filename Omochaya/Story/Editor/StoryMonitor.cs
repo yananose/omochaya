@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="StoryTaskMonitor.cs" company="Omochaya">
+// <copyright file="StoryMonitor.cs" company="Omochaya">
 //   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
@@ -8,7 +8,7 @@
 //   the live status and execution order of automated and manual tasks during runtime.
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
-#if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR
+#if UNITY_EDITOR
 
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
@@ -22,13 +22,99 @@ namespace Omochaya.HiddenStory
     using UnityEngine.UIElements;
     using UnityEngine.UIElements.Experimental;
 
-    class TaskMonitorForDebug : EditorWindow
+#if STORY_NO_DEBUG
+
+    internal static class DevForEditor
     {
-        /// <summary>Opens or focuses the custom Omochaya Task Monitor diagnostic editor window.</summary>
-        [MenuItem("Window/Omochaya/Task Monitor")]
+        internal static class StoryMonitorAPI
+        {
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void ExtractCreationTrace(ref string trace, Story.Task task) {}
+
+            [System.Diagnostics.Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
+        }
+    }
+
+#else // (STORY_NO_DEBUG) == false
+
+    internal static class DevForEditor
+    {
+        internal static class StoryMonitorAPI
+        {
+            internal static void FetchAutoCount(ref int count) => count = StoryManager.Shared.TopCountForDebug(0);
+
+            internal static void FetchManualCount(ref int count) => count = StoryManager.Shared.TopCountForDebug();
+
+            internal static void FetchLateCount(ref int count) => count = StoryManager.Shared.TopCountForDebug(1);
+
+            internal static void FetchFixedCount(ref int count) => count = StoryManager.Shared.TopCountForDebug(2);
+
+            internal static void ExtractOwner(ref Component owner, Story.Task task) => owner = task.Info().Owner;
+
+            internal static void GetOrder(ref long offset, Story.Task task) => offset = task.Info2().SortKeyForDebug;
+
+            internal static void ExtractCreationTrace(ref string trace, Story.Task task) => trace = task.Info2().CreationTraceForDebug;
+
+            internal static void GetTaskList(List<Story.Task> outTasks)
+            {
+                var self = StoryManager.Shared;
+                outTasks.Clear();
+                for (var i=0; i<self.TopCountForDebug(); ++i)
+                {
+                    var index = self.TopIndexForDebug(i);
+                    TaskListAdd(outTasks, index);
+                }
+                var bandCount = self.BandCountForDebug();
+                for (var j=0; j<bandCount; ++j)
+                {
+                    var topCount = self.TopCountForDebug(j);
+                    for (var i=0; i<topCount; ++i)
+                    {
+                        var index = self.TopIndexForDebug(j, i);
+                        TaskListAdd(outTasks, index);
+                    }
+                }
+            }
+            static void TaskListAdd(List<Story.Task> outTasks, int index)
+            {
+                if (index < 0) { return; }
+                var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+                ref var info = ref pool.UnsafeGet(index);
+                var sortKey = ((long)info.Offset + 1) << 32;
+StoryDev.LoopBreak.Init();
+                do
+                {
+StoryDev.LoopBreak.Check(index.ToString());
+                    ref var info2 = ref pool.UnsafeGet2(index);
+                    info2.SortKeyForDebug = sortKey--;
+                    outTasks.Add(Story.Task.UnsafeCreate(index));
+                    index = info2.Next;
+                    info = ref pool.UnsafeGet(index);
+                } while (!info.IsTop);
+            }
+        }
+    }
+
+#endif // STORY_NO_DEBUG
+
+    class StoryMonitorForDebug : EditorWindow
+    {
+        /// <summary>Opens or focuses the custom Omochaya Story Monitor diagnostic editor window.</summary>
+        [MenuItem("Window/Omochaya/Story Monitor")]
         public static void ShowWindow()
         {
-            var window = GetWindow<TaskMonitorForDebug>("Task Monitor");
+            var window = GetWindow<StoryMonitorForDebug>("Story Monitor");
             window.minSize = new Vector2(400, 300);
         }
 
@@ -62,7 +148,7 @@ namespace Omochaya.HiddenStory
         static void RestoreTrackingState()
         {
             // エディタに保存された設定を読み込み、ランタイム側の高速な static bool に同期する
-            Dev.EnableTaskTracking = EditorPrefs.GetBool(TRACKING_PREF_KEY, false);
+            StoryDev.EnableTaskTracking = EditorPrefs.GetBool(TRACKING_PREF_KEY, false);
         }
 
         void OnEnable()
@@ -106,11 +192,11 @@ namespace Omochaya.HiddenStory
             toolbar.Add(toggleAuto);
 
             // ★ スタックトレース追跡用のトグルを追加
-            var toggleTracking = new ToolbarToggle { text = "Enable Tracking", value = Dev.EnableTaskTracking };
+            var toggleTracking = new ToolbarToggle { text = "Enable Tracking", value = StoryDev.EnableTaskTracking };
             toggleTracking.RegisterValueChangedCallback(evt => 
             {
                 // ランタイム用のフラグを更新
-                Dev.EnableTaskTracking = evt.newValue;
+                StoryDev.EnableTaskTracking = evt.newValue;
                 // エディタ側に状態を保存（次回以降のプレイモードや再起動で復元される）
                 EditorPrefs.SetBool(TRACKING_PREF_KEY, evt.newValue);
             });
@@ -228,7 +314,7 @@ namespace Omochaya.HiddenStory
                     menu.AddItem(new GUIContent(Messages.EditorUI.TaskMonitor_MenuPingOwner), false, () =>
                     {
                         Component owner = null;
-                        DevForEditor.TaskMonitorAPI.ExtractOwner(ref owner, task);
+                        DevForEditor.StoryMonitorAPI.ExtractOwner(ref owner, task);
                         if (owner != null) EditorGUIUtility.PingObject(owner);
                     });
 
@@ -316,7 +402,7 @@ namespace Omochaya.HiddenStory
                 foreach (var item in selection)
                 {
                     var task = (Story.Task)item;
-                    DevForEditor.TaskMonitorAPI.ExtractCreationTrace(ref currentRawTrace, task);
+                    DevForEditor.StoryMonitorAPI.ExtractCreationTrace(ref currentRawTrace, task);
 
                     if (string.IsNullOrEmpty(currentRawTrace))
                     {
@@ -389,11 +475,11 @@ namespace Omochaya.HiddenStory
             var manualCount = 0;
             var lateCount = 0;
             var fixedCount = 0;
-            DevForEditor.TaskMonitorAPI.FetchAutoCount(ref autoCount);
-            DevForEditor.TaskMonitorAPI.FetchManualCount(ref manualCount);
-            DevForEditor.TaskMonitorAPI.FetchLateCount(ref lateCount);
-            DevForEditor.TaskMonitorAPI.FetchFixedCount(ref fixedCount);
-            DevForEditor.TaskMonitorAPI.GetTaskList(this.allTasks);
+            DevForEditor.StoryMonitorAPI.FetchAutoCount(ref autoCount);
+            DevForEditor.StoryMonitorAPI.FetchManualCount(ref manualCount);
+            DevForEditor.StoryMonitorAPI.FetchLateCount(ref lateCount);
+            DevForEditor.StoryMonitorAPI.FetchFixedCount(ref fixedCount);
+            DevForEditor.StoryMonitorAPI.GetTaskList(this.allTasks);
 
             var waitCount = this.allTasks.Count - (autoCount + manualCount + lateCount + fixedCount);
 
@@ -424,8 +510,8 @@ namespace Omochaya.HiddenStory
                 var result = 0;
                 var offsetA = 0L;
                 var offsetB = 0L;
-                DevForEditor.TaskMonitorAPI.GetOrder(ref offsetA, a);
-                DevForEditor.TaskMonitorAPI.GetOrder(ref offsetB, b);
+                DevForEditor.StoryMonitorAPI.GetOrder(ref offsetA, a);
+                DevForEditor.StoryMonitorAPI.GetOrder(ref offsetB, b);
                 result = offsetA.CompareTo(offsetB);
                 return this.sortAscending ? result : -result;
             });

@@ -60,7 +60,7 @@ Storyは単なる非同期ライブラリではなく、シーケンス制御に
 * **Tween アニメーション:** タスクシステムに統合されたTween機能。TransformやUIコンポーネントの移動・回転・フェードなどを、直感的なメソッドチェーンで記述できます。
 
 ### 4. デバッグツール標準搭載
-リアルタイムにタスクの実行状態を可視化する「Task Monitor」、プール・ストックの使用状況とメモリを追跡する「Piece Monitor」の2つの専用EditorWindowを完備しています。Task Monitorではコールスタック表示やコードジャンプ機能もサポートしています。
+リアルタイムにタスクの実行状態を可視化する「Story Monitor」、プール・ストックの使用状況とメモリを追跡する「Piece Monitor」の2つの専用EditorWindowを完備しています。Task Monitorではコールスタック表示やコードジャンプ機能もサポートしています。
 
 ---
 
@@ -264,8 +264,8 @@ async Story.Task LightweightDontThrowTask()
 }
 ```
 
-### `finally` ブロック等でキャンセル後に非同期処理を行う場合 (`Story.Uncanceled`)
-キャンセルが発生した状態のタスクからは、安全のため新たな `await task` や `task.MoveNext()` は実行できません。キャンセル後の `finally` 内でフェードアウト待機などの非同期クリーンアップを行いたい場合は、明示的に **`Story.Uncanceled()`** を呼び出してください。
+### `finally` ブロック等でキャンセル後に非同期処理を行う場合 (`Story.Uncancel`)
+キャンセルが発生した状態のタスクからは、安全のため新たな `await task` や `task.MoveNext()` は実行できません。キャンセル後の `finally` 内でフェードアウト待機などの非同期クリーンアップを行いたい場合は、明示的に **`Story.Uncancel()`** を呼び出してください。
 
 ```csharp
 async Story.Task AsyncCleanupTask()
@@ -277,25 +277,25 @@ async Story.Task AsyncCleanupTask()
     finally
     {
         // キャンセル状態とオーナー依存を解除（以降はオーナーが消滅していてもタスクが継続します）
-        Story.Uncanceled();
+        Story.Uncancel();
         await Story.WaitFrame(5); // 非同期の後始末が可能になる（必ず有限時間で終了させてください）
     }
 }
 ```
-> **Note:** `Story.Uncanceled()` を呼んでそのままメソッドを完了すると「キャンセルから復帰して完遂した」とみなされ、親の `Story.HasValidResult()` は `true` になります。後始末のあとに親へキャンセル（`false`）として伝えたい場合は、`finally` の最後（または `catch` 内）で `await Story.Cancel;`（または `Break`）を呼んでください。
+> **Note:** `Story.Uncancel()` を呼んでそのままメソッドを完了すると「キャンセルから復帰して完遂した」とみなされ、親の `Story.HasValidResult()` は `true` になります。後始末のあとに親へキャンセル（`false`）として伝えたい場合は、`finally` の最後（または `catch` 内）で `await Story.Cancel;`（または `Break`）を呼んでください。
 
 ---
 
-## ⚡ パフォーマンスチューニング (`ITaskOwner` / `TaskBehaviour`)
+## ⚡ パフォーマンスチューニング (`Story.IOwner` / `Story.Behaviour`)
 
-標準の `MonoBehaviour` をオーナーにしても動作しますが、数千のタスクを回す際のUnityオブジェクト偽装nullチェックのオーバーヘッドを削りたい場合や、非アクティブ時の一時停止機能を使いたい場合は、`Story.TaskBehaviour` を継承（または `ITaskOwner` を実装）してください。
+標準の `MonoBehaviour` をオーナーにしても動作しますが、数千のタスクを回す際のUnityオブジェクト偽装nullチェックのオーバーヘッドを削りたい場合や、非アクティブ時の一時停止機能を使いたい場合は、`Story.Behaviour` を継承（または `Story.IOwner` を実装）してください。
 
 ```csharp
-public class HeavyActor : Story.TaskBehaviour
+public class HeavyActor : Story.Behaviour
 {
     void Start() { HeavySequence().Start(this); }
 
-    // ⚠️ TaskBehaviour を継承する場合、OnEnable / OnDisable / OnDestroy の代わりに
+    // ⚠️ Story.Behaviour を継承する場合、OnEnable / OnDisable / OnDestroy の代わりに
     // OnEnabled / OnDisabled / OnDestroyed をオーバーライドしてください（または base メソッドを呼んでください）。
     protected override void OnDestroyed()
     {
@@ -318,7 +318,7 @@ public class HeavyActor : Story.TaskBehaviour
 ## 🎬 Tween Animations
 
 Omochaya Storyは、タスクシステムに統合されたTween（アニメーション）機能を提供しています。
-対象コンポーネントの拡張メソッドとして実装されており、対象コンポーネント（同一GameObject上に `ITaskOwner` があればそちら）が自動的にタスクのオーナーとして設定されます。
+対象コンポーネントの拡張メソッドとして実装されており、対象コンポーネント（同一GameObject上に `Story.IOwner` があればそちら）が自動的にタスクのオーナーとして設定されます。
 
 ### 基本的な使い方 (`To` / `By` / `Set`, `Interval` / `Speed`)
 

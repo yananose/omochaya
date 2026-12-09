@@ -13,7 +13,7 @@ namespace Omochaya
     using UnityEngine.UI;
     using TMPro;
     using System.Runtime.CompilerServices;
-    using Omochaya.HiddenStory;
+    using HiddenStoryTween;
 
     // #if UNITY_EDITOR
     //     static class StorySample

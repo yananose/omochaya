@@ -11,9 +11,9 @@ namespace Omochaya
 {
     using System.Runtime.CompilerServices;
     using UnityEngine;
-    using HiddenStory;
+    using HiddenPiece;
 
-    public static partial class Story
+    public static partial class StoryTween
     {
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -233,7 +233,7 @@ namespace Omochaya
                     this.length = prev.Calc(1f) - this.start;
                     if (Mathf.Approximately(this.length, 0f))
                     {
-                        Dev.LogError(Messages.Exceptions.CannotNormalizeEase);
+                        Dev.LogError(HiddenStoryTween.Messages.Exceptions.CannotNormalizeEase);
                         this.length = this.length < 0f ? -float.Epsilon : float.Epsilon;
                     }
                 }
@@ -314,7 +314,7 @@ namespace Omochaya
                     var a = q * seam;
                     var b = p - p * seam + q * seam;
                     if (!Mathf.Approximately(b, 0f)) { return a / b; }
-                    Dev.LogError(Messages.Exceptions.CannotStitchEase);
+                    Dev.LogError(HiddenStoryTween.Messages.Exceptions.CannotStitchEase);
                     return seam;
                 }
             }

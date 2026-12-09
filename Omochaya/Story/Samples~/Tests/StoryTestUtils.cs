@@ -16,7 +16,7 @@ namespace OmochayaTests
     public abstract class StoryTestBase
     {
         protected GameObject ownerObj;
-        protected Story.TaskBehaviour owner;
+        protected Story.Behaviour owner;
 
         [SetUp]
         public virtual void Setup()
@@ -25,7 +25,7 @@ namespace OmochayaTests
             Utils.GCAlloc = 0;
 
             this.ownerObj = new GameObject("StoryTestOwner");
-            this.owner = this.ownerObj.AddComponent<Story.TaskBehaviour>();
+            this.owner = this.ownerObj.AddComponent<Story.Behaviour>();
         }
 
         [UnityTearDown]
@@ -37,7 +37,7 @@ namespace OmochayaTests
                 this.ownerObj = null;
                 this.owner = null;
             }
-            TaskManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Safe;
+            StoryManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Safe;
 
             // compaction を処理させて次のテストへ影響させない
             yield return null;

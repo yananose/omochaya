@@ -39,7 +39,7 @@ namespace OmochayaTests
             public void SetCurrent(Rect current) => this.box.Value = current;
         }
 
-        readonly struct SkipTimeSource : Story.ITimeSource
+        readonly struct SkipTimeSource : StoryTween.ITimeSource
         {
             public double TimeAsDouble => 0.0;
             public double DeltaTime => 0.016;
@@ -612,7 +612,7 @@ namespace OmochayaTests
         public IEnumerator Tween_awaitにより連続待機してもStockが再利用され定常アロケーションが発生しないこと()
         {
             var isCompleted = false;
-            var tb = this.testObj.AddComponent<Story.TaskBehaviour>();
+            var tb = this.testObj.AddComponent<Story.Behaviour>();
 
             // i=0 の初回生成は Start() 時（Update外）に行われ、完了後に返却された Stock ノードを
             // i=1, 2 の Update 内動的生成で再利用するため GCAlloc == 0 になること

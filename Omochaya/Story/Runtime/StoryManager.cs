@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="StoryTaskManager.cs" company="Omochaya">
+// <copyright file="StoryManager.cs" company="Omochaya">
 //   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
@@ -17,6 +17,7 @@ namespace Omochaya.HiddenStory
     using System;
     using System.Runtime.CompilerServices;
     using UnityEngine;
+    using HiddenPiece;
 
 /*
 
@@ -36,7 +37,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         ・タスクを再開（InvokeCore）せず、そのまま解放（UnsafeFreeCore）して即削除する。
     ・CancelMode.Safe の場合
         ・まだ一度も実行されていない（!IsStarted）場合は、再開せず即解放する。
-        ・すでに開始済み（IsStarted）の場合は、再開直後の GetResult() でキャンセル例外を投げる。ShouldCancel は解除されないので、await したい場合は Uncanceled() すること。task.MoveNext() の場合は Uncanceled() しておかないと再びキャンセル例外が投げられるので注意。
+        ・すでに開始済み（IsStarted）の場合は、再開直後の GetResult() でキャンセル例外を投げる。ShouldCancel は解除されないので、await したい場合は Uncancel() すること。task.MoveNext() の場合は Uncancel() しておかないと再びキャンセル例外が投げられるので注意。
     ・CancelMode.DontThrow の場合
         ・まだ一度も実行されていない（!IsStarted）場合は、再開せず即解放する。
         ・すでに開始済み（IsStarted）の場合は、そのまま再開するので、利用者側で IsCanceled を見てタスクを終了させること。
@@ -46,13 +47,13 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         ・CancelMode.DontThrow の場合は例外を投げず、そのままタスクの処理を再開する（ただし IsCanceled は立ったまま）。
     ・タスク実行中の状態操作・キャンセル制御
         ・実行中のタスク内から自身のキャンセル状態（IsCanceled）を参照できる。
-        ・実行中のタスク内から Uncanceled()（キャンセルを取り消して続行する）ことができる。
+        ・実行中のタスク内から Uncancel()（キャンセルを取り消して続行する）ことができる。
         ・呼び出し元（実行中タスク）に IsCanceled が立っている状態では、新規の task.MoveNext()・await task は即座に失敗（false）する。
             ・task.MoveNext() は即時終了時に呼び出し元の GetResult() を通すため、
                 呼び出し元が Safe モードならその場で CanceledException がスローされる（await task は GetResult() での再開時に同様にスローされる）。
     ・完了・例外捕捉時の終了処理
         ・キャンセル例外を catch して続行した場合：Uncanceled() して完遂すれば SetResult() で HasValidResult = true となり、
-            Uncanceled()せずに終了すれば HasValidResult = false となる。
+            Uncancel()せずに終了すれば HasValidResult = false となる。
         ・catch しなかった（または別例外が発生した）場合：ステートマシンから SetException(e) に入り、HasValidResult = false でタスクを終了・解放する。
             ・e が CanceledException の場合は破棄（握りつぶし）する。
             ・それ以外の通常例外は runningException に保持し、親タスクの GetResult() で再スロー（親がいなければ後述の DropResult() でログ出力）する。
@@ -66,21 +67,21 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
 
 
 
-    class TaskManager
+    class StoryManager
     {
         // statics
 
 #if UNITY_EDITOR
-        static TaskManager shared;
-        static TaskManager()
+        static StoryManager shared;
+        static StoryManager()
         {
             Init();
-            Utils.DomainReloadResetter.Register(Init);
+            Piece.DomainReloadResetter.Register(Init);
         }
         static void Init() => shared = new();
-        internal static TaskManager Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => shared; }
+        internal static StoryManager Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => shared; }
 #else
-        internal static readonly TaskManager Shared = new();
+        internal static readonly StoryManager Shared = new();
 #endif
 
         class CanceledException : Exception
@@ -105,8 +106,8 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         const int INVALID_BAND_NO = -3;
 
         // fields
-        TaskBand<ManualTaskTop> manualBand;
-        TaskBand<TaskTop>[] bandArray;
+        StoryBand<ManualTop> manualBand;
+        StoryBand<AutoTop>[] bandArray;
         int frameCount;
         int updateOffset;
         int runningIndex = INVALID_INDEX;
@@ -131,7 +132,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             get => this.runningIndex != INVALID_INDEX;
         }
 
-        ref TaskBand<TaskTop> AutoBand
+        ref StoryBand<AutoTop> AutoBand
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get => ref this.bandArray[0];
@@ -175,7 +176,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         }
 
         // constructors
-        TaskManager()
+        StoryManager()
         {
             this.frameCount = Time.frameCount;
             this.updateOffset = PENDING_OFFSET;
@@ -206,10 +207,10 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void TryCustom() => Custom(Story.DEFAULT_BAND_COUNT, Story.DEFAULT_TASK_COUNT, false);
+        internal void TryCustom() => Custom(Story.DEFAULT_BAND_COUNT, Story.DEFAULT_CAPACITY, false);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void Custom(int bandCount, int taskCount , bool warning = true)
+        internal void Custom(int bandCount, int capacity , bool warning = true)
         {
             if (IsPrepared)
             {
@@ -220,16 +221,16 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             Dev.Assert(1 <= bandCount && bandCount <= 7, string.Format(Messages.Exceptions.InvalidBandCount, bandCount));
 
             // band
-            this.manualBand.Expand(taskCount);
-            this.bandArray = new TaskBand<TaskTop>[bandCount];
+            this.manualBand.Expand(capacity);
+            this.bandArray = new StoryBand<AutoTop>[bandCount];
             for (int i=0; i<bandCount; ++i)
             {
                 this.bandArray[i] = new (GetBandType(i));
-                this.bandArray[i].Expand(taskCount);
+                this.bandArray[i].Expand(capacity);
             }
 
             // info
-            Piece.Pool<TaskInfo, TaskInfo2>.Shared.Expand(taskCount);
+            Piece.Pool<TaskInfo, TaskInfo2>.Shared.Expand(capacity);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -283,10 +284,10 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             }
 
             // 自身から子方向へオーナー未設定の連続したタスクに同じオーナーを設定する（自身がtopならオーナー変更も受け付ける）
-Dev.LoopBreak.Init();
+StoryDev.LoopBreak.Init();
             while (true)
             {
-Dev.LoopBreak.Check(info.GetMethodName());
+StoryDev.LoopBreak.Check(info.GetMethodName());
                 info.SetOwner(owner);
                 if (info.IsTop) { return; }
                 index = pool.UnsafeGet2(index).Prev;
@@ -432,10 +433,10 @@ Dev.LoopBreak.Check(info.GetMethodName());
             // チェインをたどりながら全てキャンセル要求
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
-Dev.LoopBreak.Init();
+StoryDev.LoopBreak.Init();
             while (true)
             {
-Dev.LoopBreak.Check(topInfo.GetMethodName());
+StoryDev.LoopBreak.Check(topInfo.GetMethodName());
                 topInfo.WillCancel = true; // 削除要求
                 topIndex = pool.UnsafeGet2(topIndex).Next;
                 topInfo = ref pool.UnsafeGet(topIndex);
@@ -539,10 +540,10 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             var offset = topInfo.Offset;
             Dev.Assert(0 <= offset);
 
-Dev.LoopBreak.Init();
+StoryDev.LoopBreak.Init();
             while (true)
             {
-Dev.LoopBreak.Check(topInfo.GetMethodName());
+StoryDev.LoopBreak.Check(topInfo.GetMethodName());
 
                 Dev.Assert(!topInfo.IsRunning);
 
@@ -715,7 +716,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             var topIndex = rootInfo2.Next;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
             ref var runningInfo = ref GetRunningInfo();
-            Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.AlreadyBooted);
+            StoryDev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.AlreadyBooted);
 
             // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
             if (rootInfo.Owner is null)
@@ -756,7 +757,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             var topIndex = rootInfo2.Next;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
             ref var runningInfo = ref GetRunningInfo();
-            Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotMoveNextAutoTask);
+            StoryDev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotMoveNextAutoTask);
 
             if (runningInfo.ShouldCancel)
             {
@@ -810,7 +811,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             var topIndex = rootInfo2.Next;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
             ref var runningInfo = ref GetRunningInfo();
-            Dev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotAwaitAutoTask);
+            StoryDev.ValidateManualTask(ref rootInfo, ref topInfo, Messages.Exceptions.CannotAwaitAutoTask);
 
             if (runningInfo.ShouldCancel)
             {
@@ -908,7 +909,7 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
             ref var runningInfo = ref GetRunningInfo(); // parent
             if (runningInfo.ShouldCancel)
             {
-                // Dev.Log("キャンセル予定に従いオーナー依存を解除したので利用者が責任を持って終了させること"); // やらない。全部利用者に任せるので、finally で await とかしたいときは Uncanceled してください
+                // Dev.Log("キャンセル予定に従いオーナー依存を解除したので利用者が責任を持って終了させること"); // やらない。全部利用者に任せるので、finally で await とかしたいときは Uncancel してください
                 // runningInfo.Uncancel();
 
                 // ここで投げた例外は（利用者に握りつぶされなければ）親のSetException で受け取る
@@ -946,10 +947,10 @@ Dev.LoopBreak.Check(topInfo.GetMethodName());
 
             // 先頭までキャンセル指示
             var index = task.Id.Index;
-Dev.LoopBreak.Init();
+StoryDev.LoopBreak.Init();
             while (true)
             {
-Dev.LoopBreak.Check(task.ToString());
+StoryDev.LoopBreak.Check(task.ToString());
                 ref var info = ref pool.UnsafeGet(index);
                 info.WillCancel = true;
                 if (info.IsTop)

@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="StoryTaskBand.cs" company="Omochaya">
+// <copyright file="StoryBand.cs" company="Omochaya">
 //   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
@@ -16,7 +16,7 @@ namespace Omochaya.HiddenStory
 {
     // interfaces
 
-    interface ITaskTop
+    interface IStoryTop
     {
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -29,7 +29,7 @@ namespace Omochaya.HiddenStory
 
     // inner classes
 
-    struct TaskTop : ITaskTop
+    struct AutoTop : IStoryTop
     {
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -40,7 +40,7 @@ namespace Omochaya.HiddenStory
         public readonly bool CheckInvalid() => Index < 0;
     }
 
-    struct ManualTaskTop : ITaskTop
+    struct ManualTop : IStoryTop
     {
         // fields
 
@@ -65,14 +65,14 @@ namespace Omochaya.HiddenStory
             else if (Caller.IsEmpty && info.IsValidOwnerForManual) { return false; } // 呼び出しタスクが設定されて無くて、キャンセル予定ではない
             else if (Caller.IsValid) { return false; } // 呼び出しタスクが有効
             // 消えるべきものが消えるだけ。必要経費。生き残っても自動バンドに移動するので再チェックはされない
-            TaskManager.Shared.UnsafeCancelManualChain(topIndex);
+            StoryManager.Shared.UnsafeCancelManualChain(topIndex);
 
             return true;
         }
     }
 
-    struct TaskBand<T>
-        where T : struct, ITaskTop
+    struct StoryBand<T>
+        where T : struct, IStoryTop
     {
         // inner classes
 
@@ -95,7 +95,7 @@ namespace Omochaya.HiddenStory
 
         // constructors
 
-        internal TaskBand(int type)
+        internal StoryBand(int type)
         {
             this.tops = null;
             this.count = 0;
@@ -117,7 +117,7 @@ namespace Omochaya.HiddenStory
             return count | this.type;
         }
 
-        internal readonly ref T Get(int offset) => ref this.tops[offset & ~TaskManager.BAND_TYPE_MASK];
+        internal readonly ref T Get(int offset) => ref this.tops[offset & ~StoryManager.BAND_TYPE_MASK];
 
         internal void Compact()
         {

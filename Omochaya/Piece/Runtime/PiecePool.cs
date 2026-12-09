@@ -13,7 +13,7 @@ namespace Omochaya
     using System;
     using System.Runtime.CompilerServices;
     using UnityEngine;
-    using HiddenStory;
+    using HiddenPiece;
 
     public static partial class Piece
     {
@@ -32,65 +32,6 @@ namespace Omochaya
                     System.Array.Resize(ref array, count);
                 }
             }
-
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            class CleanUpForMonitor
-            {
-                public static CleanUpForMonitor Shared;
-                static CleanUpForMonitor()
-                {
-                    Init();
-                    Utils.DomainReloadResetter.Register(Init);
-                }
-                static void Init() => Shared = new();
-
-                Action action;
-                internal void SetCleanUpForFinishInternal(Action action) => this.action = action;
-                internal void DumpInternal(bool forLeak = false, string format = null)
-                {
-                    var sb = new System.Text.StringBuilder();
-                    format ??= "Active: {0}, Worst: {1}, Capacity: {2}, Memory: {3}, Name: {4}";
-                    format += "\n";
-                    foreach (var monitor in IPieceMonitorForDebug.Monitors)
-                    {
-                        if (forLeak && monitor.ActiveCount == 0) { continue; }
-                        sb.AppendFormat(format
-                        , monitor.ActiveCount
-                        , monitor.WorstCount
-                        , monitor.CapacityCount
-                        , monitor.TotalBytes == 0 ? "(ref)" : DevForEditor.FormatMemorySize(monitor.TotalBytes)
-                        , monitor.PieceName);
-                    }
-                    if (!forLeak) { Dev.Log(sb); }
-                    else if (0 < sb.Length) { Dev.LogWarning($"Leaked !!!\n{sb}"); }
-                    else { Dev.Log("No Leaked."); }
-                }
-                internal void DumpOnFinishInternal()
-                {
-                    if (this.action == null) { return; }
-                    this.action();
-                    this.action = null;
-                    Dump(true);
-                }
-            }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static void SetCleanUpForFinish(Action action)
-                => CleanUpForMonitor.Shared.SetCleanUpForFinishInternal(action);
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static void Dump(bool forLeak = false, string format = null)
-                => CleanUpForMonitor.Shared.DumpInternal(forLeak, format);
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal static void DumpOnFinish()
-                => CleanUpForMonitor.Shared.DumpOnFinishInternal();
-#else
-            [System.Diagnostics.Conditional("DUMMY")] public static void SetCleanUpForFinish(Action action) {}
-            [System.Diagnostics.Conditional("DUMMY")] public static void Dump(bool forLeak = false, string format = null) {}
-            [System.Diagnostics.Conditional("DUMMY")] internal static void DumpOnFinish() {}
-
-#endif
         }
 
         // 構造体配列によるプールの実装。index管理のためABA問題は使用する側で解決すること。
@@ -102,7 +43,7 @@ namespace Omochaya
             static UnsafePool()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
 
@@ -119,7 +60,7 @@ namespace Omochaya
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.UnsafePool<T>.Name;
+                public override string PieceName => PieceDev.UnsafePool<T>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override int TotalBytes => ItemSize * Length;
@@ -136,7 +77,7 @@ namespace Omochaya
             static Pool()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
 
@@ -153,7 +94,7 @@ namespace Omochaya
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.Pool<T>.Name;
+                public override string PieceName => PieceDev.Pool<T>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override int TotalBytes => ItemSize * Length;
@@ -169,7 +110,7 @@ namespace Omochaya
             static Pool()
             {
                 Init();
-                Utils.DomainReloadResetter.Register(Init);
+                DomainReloadResetter.Register(Init);
             }
             static void Init() => core = new();
 
@@ -186,7 +127,7 @@ namespace Omochaya
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                public override string PieceName => Dev.Pool<HOT, COOL>.Name;
+                public override string PieceName => PieceDev.Pool<HOT, COOL>.Name;
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override int TotalBytes => ItemSize * Length;
@@ -315,7 +256,7 @@ namespace Omochaya
 
             // constructors
 #if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-            protected PoolCore() => Dev.PieceMonitorRegister(this);
+            protected PoolCore() => PieceDev.PieceMonitorRegister(this);
 #endif
 
             // methods

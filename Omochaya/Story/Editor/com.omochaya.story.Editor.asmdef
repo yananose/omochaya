@@ -2,7 +2,8 @@
     "name": "com.omochaya.story.Editor",
     "rootNamespace": "",
     "references": [
-        "com.omochaya.story"
+        "GUID:799ff605f51924477a7c84dd049b95aa",
+        "GUID:bd68f2731e60748a0b86322c49c270db"
     ],
     "includePlatforms": [
         "Editor"

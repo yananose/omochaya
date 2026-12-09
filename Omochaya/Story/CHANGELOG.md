@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-09
+
+> **Note:** 本バージョンはパッケージ分割および API 整理を伴うメジャーアップデートのため、`1.3.0` との後方互換性はありません。
+
+### Added
+- **非同期プレハブストック機能:**
+  - `GameObject.InstantiateAsync` をバックグラウンドで駆動し、プール在庫を自動補充するコンポーネントストック機能（`Story.CompStock`, `Story.ICompStockable<T>`, `Story.Existence`）を追加。
+- **フレーム時刻キャッシュ (`Story.Time`):**
+  - `EarlyUpdate` フェーズでフレーム時刻をキャッシュして参照コストを削減する `Story.Time` を追加（`OMOCHAYA_STORY_NO_TIME_CACHE` / `OMOCHAYA_NO_RUNTIME_INIT` で制御可能）。
+
+### Changed
+- **パッケージ分離（3パッケージ構成への移行）:**
+  - メモリプール＆ストック基盤を `com.omochaya.piece` へ分離。
+  - Tween エンジンを `com.omochaya.story.tween` へ分離。
+- **公開 API の整理・リネーム:**
+  - `Story.ITaskOwner` を `Story.IOwner` に変更。
+  - `Story.TaskBehaviour` を `Story.Behaviour` に変更。
+  - `Story.Uncanceled()` を `Story.Uncancel()` に変更。
+- **エディタ拡張の名称統一:**
+  - エディタウィンドウの名称およびメニューパスを「Story Task Monitor」から「Story Monitor」（`Window > Omochaya > Story Monitor`）に変更。
+- **Scripting Define Symbols の統一:**
+  - シンボルプレフィックスを `STORY_*` から `OMOCHAYA_*` へ変更（`OMOCHAYA_DEBUG`, `OMOCHAYA_NO_DEBUG`, `OMOCHAYA_FULL_TUNE`, `OMOCHAYA_NO_RUNTIME_INIT`, `OMOCHAYA_STORY_NO_TIME_CACHE`）。
+- **内部構造・テストの整理:**
+  - 内部エンジン・マネージャクラス名を `StoryManager`, `StoryBand`, `StoryWarmupper` 等へ整理し、全ログ・アサートメッセージを `Messages` クラスへ集約。
+  - サンプルテストを `Story` 単体で完結する構成へ分離。
+- **その他:**
+  - 手動タスクにおいて Caller と Owner の両方の生存を監視する仕様（SetOwner 併用時の連動）を反映。
+
+### Removed
+- プール・ストック関連の公開 API（`com.omochaya.piece` へ移動）。
+- Tween 関連の公開 API（`com.omochaya.story.tween` へ移動）。
+
 ## [1.3.0] - 2026-08-08
 
 ### Added
@@ -93,3 +125,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 各種プールの使用状況とメモリを追跡するエディタ拡張「Story Pool Monitor」を追加。
 - **Samples:**
   - UPMからインポート可能な、動作検証および厳格なゼロアロケーションテストコード一式 (`Framework Validation & Allocation Tests`) を追加。
+  

@@ -1,6 +1,6 @@
 // --------------------------------------------------------------------------------------------------------------------
 // <copyright file="StoryTweenCarrier.cs" company="Omochaya">
-//   Copyright (t) 2026 Omochaya. All rights reserved.
+//   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
 // <summary>
@@ -13,7 +13,7 @@ namespace Omochaya
     using UnityEngine.UI;
     using TMPro;
     using System.Runtime.CompilerServices;
-    using Omochaya.HiddenStory;
+    using HiddenStoryTween;
 
     // #if UNITY_EDITOR
     //     static class StorySample
@@ -57,7 +57,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the CanvasGroup.alpha property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<CanvasGroup, float, Carrier0> TweenAlpha(this CanvasGroup self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<CanvasGroup, float, Carrier0> TweenAlpha(this CanvasGroup self) => new(self);
 
         // Carrier1:TMP_Text.alpha -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -77,7 +77,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the TMP_Text.alpha property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<TMP_Text, float, Carrier1> TweenAlpha(this TMP_Text self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<TMP_Text, float, Carrier1> TweenAlpha(this TMP_Text self) => new(self);
 
         // Carrier2:TMP_Text.fontSize -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -97,7 +97,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the TMP_Text.fontSize property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<TMP_Text, float, Carrier2> TweenFontSize(this TMP_Text self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<TMP_Text, float, Carrier2> TweenFontSize(this TMP_Text self) => new(self);
 
         // Carrier3:TMP_Text.maxVisibleCharacters -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -117,7 +117,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the TMP_Text.maxVisibleCharacters property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<TMP_Text, float, Carrier3> TweenMaxVisibleCharacters(this TMP_Text self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<TMP_Text, float, Carrier3> TweenMaxVisibleCharacters(this TMP_Text self) => new(self);
 
         // Carrier4:AudioSource.volume -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -137,7 +137,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the AudioSource.volume property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<AudioSource, float, Carrier4> TweenVolume(this AudioSource self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<AudioSource, float, Carrier4> TweenVolume(this AudioSource self) => new(self);
 
         // Carrier5:AudioSource.pitch -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -157,7 +157,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the AudioSource.pitch property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<AudioSource, float, Carrier5> TweenPitch(this AudioSource self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<AudioSource, float, Carrier5> TweenPitch(this AudioSource self) => new(self);
 
         // Carrier6:Camera.fieldOfView -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -172,12 +172,12 @@ namespace Omochaya
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Set(Camera self, float value) => self.fieldOfView = Mathf.Clamp(value, 0.1f, 179.9f);
+            public void Set(Camera self, float value) => self.fieldOfView = Mathf.Clamp(value, 0.1f, 179.0f);
         }
 
         /// <summary>Creates a zero-allocation tween carrier for the Camera.fieldOfView property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Camera, float, Carrier6> TweenFieldOfView(this Camera self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Camera, float, Carrier6> TweenFieldOfView(this Camera self) => new(self);
 
         // Carrier7:Camera.orthographicSize -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -197,7 +197,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Camera.orthographicSize property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Camera, float, Carrier7> TweenOrthographicSize(this Camera self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Camera, float, Carrier7> TweenOrthographicSize(this Camera self) => new(self);
 
         // Carrier8:Image.fillAmount -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -217,7 +217,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Image.fillAmount property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Image, float, Carrier8> TweenFillAmount(this Image self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Image, float, Carrier8> TweenFillAmount(this Image self) => new(self);
 
         // Carrier9:Slider.value -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -237,7 +237,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Slider.value property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Slider, float, Carrier9> TweenValue(this Slider self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Slider, float, Carrier9> TweenValue(this Slider self) => new(self);
     }
 
     public static partial class StoryVector2 ///////////////////////////////////////////////////////////////////////////////////
@@ -260,7 +260,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the RectTransform.anchoredPosition property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<RectTransform, Vector2, Carrier0> TweenAnchoredPosition(this RectTransform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<RectTransform, Vector2, Carrier0> TweenAnchoredPosition(this RectTransform self) => new(self);
 
         // Carrier1:RectTransform.sizeDelta -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -280,7 +280,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the RectTransform.sizeDelta property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<RectTransform, Vector2, Carrier1> TweenSizeDelta(this RectTransform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<RectTransform, Vector2, Carrier1> TweenSizeDelta(this RectTransform self) => new(self);
 
         // Carrier2:RectTransform.pivot -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -300,7 +300,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the RectTransform.pivot property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<RectTransform, Vector2, Carrier2> TweenPivot(this RectTransform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<RectTransform, Vector2, Carrier2> TweenPivot(this RectTransform self) => new(self);
     }
 
     public static partial class StoryVector3 ///////////////////////////////////////////////////////////////////////////////////
@@ -323,7 +323,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.localPosition property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Vector3, Carrier0> TweenLocalPosition(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Vector3, Carrier0> TweenLocalPosition(this Transform self) => new(self);
 
         // Carrier1:Transform.localScale -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -343,7 +343,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.localScale property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Vector3, Carrier1> TweenLocalScale(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Vector3, Carrier1> TweenLocalScale(this Transform self) => new(self);
 
         // Carrier2:Transform.localEulerAngles -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -363,7 +363,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.localEulerAngles property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Vector3, Carrier2> TweenLocalEulerAngles(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Vector3, Carrier2> TweenLocalEulerAngles(this Transform self) => new(self);
 
         // Carrier3:Transform.position -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -383,7 +383,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.position property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Vector3, Carrier3> TweenPosition(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Vector3, Carrier3> TweenPosition(this Transform self) => new(self);
 
         // Carrier4:Transform.eulerAngles -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -403,7 +403,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.eulerAngles property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Vector3, Carrier4> TweenEulerAngles(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Vector3, Carrier4> TweenEulerAngles(this Transform self) => new(self);
     }
 
     public static partial class StoryColor ///////////////////////////////////////////////////////////////////////////////////
@@ -426,7 +426,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Graphic.color property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Graphic, Color, Carrier0> TweenColor(this Graphic self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Graphic, Color, Carrier0> TweenColor(this Graphic self) => new(self);
 
         // Carrier1:SpriteRenderer.color -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -446,7 +446,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the SpriteRenderer.color property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<SpriteRenderer, Color, Carrier1> TweenColor(this SpriteRenderer self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<SpriteRenderer, Color, Carrier1> TweenColor(this SpriteRenderer self) => new(self);
 
         // Carrier2:Camera.backgroundColor -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -466,7 +466,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Camera.backgroundColor property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Camera, Color, Carrier2> TweenBackgroundColor(this Camera self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Camera, Color, Carrier2> TweenBackgroundColor(this Camera self) => new(self);
     }
 
     public static partial class StoryQuaternion ///////////////////////////////////////////////////////////////////////////////////
@@ -489,7 +489,7 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.localRotation property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Quaternion, Carrier0> TweenLocalRotation(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Quaternion, Carrier0> TweenLocalRotation(this Transform self) => new(self);
 
         // Carrier1:Transform.rotation -------------------------------------------------
         /// <summary>Don't touch! Only for system.</summary>
@@ -509,6 +509,6 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween carrier for the Transform.rotation property.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Carrier<Transform, Quaternion, Carrier1> TweenRotation(this Transform self, Component owner = null) => new(self, owner);
+        public static Mover.Carrier<Transform, Quaternion, Carrier1> TweenRotation(this Transform self) => new(self);
     }
 }

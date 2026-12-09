@@ -3,7 +3,7 @@ using Omochaya;
 using TMPro;
 
 public class StorySample : MonoBehaviour
-// public class StorySample : Story.TaskBehaviour // こちらだと Start に指定した場合にタスクが高速化されます。OnDestroy が必要な場合は代わりに OnDestroyed を override してください。
+// public class StorySample : Story.Behaviour // こちらだと Start に指定した場合にタスクが高速化されます。OnDestroy が必要な場合は代わりに OnDestroyed を override してください。
 {
     const float Range = 500f;
     const float Speed = 250f;
@@ -33,14 +33,14 @@ public class StorySample : MonoBehaviour
         // タスク別に使用するプールサイズを事前確保します。
         // 事前確保した数を超えても動作しますが、プールがリサイズされてアロケートが発生します。
         // 気にしない場合は省略しても問題ありません。
-        using (Story.WarmupMode())
-        {
-            RootTask().Warmup();
-            SubTask(null).Warmup();
-            MoveTask(null, 0f).Warmup();
-            SubTaskLeft(null).Warmup();
-            BlueTask(null).Warmup();
-        }
+        // using (Story.WarmupMode())
+        // {
+        //     RootTask().Warmup();
+        //     SubTask(null).Warmup();
+        //     MoveTask(null, 0f).Warmup();
+        //     SubTaskLeft(null).Warmup();
+        //     BlueTask(null).Warmup();
+        // }
 
         // タスクを起動します。
         // ここではテスト用のルートタスクを起動しています。
@@ -83,7 +83,6 @@ public class StorySample : MonoBehaviour
         Story.FixedUpdate();
     }
 
-    [Story.Capacity(5)]
     async Story.Task RootTask()
     {
         // アプリ起動直後は安定しないのでちょっと待つ
@@ -94,117 +93,117 @@ public class StorySample : MonoBehaviour
         var count = 0;
         // 0:None
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.None).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.None).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.None).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.None).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.None).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.None).At(this);
         // ^^^^^
-        // Tween60Compact.apk   36347685
-        // Tween60Fast.apk      36362325
+        // Tween60Compact.apk   36350365
+        // Tween60Fast.apk      36373233
 
         // 1:BackAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.BackAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.BackAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.BackAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.BackAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.BackAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.BackAcc).At(this);
         // 2:BackDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.BackDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.BackDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.BackDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.BackDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.BackDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.BackDec).At(this);
         // 3:BounceAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.BounceAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.BounceAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.BounceAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.BounceAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.BounceAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.BounceAcc).At(this);
         // 4:BounceDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.BounceDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.BounceDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.BounceDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.BounceDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.BounceDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.BounceDec).At(this);
         // 5:CircAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.CircAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.CircAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.CircAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.CircAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.CircAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.CircAcc).At(this);
         // 6:CircDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.CircDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.CircDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.CircDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.CircDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.CircDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.CircDec).At(this);
         // 7:CubicAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.CubicAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.CubicAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.CubicAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.CubicAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.CubicAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.CubicAcc).At(this);
         // 8:CubicDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.CubicDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.CubicDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.CubicDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.CubicDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.CubicDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.CubicDec).At(this);
         // 9:ElasticAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.ElasticAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.ElasticAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.ElasticAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.ElasticAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.ElasticAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.ElasticAcc).At(this);
         // 10:ElasticDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.ElasticDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.ElasticDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.ElasticDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.ElasticDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.ElasticDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.ElasticDec).At(this);
 
         // 11:ExpoAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.ExpoAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.ExpoAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.ExpoAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.ExpoAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.ExpoAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.ExpoAcc).At(this);
         // 12:ExpoDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.ExpoDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.ExpoDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.ExpoDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.ExpoDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.ExpoDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.ExpoDec).At(this);
         // 13:QuadAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.QuadAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.QuadAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.QuadAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.QuadAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.QuadAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.QuadAcc).At(this);
         // 14:QuadDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.QuadDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.QuadDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.QuadDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.QuadDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.QuadDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.QuadDec).At(this);
         // 15:QuartAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.QuartAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.QuartAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.QuartAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.QuartAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.QuartAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.QuartAcc).At(this);
         // 16:QuartDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.QuartDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.QuartDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.QuartDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.QuartDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.QuartDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.QuartDec).At(this);
         // 17:SineAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.SineAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.SineAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.SineAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.SineAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.SineAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.SineAcc).At(this);
         // 18:SineDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.SineDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.SineDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.SineDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.SineDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.SineDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.SineDec).At(this);
         // 19:SqrtAcc
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.SqrtAcc).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.SqrtAcc).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.SqrtAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.SqrtAcc).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.SqrtAcc).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.SqrtAcc).At(this);
         // 20:SqrtDec
         this.tmp.text = (++count).ToString();
-        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, Story.Ease.SqrtDec).At(this);
-        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, Story.Ease.SqrtDec).At(this);
-        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, Story.Ease.SqrtDec).At(this);
+        await this.white.TweenAnchoredPosition().To(x:Range*0.5f).Speed(Speed, StoryTween.Ease.SqrtDec).At(this);
+        await this.white.TweenAnchoredPosition().By(y:-Range*0.5f).Speed(Speed, StoryTween.Ease.SqrtDec).At(this);
+        await this.white.TweenAnchoredPosition().To(to).Speed(Speed, StoryTween.Ease.SqrtDec).At(this);
         // ^^^^^
-        // Tween60Compact.apk   36360781
-        // Tween60Fast.apk      36511821
+        // Tween60Compact.apk   36357489
+        // Tween60Fast.apk      36516269
 
         // タスク内でタスクを起動するときは、誰に所属するかは省略できます。
         // 省略した場合は起動したタスクと同じところに所属します。
@@ -240,10 +239,6 @@ public class StorySample : MonoBehaviour
             // 【遅延起動のテスト】タスクを作成だけする
             var delayRight = SubTaskRight(this.white);
             var delayLeft = SubTaskLeft(this.white);
-
-            // 【遅延起動のテスト】実行しないタスクが勝手に解放されないようにする
-            delayRight.Keep();
-            delayLeft.Keep();
 
             // 【遅延起動のテスト】待つ
             wait = Time.time + 1f;
@@ -294,7 +289,6 @@ Debug.Log(7);
     }
 
     // サブタスク：往復移動させる
-    [Story.Capacity(5)]
     async Story.Task<int> SubTask(RectTransform rt)
     {
         var position = rt.anchoredPosition;
@@ -316,7 +310,6 @@ Debug.Log(7);
     }
 
     // 指定した位置へ移動させる
-    [Story.Capacity(5)]
     async Story.Task MoveTask(RectTransform rt, float to)
     {
         var x = rt.anchoredPosition.x;
@@ -351,7 +344,6 @@ Debug.Log(7);
     }
 
     // 【孫タスクのテスト】左端まで移動させる
-    [Story.Capacity(5)]
     async Story.Task SubTaskLeft(RectTransform rt)
     {
         // 【孫タスクのテスト】手動実行で半分まで移動
@@ -362,7 +354,6 @@ Debug.Log(7);
     }
 
     // 【finally ブロックのテスト】キャンセルされても左端まで移動する
-    [Story.Capacity(5)]
     async Story.Task BlueTask(RectTransform rt)
     {
         try

@@ -9,9 +9,9 @@
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
-// #define STORY_NO_DEBUG
+// #define OMOCHAYA_NO_DEBUG
 // ↑ここのコメントアウトを外すと簡易的にエディタ上でも Story をある程度製品版のロジックで動作させることができます
-// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に STORY_NO_DEBUG を追加してください
+// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に OMOCHAYA_NO_DEBUG を追加してください
 
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
@@ -19,142 +19,23 @@
 namespace Omochaya.HiddenStory
 {
     using System;
-    using System.Collections.Generic;
-    using System.Diagnostics;
     using System.Runtime.CompilerServices;
     using System.Text;
-    using UnityEngine;
+    using HiddenPiece;
 
-// --------------------------------------------------------------------------------------------------------------------
-// エディタ向け機能
-#if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR
+    // --------------------------------------------------------------------------------------------------------------------
+    // 開発向け機能
 
-    internal interface IPoolMonitorForDebug
+    internal class StoryDev
     {
-        string PoolName { get; }
 
-        int ActiveCount { get; }
-
-        int WorstCount { get; }
-
-        int FreeCount { get; }
-
-        int TotalBytes { get; }
-
-        internal static readonly List<IPoolMonitorForDebug> Monitors = new();
-
-        internal static void Register(IPoolMonitorForDebug monitor) => Monitors.Add(monitor);
-    }
-
-#if STORY_NO_DEBUG
-
-    internal static class DevForEditor
-    {
-        internal static string FormatMemorySize(int bytes) => Dev.FormatMemorySize(bytes);
-
-        internal static class TaskMonitorAPI
-        {
-            [Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
-
-            [Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
-
-            [Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
-
-            [Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
-
-            [Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
-
-            [Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
-
-            [Conditional("DUMMY")] internal static void ExtractCreationTrace(ref string trace, Story.Task task) {}
-
-            [Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
-        }
-    }
-
-#else // (STORY_NO_DEBUG) == false
-
-    internal static class DevForEditor
-    {
-        internal static string FormatMemorySize(int bytes) => Dev.FormatMemorySize(bytes);
-
-        internal static class TaskMonitorAPI
-        {
-            internal static void FetchAutoCount(ref int count) => count = TaskManager.Shared.TopCountForDebug(0);
-
-            internal static void FetchManualCount(ref int count) => count = TaskManager.Shared.TopCountForDebug();
-
-            internal static void FetchLateCount(ref int count) => count = TaskManager.Shared.TopCountForDebug(1);
-
-            internal static void FetchFixedCount(ref int count) => count = TaskManager.Shared.TopCountForDebug(2);
-
-            internal static void ExtractOwner(ref Component owner, Story.Task task) => owner = task.Info().Owner;
-
-            internal static void GetOrder(ref long offset, Story.Task task) => offset = task.Info2().SortKeyForDebug;
-
-            internal static void ExtractCreationTrace(ref string trace, Story.Task task) => trace = task.Info2().CreationTraceForDebug;
-
-            internal static void GetTaskList(List<Story.Task> outTasks)
-            {
-                var self = TaskManager.Shared;
-                outTasks.Clear();
-                for (var i=0; i<self.TopCountForDebug(); ++i)
-                {
-                    var index = self.TopIndexForDebug(i);
-                    TaskListAdd(outTasks, index);
-                }
-                var bandCount = self.BandCountForDebug();
-                for (var j=0; j<bandCount; ++j)
-                {
-                    var topCount = self.TopCountForDebug(j);
-                    for (var i=0; i<topCount; ++i)
-                    {
-                        var index = self.TopIndexForDebug(j, i);
-                        TaskListAdd(outTasks, index);
-                    }
-                }
-            }
-            static void TaskListAdd(List<Story.Task> outTasks, int index)
-            {
-                if (index < 0) { return; }
-                var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
-                ref var info = ref pool.UnsafeGet(index);
-                var sortKey = ((long)info.Offset + 1) << 32;
-Dev.LoopBreak.Init();
-                do
-                {
-Dev.LoopBreak.Check(index.ToString());
-                    ref var info2 = ref pool.UnsafeGet2(index);
-                    info2.SortKeyForDebug = sortKey--;
-                    outTasks.Add(Story.Task.UnsafeCreate(index));
-                    index = info2.Next;
-                    info = ref pool.UnsafeGet(index);
-                } while (!info.IsTop);
-            }
-        }
-    }
-
-#endif // STORY_NO_DEBUG
-
-#endif // (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR
-
-// --------------------------------------------------------------------------------------------------------------------
-// 開発向け機能
-
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-
-    internal class Dev : UnityEngine.Debug
-    {
-        internal static bool IsFullTune = false;
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
         internal static bool EnableTaskTracking = false;
 
-        internal static void PoolMonitorRegister(IPoolMonitorForDebug monitor)
-            => IPoolMonitorForDebug.Register(monitor);
-
         internal static void ValidateAwaiter<T>()
         {
-            if (!AwaiterValidator<T>.IsValid) { throw new NotSupportedException(string.Format(Messages.Exceptions.NotSupportedAwait, Type<T>.Name)); }
+            if (!AwaiterValidator<T>.IsValid) { throw new NotSupportedException(string.Format(Messages.Exceptions.NotSupportedAwait, HiddenPiece.Dev.Type<T>.Name)); }
         }
 
         internal static class LoopBreak
@@ -164,23 +45,38 @@ Dev.LoopBreak.Check(index.ToString());
             internal static void Init() => count = 0;
 
             internal static void Check(string str = "")
-                => Assert(++count <= 255, string.Format(Messages.Exceptions.InfiniteLoop, str, TaskManager.Shared.GetRunningInfo().GetMethodName()));
+            {
+                if (255 < ++count) { throw new(string.Format(Messages.Exceptions.InfiniteLoop, str, StoryManager.Shared.GetRunningInfo().GetMethodName())); }
+            }
         }
 
-        internal static StringBuilder ToString(StringBuilder sb, StateMachine.StateMachinePool pool)
+        internal static class StateMachinePool<S> { internal static readonly string Name = string.Format("[SM:Pool] {0}", Dev.Type<S>.Name); }
+        internal static class StateMachineStock<S> { internal static readonly string Name = string.Format("[SM:Stock] {0}", Dev.Type<S>.Name); }
+        internal static class CompStock<T> { internal static readonly string Name = string.Format("[CompStock] {0}", Dev.Type<T>.Name); }
+
+        internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message)
         {
-            if (pool is IPoolMonitorForDebug monitor)
+            HiddenPiece.Dev.Assert(topInfo.IsTop, string.Format(Messages.Exceptions.AlreadyAwaited, rootInfo.GetMethodName()));
+            HiddenPiece.Dev.Assert(StoryManager.Shared.IsManualBand(topInfo.Offset), string.Format(message, topInfo.GetMethodName()));
+        }
+
+        // for debug only
+
+        static class AwaiterValidator<T>
+        {
+            internal static readonly bool IsValid;
+            static AwaiterValidator()
             {
-                var name = monitor.PoolName;
-                var start = name.IndexOf("]");
-                if (0 < start)
-                {
-                    start++;
-                    return sb.Append(name, start, name.Length - start);
-                }
-                return sb.Append(name);
+                var type = typeof(T);
+                IsValid =
+                    type == typeof(Awaiter) ||
+                    type == typeof(AwaitYield) ||
+                    type == typeof(AwaitWarmup) ||
+                    type == typeof(AwaitCancel) ||
+                    type == typeof(AwaitBreak) ||
+                    type == typeof(AwaitVoid) ||
+                    (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
             }
-            return sb.Append(Messages.DebugInfo.TypeUnknown);
         }
 
         internal static string ToString(Story.Task self)
@@ -191,7 +87,7 @@ Dev.LoopBreak.Check(index.ToString());
             var prevIndex = info.IsTop ? -1 : info2.Prev;
             var nextIndex = info2.Next;
             if (0 <= nextIndex &&
-                Story.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(nextIndex).IsTop) { nextIndex = -1; }
+                Piece.Pool<TaskInfo, TaskInfo2>.Shared.UnsafeGet(nextIndex).IsTop) { nextIndex = -1; }
 
             var sb = new StringBuilder(256);
             GetBandAndOffset(sb, ref info, ref info2);
@@ -200,7 +96,16 @@ Dev.LoopBreak.Check(index.ToString());
             sb.Append(" [");
             sb.Append(self.Id.Age);
             sb.Append("] | ");
-            ToDebugString(sb, prevIndex);
+
+            var offset = info.Offset;
+            if (0 <= offset && (offset & StoryManager.BAND_TYPE_MASK) == 0) // manual の先頭
+            {
+                var rawOffset = offset & ~StoryManager.BAND_TYPE_MASK;
+                var caller = StoryManager.Shared.GetCallerForDebug(rawOffset);
+                sb.AppendFormat("({0})", caller.Id.Index);
+            }
+            else { ToDebugString(sb, prevIndex); }
+
             sb.Append(" : ");
             ToDebugString(sb, nextIndex);
             sb.Append(" | ");
@@ -211,118 +116,26 @@ Dev.LoopBreak.Check(index.ToString());
             return sb.ToString();
         }
 
-        internal static class Type<T> { internal static string Name = GetTypeName(new StringBuilder(256), typeof(T)).ToString(); }
-
-        internal static class Pool<T> { internal static string Name = string.Format("[Pool] {0}", Type<T>.Name); }
-
-        internal static class Pool<HOT, COOL> { internal static string Name = string.Format("[Pool2] {0} / {1}", Type<HOT>.Name, Type<COOL>.Name); }
-
-        internal static class HiddenPool<T> { internal static string Name = string.Format("[Hidden] {0}", Type<T>.Name); }
-
-        internal static class StateMachinePool<S> { internal static string Name = string.Format("[StateMachine] {0}", Type<S>.Name); }
-
-        internal static string FormatMemorySize(int bytes)
-        {
-            string[] units = { "B", "KB", "MB", "GB", "TB" };
-            var i = 0;
-            float ret = bytes;
-            while (ret >= 1024 && i < units.Length - 1)
-            {
-                ret /= 1024f;
-                i++;
-            }
-            return $"{ret:F2} {units[i]}";
-        }
-
-        internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message)
-        {
-            Assert(topInfo.IsTop, string.Format(Messages.Exceptions.AlreadyAwaited, rootInfo.GetMethodName()));
-            Assert(TaskManager.Shared.IsManualBand(topInfo.Offset), string.Format(message, topInfo.GetMethodName()));
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition, string message) => Assert(condition, message);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition) => Assert(condition);
-
-        // for debug only
-
-        static class AwaiterValidator<T>
-        {
-            internal static readonly bool IsValid;
-            static AwaiterValidator()
-            {
-                var type = typeof(T);
-                IsValid = type == typeof(Awaiter) ||
-                        type == typeof(YieldCore) ||
-                        type == typeof(VoidCore) ||
-                        (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Awaiter<>));
-            }
-        }
-        static StringBuilder GetTypeName(StringBuilder sb, Type type)
-        {
-            if (sb == null) { return null; }
-
-            if (type == null) { return sb.Append(Messages.DebugInfo.TypeUnknown); }
-
-            var name = type.Name;
-            var declaringType = type.DeclaringType;
-
-            // 親クラス名（DeclaringType）があれば先に書き込む
-            if (declaringType != null) { sb.Append(declaringType.Name).Append('.'); }
-
-            // ジェネリックの型引数カウント (`1 など) を除去した有効な長さを計算
-            var len = name.Length;
-            var backtickIndex = name.IndexOf('`');
-            if (0 < backtickIndex) { len = backtickIndex; }
-
-            // コンパイラ生成クラス（ステートマシン）のパース
-            if (name.StartsWith("<"))
-            {
-                // ローカル関数の場合: <<Caller>g__LocalFunction|0_0>d
-                var gIndex = name.IndexOf(">g__");
-                if (0 < gIndex && gIndex < len)
-                {
-                    var pipeIndex = name.IndexOf('|', gIndex);
-                    if (0 < pipeIndex && pipeIndex < len)
-                    {
-                        var start = gIndex + 4;
-                        var count = pipeIndex - start;
-                        return sb.Append(name, start, count);
-                    }
-                }
-                
-                // 通常の非同期メソッドの場合: <MethodName>d__0
-                var dIndex = name.IndexOf(">d__");
-                if (0 < dIndex && dIndex < len)
-                {
-                    var count = dIndex - 1;
-                    return sb.Append(name, 1, count);
-                }
-            }
-
-            // 通常の型名、またはパース条件から外れた場合はそのまま追加
-            return sb.Append(name, 0, len);
-        }
         static string GetOwnerName(ref TaskInfo info)
         {
             if (info.IsPinned) { return Messages.DebugInfo.StatePinned; }
             if (info.Owner is null) { return Messages.DebugInfo.OwnerNull; }
             if (info.ShouldCancel) { return Messages.DebugInfo.StateDead; }
+            if (info.IsPaused) { return info.Owner.name + " [paused]"; }
             return info.Owner.name;
         }
+
         static readonly string[] bandLabels = {"Manual | ", "Auto | ", "Late | ", "Fixed | ", "(3) | ", "(4) | ", "(5) | ", "(6) | "};
         static StringBuilder GetBandAndOffset(StringBuilder sb, ref TaskInfo info, ref TaskInfo2 info2)
         {
             var offset = info.Offset;
             if (offset < 0)
             {
-                var pool = Story.Pool<TaskInfo, TaskInfo2>.Shared;
-Dev.LoopBreak.Init();
+                var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
+LoopBreak.Init();
                 while (offset < 0)
                 {
-Dev.LoopBreak.Check("bad");
+LoopBreak.Check("bad");
                     var index = info2.Prev;
                     if (index < 0)
                     {
@@ -333,88 +146,41 @@ Dev.LoopBreak.Check("bad");
                     offset = pool.UnsafeGet(index).Offset;
                 }
             }
-            var band = (offset & TaskManager.BAND_TYPE_MASK) >> TaskManager.BAND_TYPE_SHIFT;
+            var band = (offset & StoryManager.BAND_TYPE_MASK) >> StoryManager.BAND_TYPE_SHIFT;
             if (band < 0) { sb.Append("_ | "); }
             else { sb.Append(bandLabels[band]); }
             if (!info.IsTop) { sb.Append("("); }
-            sb.Append(offset & ~TaskManager.BAND_TYPE_MASK);
+            sb.Append(offset & ~StoryManager.BAND_TYPE_MASK);
             if (!info.IsTop) { sb.Append(")"); }
             return sb;
         }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static StringBuilder ToDebugString(StringBuilder sb, int num) => num < 0 ? sb.Append("_") : sb.Append(num);
-    }
 
-#else // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG == false
+#else // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
-    internal class Dev : Debug
-    {
         internal static bool EnableTaskTracking { get => false; set {} }
-        [Conditional("DUMMY")] internal static void PoolMonitorRegister(object monitor) {}
-        [Conditional("DUMMY")] internal static void ValidateAwaiter<T>() {}
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateAwaiter<T>() {}
 
         internal static class LoopBreak
         {
-            [Conditional("DUMMY")] internal static void Init() {}
-            [Conditional("DUMMY")] internal static void Check(string str) {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void Init() {}
+            [System.Diagnostics.Conditional("DUMMY")] internal static void Check(string str) {}
         }
 
-        internal static StringBuilder ToString(StringBuilder sb, StateMachine.StateMachinePool pool) => null;
+        [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message) {}
 
-#if STORY_DEBUG || UNITY_EDITOR
+#if OMOCHAYA_DEBUG || UNITY_EDITOR
 
-        internal static string ToString(Story.Task self) => string.Empty;
-        internal static class Type<T> { internal static string Name = string.Empty; }
-        internal static class Pool<T> { internal static string Name = string.Empty; }
-        internal static class Pool<HOT, COOL> { internal static string Name = string.Empty; }
-        internal static class HiddenPool<T> { internal static string Name = string.Empty; }
-        internal static class StateMachinePool<S> { internal static string Name = string.Empty; }
+        internal static class StateMachinePool<S> { internal static readonly string Name = default; }
+        internal static class StateMachineStock<S> { internal static readonly string Name = default; }
+        internal static class CompStock<T> { internal static readonly string Name = default; }
 
-#endif // STORY_DEBUG || UNITY_EDITOR
+#endif // OMOCHAYA_DEBUG || UNITY_EDITOR
 
-        internal static string FormatMemorySize(int bytes) => string.Empty;
-
-        [Conditional("DUMMY")] internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message) {}
-
-        internal static class TaskMonitorAPI
-        {
-            [Conditional("DUMMY")] internal static void FetchAutoCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void FetchManualCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void FetchLateCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void FetchFixedCount(ref int count) {}
-            [Conditional("DUMMY")] internal static void ExtractOwner(ref Component owner, Story.Task task) {}
-            [Conditional("DUMMY")] internal static void GetOrder(ref long offset, Story.Task task) {}
-            [Conditional("DUMMY")] internal static void GetTaskList(List<Story.Task> outTasks) {}
-        }
-    }
-
-    internal class Debug
-    {
-        [Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
-        [Conditional("DUMMY")] internal static void Assert(bool condition) {}
-        [Conditional("DUMMY")] internal static void Log(object message) {}
-        [Conditional("DUMMY")] internal static void LogWarning(object message) {}
-        [Conditional("DUMMY")] internal static void LogError(object message) {}
-
-#if STORY_FULL_TUNE || STORY_NO_DEBUG // 製品版でパフォーマンスを重視したい時（あるいはテスト時等にデバッグを無効にしたい時）
-
-        [Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
-        [Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
-        [Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
-
-#else // 製品版でリスクヘッジしたいとき
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void LogException(System.Exception exception) => UnityEngine.Debug.LogException(exception);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition, string message) { if (!condition) { throw new Exception(message); } }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition) { if (!condition) { throw new Exception(); } }
-
-#endif // STORY_FULL_TUNE || STORY_NO_DEBUG
+#endif // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
     }
-
-#endif // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
-
 }

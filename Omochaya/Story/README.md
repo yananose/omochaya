@@ -1,346 +1,304 @@
 # Omochaya Story
 
-「Coroutineは好きだ。でもGCは嫌いだ。」
+**Omochaya Story** (`com.omochaya.story`) は、Unity のコルーチン（`IEnumerator`）を完全に置き換えるために設計された、**定常ゼロアロケーションの高性能 `async/await` 非同期タスクフレームワーク**です。
 
-**Omochaya Story** は、そんなUnityエンジニアのためのライブラリです。
-Unityの標準コルーチン（`IEnumerator`）を完全に置き換えるために設計された、**ゲームロジック・シーケンス制御特化型**のゼロアロケーション非同期タスクエンジンです。
-
----
-
-## 📖 開発の背景とコンセプト (Why Story?)
-
-Coroutineはゲームシーケンスを自然に記述できる非常に優れた仕組みですが、実行のたびにヒープにゴミ（GCアロケーション）をまき散らす問題がありました。
-一方、モダンな非同期処理のデファクトスタンダードである **UniTask** は非常に強力ですが、「手動で `MoveNext()` をゴリゴリ回す」「タスクを変数として保持して細かく進行をコントロールする」といった、コルーチン特有の泥臭いシーケンス制御には少しハードルがありました。
-
-Storyは、**「Coroutineの実行モデルを維持したまま、ステートマシンを『構造体の配列』として扱い、アロケーションを完全に排除する」** というアプローチで開発されました。
-目的は「`async/await` を使うこと」ではなく、**「Coroutineをより軽量・高速・安全に実行すること」** です。
+独自の `AsyncMethodBuilder` と侵入型ステートマシンプールにより、タスクの生成・待機・合成・キャンセルのすべてをメインスレッド上で GC アロケーションゼロで実行します。
 
 ---
 
-## 🆚 UniTaskやCoroutineとの違い
+## 主な特徴
 
-Storyは、汎用非同期処理ライブラリである **UniTask の代替ではありません。** あくまで **Coroutine(Unity)の代替** に特化しています。
-
-| 項目 | Omochaya Story | UniTask | Coroutine(Unity) |
-|------|:---:|:---:|:---:|
-| Coroutine(Unity)の置換 | **◎ 最適** | ○ | - |
-| 手動の進行制御 (`MoveNext`等) | **◎ 最適** | △ | ○ |
-| ネットワーク通信 / ファイルI/O | **△ (要ポーリング)** | ◎ | △ (要ポーリング) |
-| マルチスレッド | **×** | ◎ | × |
-| ゼロアロケーションへの特化 | **◎** | ○ | × |
-| 安全な後始末 | **◎** | ○ | × |
-
-**⭕ 向いているケース**
-RPGイベント / 会話システム / ターン制バトル / カットシーン / UIシーケンス など、**メインスレッドで完結するフレームベースのゲームロジック**において最高のパフォーマンスを発揮します。
+- **定常ゼロアロケーション:** ステートマシンを構造体プールおよび侵入型ストックで再利用し、実行中のヒープアロケーションをゼロに抑えます。
+- **遅延起動と柔軟な実行制御:** `async Story.Task` メソッドは呼び出し時点では起動せず、`.Start(owner)` による自動バンド実行のほか、`.MoveNext()` や `foreach` による手動ステップ実行に対応します。
+- **オーナー紐付けと自動一時停止 (`Story.Behaviour` / `Story.IOwner`):** 指定したコンポーネントの破棄を検知して自動キャンセルし、`GameObject` やコンポーネントの有効／無効（`OnEnable` / `OnDisable`）に応じてタスクを自動一時停止・再開します。
+- **3段階のキャンセルモード (`Safe` / `DontThrow` / `Drop`):** `finally` ブロックの確実な実行（`Safe`）、例外を投げないフラグ分岐（`DontThrow`）、即座の破棄（`Drop`）をタスク単位で切り替えられます。
+- **ゼロアロケーションなタスク合成 (`With` / `Until` / `Timeout` / `Then`):** 並行待機、競争待機（勝者決定時の敗者自動キャンセル）、タイムアウト、直列連結をアロケーションなしで記述できます。
+- **非同期プレハブストック (`Story.CompStock`):** `GameObject.InstantiateAsync` をバックグラウンドで駆動し、プール在庫を自動補充するコンポーネントストック機構を備えています。
+- **リアルタイム監視ウィンドウ (`Story Monitor`):** エディタ上で実行中・待機中タスクの親子チェーン、オーナー、生成時のスタックトレースをリアルタイムに追跡できます。
 
 ---
 
-## ✨ 特徴 (Features)
-
-**「コルーチンにできることは全部できる。コルーチンにできないことも async だからできる」**
-Storyは単なる非同期ライブラリではなく、シーケンス制御におけるコルーチンの完全な上位互換を目指して設計されています。
-
-### 1. 【Storyでも】コルーチンにできることは全部できる
-* **コルーチンと同じメンタルモデル:** サブタスクの待機、`foreach` や `MoveNext()` を用いた手動進行制御、タスクを変数に保持した任意タイミングでの起動・停止などが、**そのまま同じメンタルモデルで** `async/await` を使って記述できます。
-* **直感的なコンテキストスイッチ:** `await Story.YieldFixed` や `await Story.YieldLate` を呼ぶだけで、実行タイミング（Update層）を即座かつシームレスに移動できます。
-* **脱・トークンバケツリレー:** `CancellationToken` を引き回す必要はなく、紐づけたオーナーオブジェクトの破棄や `Stop()` メソッドで直感的にキャンセルを制御できます。
-
-### 2. 【Storyだから】コルーチンにできないこともできる
-* **究極のゼロアロケーション & 高速実行:** 独自のステートマシンプールと世代管理付きIDにより、実行中のGCアロケートを排除（※キャンセル例外時とデバッグ時を除く）。Hot/Coolデータ分割によりCPUキャッシュヒット率を高め、高速な反復処理を実現しています。
-* **戻り値が受け取れる:** `async/await` ベースのため、サブタスクからの戻り値を自然に受け取れます。
-* **コルーチンの弱点を克服した「安全な後始末」:**
-  標準のコルーチンはオブジェクト破棄時に `finally` が呼ばれず強制終了する弱点がありますが、Storyはキャンセル例外により安全な後始末を保証します。また**キャンセルモード**を設定することで、例外を発行しないコルーチン特有の軽さを取り戻すことも可能です。後始末の不要なタスクが多い場合はデフォルト動作を `Drop` にし、必要なタスクのみキャンセル例外を使用する `Safe` にすることも可能です。
-
-### 3. ゲーム制作に便利な追加機能
-* **ゲーム特化コンビネータ:** 実行中の他のタスクがキャンセルされても道連れにしない `With` (並行実行) や、いずれかのタスクが完了した瞬間に敗者を自動的に安全なキャンセル処理へ移行する `Until` (競争実行) を搭載しています。
-* **Tween アニメーション:** タスクシステムに統合されたゼロアロケーションのアニメーション機能。TransformやUIコンポーネントの移動・フェードなどの変化を、目標値や時間を繋げるだけの直感的な記述で簡単に動かせます。
-
-### 4. デバッグツール標準搭載
-リアルタイムにタスクの実行状態を可視化する「Task Monitor」、プールの使用状況・メモリを追跡する「Pool Monitor」の2つの専用EditorWindowを完備しています。Task Monitorではコールスタック表示、コードジャンプ機能などもサポートしており、スムーズなデバッグが可能です。
-
----
-
-## ⚙️ 動作要件 (Requirements)
+## 動作環境
 
 * **Tested on:** Unity 6.3
 * **Language:** C# 9.0 以上
+* **Dependencies:**
+  * `com.omochaya.piece` (`2.0.0` 以上)
 
 > **Note:**
-> 本フレームワークは C# 9.0 の機能や `System.Runtime.CompilerServices.Unsafe` などを利用しているため、理論上は **Unity 2022.3 LTS 以降** であれば動作するはずです。
+> 本フレームワークは C# 9.0 の機能や `System.Runtime.CompilerServices.Unsafe`、`GameObject.InstantiateAsync` などを利用しているため、**Unity 2022.3 LTS (2022.3.20f1) 以降** で動作します。
 
 ---
 
-## 📦 インストール方法 (Installation)
+## インストール
 
-Unity Package Manager (UPM) を使用してインストールします。
+Unity Package Manager（`Window > Package Manager`）の `+` ボタンから **Add package from git URL...** を選択し、依存パッケージの順に以下の URL を追加してください。
 
-1. Unityエディタのメニューから `Window` > `Package Manager` を開きます。
-2. 左上の `+` ボタンをクリックし、`Add package from git URL...` を選択します。
-3. 以下のURLを入力して `Add` をクリックします。
-
-```text
-https://github.com/yananose/omochaya.git?path=/Omochaya/Story#story/1.3.0
-```
-
-> **💡 バージョン指定について**
-> 上記のURLはバージョン `1.3.0` で固定されています。最新版や別のバージョンを利用したい場合は、URL末尾の `#story/1.3.0` の部分を任意のバージョンタグ（例: `#story/1.0.0`）に変更するか、`#` 以降を削除して `main` ブランチの最新を取得してください。
-
-> **💡 テストコードの導入**
-> インストール後、Package Managerの Story のページから `Samples` にある `Framework Validation & Allocation Tests` をプロジェクトにインポートできます。生きたリファレンスとしてご活用ください。
+1. **Omochaya Piece**（先にインストールしてください）
+   ```text
+   https://github.com/yananose/omochaya.git?path=/Omochaya/Piece#piece/2.0.0
+   ```
+2. **Omochaya Story**
+   ```text
+   https://github.com/yananose/omochaya.git?path=/Omochaya/Story#story/2.0.0
+   ```
 
 ---
 
-## 🚀 基本的な使い方 (Getting Started)
+## セットアップ（必須）
 
-### 1. マネージャーの更新設定
-タスクを処理するため、プロジェクトのメインループなどで、各実行タイミングの Update を呼び出してください。
-また、実行中のアロケーションを回避したい場合は、`Story.WarmupMode()` を利用してタスクのプールを事前確保してください。
-
-```csharp
-using Omochaya;
-
-public class StoryManager : MonoBehaviour
-{
-    void Awake() 
-    {
-        // 〜任意〜 キャンセルモードの指定
-        Story.DefaultCancelMode = Story.CancelMode.Drop;
-
-        // 〜任意〜 一度に実行するおおよそのタスク数の指定（実際に使用するタスク数よりも多めに指定してください）
-        Story.Warmup(256);
-
-        // 〜任意〜 各タスクのプールの事前確保
-        using (Story.WarmupMode())
-        {
-            // 使用するタスクのプールを事前確保する
-            // ※引数を省略するとCapacity属性で指定したサイズ、なければデフォルトサイズで確保します
-            MyTask1().Warmup(16);
-            MyTask2().Warmup();
-        }
-    }
- 
-    // 【必須】更新処理の呼び出し
-    void Update() { Story.Update(); }
- 
-    // 〜任意〜 LateUpdateでの更新処理の呼び出し
-    void LateUpdate() { Story.LateUpdate(); }
-    // 〜任意〜 FixedUpdateでの更新処理の呼び出し
-    void FixedUpdate() { Story.FixedUpdate(); }
-}
-```
-
-### 2. タスクの定義と実行
-`Story.Task` を戻り値とする `async` メソッドを定義し、標準の `MonoBehaviour` に紐づけて `Start` します。
+`Story` はメインスレッドの更新ループから手動で駆動します。ゲームのエントリーポイントとなる `MonoBehaviour`（1箇所のみ）から毎フレーム更新メソッドを呼び出してください。
 
 ```csharp
 using UnityEngine;
 using Omochaya;
 
-public class Actor : MonoBehaviour 
+public sealed class StoryRunner : MonoBehaviour
 {
-    void Start()
+    void Awake()
     {
-        // 自身(this)をライフサイクルのオーナーとしてタスクを起動
-        // （GameObjectが破棄された場合は、自動的にタスクもキャンセル・解放されます）
-        ActionSequence().Start(this);
-    }
+        // 【任意】デフォルトのキャンセル挙動を指定（既定値は CancelMode.Safe）
+        Story.DefaultCancelMode = Story.CancelMode.Safe;
 
-    async Story.Task ActionSequence()
-    {
-        // 1. 条件を満たすまで毎フレーム待機
-        while (!Input.GetKeyDown(KeyCode.Space)) { await Story.Yield; }
+        // 【任意】タスク管理配列とプールの初期容量を事前確保（既定値は 1024）
+        Story.Warmup(1024);
 
-        // 2. 指定した時間（秒）だけ待機
-        await Story.WaitTime(1.0f);
-
-        // 3. 別のサブタスクを呼び出して完了を待つ
-        var result = await SubSequence();
-        if (Story.HasValidResult())
+        // 【任意】並列実行数の多いタスクのステートマシンプールを事前確保
+        using (Story.WarmupMode())
         {
-            Debug.Log($"サブタスク完了: {result}");
+            Story.WaitTime(0f).Warmup(64);
         }
     }
 
-    // 初回実行時に確保されるこのタスク専用プールのサイズを指定（オプション）
-    [Story.Capacity(128)]
-    async Story.Task<int> SubSequence()
+    void Update() => Story.Update();
+    void LateUpdate() => Story.LateUpdate();
+    void FixedUpdate() => Story.FixedUpdate();
+}
+```
+
+---
+
+## 基本的な使い方
+
+公開 API はすべて `Omochaya` 名前空間に定義されています。
+
+```csharp
+using UnityEngine;
+using Omochaya;
+```
+
+### 1. タスクの定義と起動・オーナー紐付け
+
+`Story.Behaviour` を継承したコンポーネント（または任意の `Component`）をオーナーに指定して `.Start(owner)` で起動します。
+
+```csharp
+public sealed class SampleActor : Story.Behaviour
+{
+    Story.Task actionTask;
+
+    void Start()
     {
+        // 遅延起動：Start(this) を呼ぶまで実行されません
+        actionTask = MoveSequenceTask();
+        actionTask.Start(this);
+    }
+
+    async Story.Task MoveSequenceTask()
+    {
+        // 1フレーム待機（Update バンド）
         await Story.Yield;
+
+        // 秒数待機・フレーム数待機
+        await Story.WaitTime(1.5f);
+        await Story.WaitFrame(10);
+
+        // 実行タイミング（バンド）の切り替え
+        await Story.YieldLate;  // 以降の処理は LateUpdate で実行
+        await Story.YieldFixed; // 以降の処理は FixedUpdate で実行
+        await Story.Yield;      // Update に戻す
+
+        // 戻り値ありタスクの待機
+        int score = await CalculateScoreTask();
+        if (Story.HasValidResult())
+        {
+            Debug.Log($"Score: {score}");
+        }
+    }
+
+    async Story.Task<int> CalculateScoreTask()
+    {
+        await Story.WaitTimeUnscaled(0.5f);
         return 100;
     }
 }
 ```
 
+> **💡 ヒント：待機ハンドルの直接利用**
+> タスク内でループ待機する場合は、`Story.WaitTime(sec)` を `await` する代わりに `Story.WaitTimeHandle` などの構造体ハンドルを直接使うと、子タスクの割り当てすら不要になり最速で動作します。
+> ```csharp
+> var wait = new Story.WaitTimeHandle(1.5f);
+> while (wait.IsBusy()) { await Story.Yield; }
+> ```
+
 ---
 
-## ⚡ パフォーマンスチューニング (ITaskOwner)
+### 2. 条件待機とタスク合成（クロージャ回避設計）
 
-標準の `MonoBehaviour` でも動作しますが、数千のタスクを回す際のUnityオブジェクト偽装nullチェックの微小なオーバーヘッドを削りたい場合や、タスクの一時停止をしたい場合は、`Story.TaskBehaviour` を継承（または `ITaskOwner` を実装）してください。
+ラムダ式による外部変数キャプチャ（ヒープアロケーション）を防ぐため、判定対象やコールバック引数は第1引数 `args` 経由で渡します。
 
 ```csharp
-public class HeavyActor : Story.TaskBehaviour
+// 条件待機（WaitUntil / WaitWhile）
+await Story.WaitUntil(this, static self => self.isReady);
+
+// 並行待機（With）：両方完了するまで待機（片方が Stop されても他方は道連れにしません）
+await TaskA().With(TaskB());
+
+// 競争待機（Until）：どちらか一方が正常完了した瞬間に、敗者側を自動で Stop() して終了
+await TaskA().Until(TaskB());
+
+// 戻り値あり競争待機（Until<R>）：先に完了したタスクの結果を取得
+string winner = await FetchFromServerA().Until(FetchFromServerB());
+
+// タイムアウト（Timeout / TimeoutUnscaled）
+await LongTask().Timeout(3.0f);
+if (!Story.HasValidResult())
 {
-    void Start() { HeavySequence().Start(this); }
-    
-    async Story.Task HeavySequence()
+    Debug.Log("タイムアウトまたはキャンセルされました");
+}
+```
+
+---
+
+### 3. キャンセル制御と `finally` クリーンアップ
+
+タスクは `.Stop()` の呼び出し、オーナーの `Destroy`、`await Story.Cancel` / `await Story.Break` によってキャンセルされます。
+
+```csharp
+async Story.Task SafeWorkTask()
+{
+    // Safe（既定）: キャンセル時に例外を投げて finally を確実に実行
+    // DontThrow: 例外を投げず Story.IsCanceled フラグで手動分岐
+    // Drop: finally を実行せず即座にタスクを破棄
+    Story.TaskCancelMode = Story.CancelMode.Safe;
+
+    try
     {
         while (true)
         {
-            // this.gameObject が非アクティブの間、進行は自動的に一時停止します
             await Story.Yield;
         }
     }
+    finally
+    {
+        // キャンセル時も必ずここを通ります（※オーナー破棄時はオーナーを参照しないでください）
+        CleanupResources();
+
+        // finally 内でさらに非同期処理を await したい場合は Uncancel() でキャンセル状態を解除します
+        Story.Uncancel();
+        await Story.WaitFrame(5);
+
+        // Uncancel() するとタスクは成功扱いになります。失敗扱いにしたいときは Break あるいは Cancel し直してください
+        await Story.Break;
+    }
 }
 ```
+
+> **⚠️ `try-catch` 使用時の注意**
+> タスク内で `catch (Exception e)` を使う場合は、必ず `if (Story.IsCanceledException(e)) { throw; }` でキャンセル例外を再スローしてください。握りつぶすとキャンセル処理が中断されます。
+
+---
+
+### 4. 手動実行 (`MoveNext` / `foreach`) と寿命維持 (`Keep` / `By`)
+
+`.Start()` を呼ばずに生成したタスクは手動タスクとして扱われ、毎フレーム手動でステップ実行できます。
+
+```csharp
+// タスク外で手動タスクを保持する場合は Keep() を呼びます（呼ばないと次フレームに自動破棄されます）
+// タスク内で生成したタスクは、外側のタスクが終了するまで保持されます
+var manualTask = StepByStepTask();
+manualTask.Keep();
+
+// 1ステップずつ進行
+while (manualTask.MoveNext())
+{
+    // ...
+}
+
+// foreach での列挙（途中で break すると Dispose() 経由で自動 Stop() されます）
+foreach (var _ in StepByStepTask().At(this))
+{
+    if (shouldAbort) { break; }
+    await Story.Yield;
+}
+```
+
+---
+
+### 5. 非同期プレハブストック (`Story.CompStock`)
+
+`Story.ICompStockable<T>` を実装したコンポーネントをプレハブから非同期生成（`GameObject.InstantiateAsync`）し、在庫が減るとバックグラウンドで自動補充します。
+
+```csharp
+public sealed class Bullet : Story.Behaviour, Story.ICompStockable<Bullet>, Piece.IResettable
+{
+    public Bullet Next { get; set; }
+    public int Age { get; set; }
+    public GameObject GameObject { get; set; }
+    public Transform Transform { get; set; }
+
+    public void Reset() { /* 返却時の初期化 */ }
+}
+
+// 1. 待機用ルートオブジェクトの登録（非アクティブな Transform を指定）
+Story.CompStock.Prepare(poolRootTransform);
+
+// 2. プレハブと目標ストック数の登録（バックグラウンド補充タスクが開始されます）
+Story.CompStock.Init<Bullet>(runnerOwner, bulletPrefab, stock: 16);
+
+// 3. 貸出と返却
+var bullet = Story.CompStock.Rent<Bullet>(parentTransform);
+var handle = new Story.Existence(bullet); // 世代付き生存チェック用ハンドル
+
+if (handle.IsAlive)
+{
+    Story.CompStock.Return(bullet);
+}
+```
+
+---
+
+## エディタ機能・デバッグ
+
+### Story Monitor
+
+Unity メニューの **`Window > Omochaya > Story Monitor`** から、Play モード中の全タスクをリアルタイムに監視できます。
+
+- **タスク一覧表示:** 所属バンド（`Auto` / `Manual` / `Late` / `Fixed`）および `await` / `MoveNext` による親子関係などの情報を一覧表示します。
+- **生成元スタックトレース追跡:** ツールバーの **Enable Tracking** を有効にすると、タスク選択時に生成時のスタックトレースと該当ソース行へのジャンプリンクが表示されます。
+- **コンテキストメニュー:** 行を右クリックしてオーナーオブジェクトの検索（Ping）やタスクの強制終了（Stop）が行えます。
 
 ---
 
 ## Scripting Define Symbols
 
-* `STORY_NO_DEBUG` ：エディタ上でもエディタ実行でない場合と同等の処理になります。モニタ類には情報が表示されなくなりますが、テストは行なえますのでアロケーションが発生しないことをテストで確認できるようになります。なお、エディタ実行でない場合は `STORY_NO_DEBUG`を設定していなくても最適化されます。
-* `STORY_DEBUG` ：エディタ実行でない場合でもエディタ実行と同等の処理になります。実機でデバッグログ等を確認したい時に使用してください。 **製品版では必ず無効にしてください。**
-* `STORY_NO_PRE_CAPACITY` ：事前確保を行わずに初回実行時にプールが確保される場合に `[Story.Capacity()]` を無視してデフォルトサイズのプールを確保します。実行中のリフレクションを回避したい時に使用してください。
-* `STORY_FULL_TUNE` ：エディタ実行でない場合に `Story` が行うエラーや例外の出力を無効化します。無駄を完全に排除しますが `crashlytics` 等で `Story` が行うエラーや例外が検知できなくなります。
-* `STORY_NO_TIME_CACHE` ： `Tween` で使用する `Time.deltaTime` 等のキャッシュを無効化します。キャッシュは `PlayerLoop` を利用し `EarlyUpdate` の最後で行っており、それが都合が悪い場合に使用してください。トレードオフで実行速度が低下します。
-* `STORY_EASE_COMPACT` ： `Tween` で使用する `Ease` を共通化しコンパイル時間とバイナリサイズを節約します。トレードオフで実行速度が低下します。
-* `STORY_MOVER_FAST` ： `Tween` で使用するタスクを細分化し実行速度を向上させます。トレードオフでコンパイル時間とバイナリサイズが増加します。
+プロジェクトの `Project Settings > Player > Scripting Define Symbols` に以下のシンボルを設定することで、ビルド構成に応じた最適化・機能切り替えが可能です。
+
+| シンボル | 説明 |
+| :--- | :--- |
+| `OMOCHAYA_DEBUG` | 実機ビルドでも `Story Monitor` 用のデバッグ情報やアサートを有効化します。 |
+| `OMOCHAYA_NO_DEBUG` | エディタ上でもデバッグ計測・アサート・トレースをすべて無効化し、製品版と同等のパフォーマンスで動作させます。 |
+| `OMOCHAYA_FULL_TUNE` | リリースビルド時の `RuntimeAssert` や `LogException` を除去し、実行速度を最優先にします。 |
+| `OMOCHAYA_NO_RUNTIME_INIT` | `Story.Time.RegisterTimeCache()` の自動登録（`[RuntimeInitializeOnLoadMethod]`）を無効化します。定義した場合は初期化時に手動で `Story.Time.RegisterTimeCache();` を呼び出してください。 |
+| `OMOCHAYA_STORY_NO_TIME_CACHE` | `EarlyUpdate` での `Story.Time` フレーム時刻キャッシュを無効化し、`UnityEngine.Time` を直接参照します。 |
 
 ---
 
-## Tween Animations
+## サンプル・テスト
 
-Omochaya Storyは、タスクシステムに統合されたゼロアロケーションのTween（アニメーション）機能を提供しています。
-対象のコンポーネントに対する拡張メソッドとして実装されているため、直感的なメソッドチェーンで記述できます。
-
-### 基本的な使い方 (To / By, Interval / Speed)
-
-Tweenの目標値は `To()`（絶対値）または `By()`（相対値）で指定し、アニメーションの進行は `Interval()`（時間・秒）または `Speed()`（速度）でタスク化します。
-
-```csharp
-using UnityEngine;
-using Omochaya;
-
-public class TweenSample : MonoBehaviour
-{
-    [SerializeField] RectTransform rectTransform;
-    [SerializeField] CanvasGroup canvasGroup;
-    public float MyValue;
-
-    public async Story.Task PlayAnimations()
-    {
-        // 時間（秒）を指定して絶対座標へ移動
-        await this.rectTransform.TweenLocalPosition().To(new Vector3(100f, 50f, 0f)).Interval(1.0f);
-
-        // 速度を指定して現在の値から相対的に移動
-        await this.rectTransform.TweenAnchoredPosition().By(new Vector3(0f, 50f, 0f)).Speed(200f);
-
-        // アルファ値を1.0へ時間指定でフェード
-        await this.canvasGroup.TweenAlpha().To(1.0f).Interval(0.5f);
-
-        // 任意のパラメータを変化（MyValue を 0 から 100 へ 50/sec の速度で変化させる）
-        await Story.Tween(0f, 100f, 50f, this, static (self, value) => self.MyValue = value);
-    }
-}
-```
-
-### イージング (Easing) の適用
-
-アニメーションのカーブは `Story.EaseFast` などを引数に渡すことで簡単に適用できます。
-
-```csharp
-// 減速（Deceleration）しながら移動
-await this.rectTransform.TweenLocalScale()
-    .To(Vector3.one)
-    .Interval(1.0f, Story.Ease.QuadDec);
-
-// AnimationCurve を直接使用することも可能です
-[SerializeField] AnimationCurve myCurve;
-// ...
-await this.rectTransform.TweenLocalPosition()
-    .To(Vector3.one)
-    .Interval(1.0f, Story.Ease.Curve(myCurve));
-```
-
-用意している主要なイージングは以下の通りです。
-
-* `SineAcc`, `QuadAcc`, `CubicAcc`, `QuartAcc`, `SqrtAcc`, `ExpoAcc`, `CircAcc`, `BackAcc`, `ElasticAcc`, `BounceAcc`
-* `SineDec`, `QuadDec`, `CubicDec`, `QuartDec`, `SqrtDec`, `ExpoDec`, `CircDec`, `BackDec`, `ElasticDec`, `BounceDec`
-* `None` (デフォルト。線形補間), `Reverse()`, `PowAcc(pow)`, `PowDec(pow)`, `Curve(curve)`, `FromTo(a,b)`
-* `ease.Stitch(ease)`: ２つのイージング組み合わせて InOut/OutIn を作成（逆方向は繋がらない）。
-
-### 操作対象の自由な指定
-
-`To()` `By()` に引数名を指定することで指定した要素だけを変化させることができます。
-
-```csharp
-async Story.Task PlaySpecificAnimations()
-{
-    // x を加速移動させるアニメーション
-    var task1 = this.rectTransform.TweenLocalPosition().To(x: 100f).Interval(100f, Story.Ease.QuadAcc);
-    
-    // y を減速移動させるアニメーション
-    var task2 = this.rectTransform.TweenLocalPosition().To(y: 50f).Interval(100f, Story.Ease.QuadDec);
-
-    // 全てのタスクの完了を待機（x は加速移動しつつ y は減速移動します。z は変化しないのでタスク外で操作可能です）
-    await task1.With(task2);
-}
-```
-
-### 複数Tweenのシームレスな連続再生
-
-`ref double start` を引数に渡すことで、複数のTweenを滑らかに連結（チェイン）して再生できます。
-Tweenタスクの生成時に所要時間が自動的に加算されるため、フレーム単位の実行遅延に影響されることなく、前のタスクの終了直後に次のタスクの開始時刻を正確に設定できます。
-
-```csharp
-async Story.Task PlaySequentialAnimations()
-{
-    this.rectTransform.localPosition = Vector3.zero;
-
-    // 現在の基準時間を取得
-    var start = Story.GetStart(); 
-
-    // 1つ目のアニメーション。生成時に所要時間が計算され start に加算されます
-    var task1 = this.rectTransform.TweenLocalPosition().To(x: 50f).Speed(100f, Story.Ease.SineAcc, ref start);
-    
-    // 2つ目のアニメーション。task1の終了時刻がtask2の開始時刻となるため、動きが切れ目無くつながります。
-    var task2 = this.rectTransform.TweenLocalPosition().By(x: 50f).Speed(100f, Story.Ease.SineDec, ref start);
-
-    // 全てのタスクの完了を待機
-    await task1.With(task2);
-}
-```
-
-### 主な対応コンポーネントとプロパティ
-
-主要なUnityコンポーネント向けに、以下の拡張メソッドが標準で用意されています。
-
-*   **Transform**: `TweenLocalPosition()`, `TweenPosition()`, `TweenLocalScale()`, `TweenLocalRotation()`, `TweenRotation()`, `TweenLocalEulerAngles()`, `TweenEulerAngles()`
-*   **RectTransform**: `TweenAnchoredPosition()`, `TweenSizeDelta()`, `TweenPivot()`
-*   **CanvasGroup / TMP_Text**: `TweenAlpha()`
-*   **TMP_Text**: `TweenFontSize()`, `TweenMaxVisibleCharacters()`
-*   **Image**: `TweenFillAmount()`
-*   **Graphic / SpriteRenderer**: `TweenColor()`
-*   **Slider**: `TweenValue()`
-*   **Camera**: `TweenFieldOfView()`, `TweenOrthographicSize()`, `TweenBackgroundColor()`
-*   **AudioSource**: `TweenVolume()`, `TweenPitch()`
+Package Manager の `Omochaya Story` ページにある **Samples** タブから **Framework Validation & Allocation Tests** をインポートすると、Unity Test Framework（Test Runner）でタスクライフサイクル・キャンセル・合成処理のゼロアロケーションテストを実行できます。
 
 ---
 
-## ⚠️ 制約事項 (Limitations)
+## ライセンス
 
-`async` 構文を採用していますが、Story特有の以下の制約があります。
-
-* **メインスレッド限定:** マルチスレッドには対応していません。
-* **複数からの同時 await 禁止:** 1つのタスクを複数箇所から同時に await することはできません。
-* **終了したタスクの await 禁止:** すでに完了したタスクを await して結果を取り出すことはできません。
-* **外部非同期タスクとの混在不可:** Storyの非同期メソッド内で、標準の `Task` や `UniTask` などの外部非同期メソッドを await することはできません。逆も同様です。
-* **メモリの疎化:** 実行中の動的アロケーションを防ぐため、プール拡張時にメモリを大きく確保します。同時実行数が少ない場合はCPUキャッシュ効率が低下する可能性があるため、高度な最適化を行う場合は `Story.WarmupMode()` 等で初期サイズを調整してください。
-* **特殊なキャンセルモード利用時の注意:** `Story.TaskCancelMode` でキャンセル時の挙動を変更する場合、`DontThrow` 指定時はすべての `await` 直後に `if (Story.IsCanceled) { return; }` による手動キャンセル確認が必要です。また、`Drop` 指定時は `finally` ブロックが実行されずにタスクが消失するため、後始末が必要なタスクには絶対に使用しないでください。
-
----
-
-## 📄 ライセンス (License)
-
-MIT License
-
-> **注意:** 本ライブラリは個人開発のため、不具合対応や機能追加に時間がかかる場合、または更新が停止する場合があります。ご利用の際は自己責任でお願いいたします。
+[MIT License](LICENSE)

@@ -11,6 +11,7 @@
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.Editor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.tween.Tests")]
 
 namespace Omochaya
 {
@@ -19,6 +20,8 @@ namespace Omochaya
     using UnityEngine;
     using HiddenPiece;
     using HiddenStory;
+    using UnityEngine.LowLevel;
+    using UnityEngine.PlayerLoop;
 
     /*
 
@@ -544,6 +547,95 @@ namespace Omochaya
         {
             self.GetExtra<E>() = extra;
         }
+
+#if STORY_NO_TIME_CACHE
+#else
+
+    /// <summary></summary>
+    public static class Time
+    {
+
+        // statics
+
+        /// <summary>The double precision time at the beginning of this frame. This is the time in seconds since the start of the game.</summary>
+        public static double timeAsDouble;
+        /// <summary>The double precision timeScale-independent time for this frame. This is the time in seconds since the start of the game.</summary>
+        public static double unscaledTimeAsDouble;
+        /// <summary>The interval in seconds from the last frame to the current one.</summary>
+        public static float deltaTime;
+        /// <summary>The timeScale-independent interval in seconds from the last frame to the current one.</summary>
+        public static float unscaledDeltaTime;
+        /// <summary>The total number of frames since the start of the game.</summary>
+        public static int frameCount;
+
+        // methods
+
+        static void UpdateCache()
+        {
+            timeAsDouble = UnityEngine.Time.timeAsDouble;
+            unscaledTimeAsDouble = UnityEngine.Time.unscaledTimeAsDouble;
+            deltaTime = UnityEngine.Time.deltaTime;
+            unscaledDeltaTime = UnityEngine.Time.unscaledDeltaTime;
+            frameCount = UnityEngine.Time.frameCount;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void RegisterTimeCache()
+        {
+            UpdateCache(); // 初期値
+
+            var defaultLoop = PlayerLoop.GetCurrentPlayerLoop();
+            var customLoop = new PlayerLoopSystem { type = typeof(Time), updateDelegate = Time.UpdateCache };
+
+            if (PlayerLoopUtility.AppendToPhase<EarlyUpdate>(ref defaultLoop, customLoop)) { PlayerLoop.SetPlayerLoop(defaultLoop); }
+            else { Dev.LogError(HiddenStory.Messages.Exceptions.TimeCacheInjectionFailed); }
+        }
+    }
+
+    static class PlayerLoopUtility
+    {
+        /// <summary>
+        /// 指定したメインフェーズの「一番最後」にカスタムループを追加します。
+        /// </summary>
+        internal static bool AppendToPhase<TTargetPhase>(ref PlayerLoopSystem rootLoop, PlayerLoopSystem customLoop)
+            where TTargetPhase : struct
+        {
+            if (rootLoop.subSystemList == null) return false;
+
+            for (int i = 0; i < rootLoop.subSystemList.Length; i++)
+            {
+                if (rootLoop.subSystemList[i].type == typeof(TTargetPhase))
+                {
+                    var subSystems = rootLoop.subSystemList[i].subSystemList ?? new PlayerLoopSystem[0];
+                    foreach (var subSystem in subSystems)
+                    {
+                        if (subSystem.type == customLoop.type)
+                        {
+                            // Dev.Log($"登録済み： {subSystem}");
+                            return true;
+                        }
+                    }
+                    var newSubSystems = new PlayerLoopSystem[subSystems.Length + 1];
+
+                    // 既存のものをすべてコピー
+                    System.Array.Copy(subSystems, 0, newSubSystems, 0, subSystems.Length);
+                    // 最後尾にカスタムループを配置
+                    newSubSystems[subSystems.Length] = customLoop;
+
+                    rootLoop.subSystemList[i].subSystemList = newSubSystems;
+                    return true;
+                }
+
+                if (AppendToPhase<TTargetPhase>(ref rootLoop.subSystemList[i], customLoop))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+#endif
 
     }
 }

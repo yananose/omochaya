@@ -1,0 +1,26 @@
+{
+  "name": "com.omochaya.story.tween",
+  "version": "2.0.0",
+  "displayName": "Omochaya Story Tween",
+  "description": "A zero-allocation, struct-based tweening engine built on top of Omochaya Story.",
+  "unity": "2022.3",
+  "author": {
+    "name": "yananose",
+    "url": "https://github.com/yananose"
+  },
+  "keywords": [
+    "tween",
+    "animation",
+    "easing",
+    "zero-allocation",
+    "performance"
+  ],
+  "license": "MIT",
+  "samples": [
+    {
+      "displayName": "Framework Validation & Allocation Tests",
+      "description": "A suite of Unity Test Framework (UTF) scripts covering pooling, task lifecycles, tweening, and strict zero-allocation validation.",
+      "path": "Samples~/Tests"
+    }
+  ]
+}

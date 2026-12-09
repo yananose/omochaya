@@ -886,7 +886,7 @@ namespace OmochayaTests
                 tasks.Add(t);
             }
 
-            var monitors = IPieceMonitorForDebug.Monitors;
+            var monitors = Omochaya.HiddenPiece.IPieceMonitorForDebug.Monitors;
             if (0 < monitors.Count)
             {
                 var monitor = monitors.Find(m => m != null && m.PieceName.Contains("SpikeTask"));
@@ -917,22 +917,6 @@ namespace OmochayaTests
                 Assert.AreSame(scope1, StoryWarmupper.Shared, "外側のスコープに正しく復元されるべき");
             }
             Assert.IsNull(StoryWarmupper.Shared, "すべてのスコープ終了後は無効であるべき");
-        }
-
-        [Test]
-        public void Pool_境界値での配列拡張テスト()
-        {
-            var pool = Piece.Pool<int>.Shared;
-            pool.Expand(8);
-
-            var ids = new List<Piece.Id>();
-            for (int i = 0; i < 8; i++) { ids.Add(pool.Alloc()); }
-
-            Piece.Id extraId = default;
-            Assert.DoesNotThrow(() => extraId = pool.Alloc(), "限界値での追加割り当てが例外なく成功すること");
-
-            foreach (var id in ids) { pool.UnsafeFree(id.Index); }
-            if (extraId.IsValid) { pool.UnsafeFree(extraId.Index); }
         }
     }
 }

@@ -4,10 +4,9 @@ namespace OmochayaTests
     using System.Collections;
     using System.Collections.Generic;
     using NUnit.Framework;
-    using UnityEngine;
     using UnityEngine.TestTools;
     using Omochaya;
-    using Omochaya.HiddenStory;
+    using Time = UnityEngine.Time;
 
     public class StoryCombinatorTests : StoryTestBase
     {

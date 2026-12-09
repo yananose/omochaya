@@ -10,10 +10,12 @@
 // --------------------------------------------------------------------------------------------------------------------
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.piece.Editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.piece.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.Editor")]
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.tween")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.tween")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.tween.Tests")]
 
 namespace Omochaya
 {

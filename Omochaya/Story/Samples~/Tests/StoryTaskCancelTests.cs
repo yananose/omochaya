@@ -101,7 +101,7 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Task_オーナー破棄時にStory.IOwnerと通常Componentの両方で自動キャンセルされること()
+        public IEnumerator Task_オーナー破棄時にIOwnerと通常Componentの両方で自動キャンセルされること()
         {
             var fastOwnerFinally = false;
             var normalOwnerFinally = false;

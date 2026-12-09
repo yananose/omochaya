@@ -1,6 +1,6 @@
 {
   "name": "com.omochaya.story",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "displayName": "Omochaya Story",
   "description": "A high-performance, zero-allocation async/await task system designed to completely replace Unity's default coroutine (IEnumerator).",
   "unity": "2022.3",
@@ -19,7 +19,7 @@
   "samples": [
     {
       "displayName": "Framework Validation & Allocation Tests",
-      "description": "A suite of Unity Test Framework (UTF) scripts covering task lifecycles, parallel execution logic, and strict zero-allocation validation.",
+      "description": "A suite of Unity Test Framework (UTF) scripts covering pooling, task lifecycles, tweening, and strict zero-allocation validation.",
       "path": "Samples~/Tests"
     }
   ]

@@ -8,7 +8,9 @@ namespace OmochayaTests
     using UnityEngine;
     using UnityEngine.TestTools;
     using Omochaya;
+    using Omochaya.HiddenPiece;
     using Omochaya.HiddenStory;
+    using Time = UnityEngine.Time;
 
     // ------------------------------------------------------------------------
     // テスト共通基底クラス

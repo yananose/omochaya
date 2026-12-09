@@ -24,7 +24,6 @@ namespace Omochaya.HiddenStoryTween
         {
             internal const string CannotNormalizeEase = "始点と終点が近すぎるため正規化できません。";
             internal const string CannotStitchEase = "傾きが相反するイージング関数同士は縫い合わせる（Stitch）ことができません。";
-            internal const string TimeCacheInjectionFailed = "[TimeCache] プレイヤーループへの挿入に失敗しました。";
         }
 
         // ------------------------------------------------------------------------
@@ -60,7 +59,6 @@ namespace Omochaya.HiddenStoryTween
         {
             internal const string CannotNormalizeEase = "Cannot normalize because the start and end points are too close.";
             internal const string CannotStitchEase = "Cannot stitch easing functions with opposing slopes.";
-            internal const string TimeCacheInjectionFailed = "[TimeCache] Failed to inject into the PlayerLoop.";
         }
 
         // ------------------------------------------------------------------------

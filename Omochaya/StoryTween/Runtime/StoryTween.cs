@@ -7,15 +7,21 @@
 // Defines the core zero-allocation tweening engine, managing task scheduling, time steppers, and structural execution plans.
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.omochaya.story.tween.Tests")]
+
 namespace Omochaya
 {
     using System;
     using System.Runtime.CompilerServices;
     using UnityEngine;
-    using UnityEngine.LowLevel;
-    using UnityEngine.PlayerLoop;
     using HiddenPiece;
     using HiddenStoryTween;
+#if STORY_NO_TIME_CACHE
+    using Time = UnityEngine.Time;
+#else
+    using Time = Story.Time;
+#endif
 
     public static partial class StoryTween
     {
@@ -29,303 +35,303 @@ namespace Omochaya
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval with a structural updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U, E>(float interval, in U updater, E ease, ref double start)
+        public static Story.Task Create<U, E>(float interval, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             Dev.Assert(0f <= interval);
-            return float.Epsilon < interval ? TweenTask(default(ScaledTime), interval, updater, ease, ref start)
+            return float.Epsilon < interval ? Task(default(ScaledTime), interval, updater, ease, ref start)
                 : ImmediateTask(updater, ease.Calc(1f)); // interval = 0 : 即終了
         }
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval with a structural updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U, E>(float interval, in U updater, E ease)
+        public static Story.Task Create<U, E>(float interval, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             var start = GetStart();
-            return Tween(interval, updater, ease, ref start);
+            return Create(interval, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval with a structural updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U>(float interval, in U updater, ref double start)
+        public static Story.Task Create<U>(float interval, in U updater, ref double start)
             where U : struct, IUpdater
         {
-            return Tween(interval, updater, Ease.None, ref start);
+            return Create(interval, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval with a structural updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U>(float interval, in U updater)
+        public static Story.Task Create<U>(float interval, in U updater)
             where U : struct, IUpdater
         {
             var start = GetStart();
-            return Tween(interval, updater, Ease.None, ref start);
+            return Create(interval, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task Create<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
-            return Tween(interval, updater, ease, ref start);
+            return Create(interval, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation tween task executed over a specific interval using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<E, T>(float interval, T args, Action<T, float> update, E ease)
+        public static Story.Task Create<E, T>(float interval, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var start = GetStart();
             var updater = Updater(args, update);
-            return Tween(interval, updater, ease, ref start);
+            return Create(interval, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<T>(float interval, T args, Action<T, float> update, ref double start)
+        public static Story.Task Create<T>(float interval, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
-            return Tween(interval, updater, Ease.None, ref start);
+            return Create(interval, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task executed over a specific interval using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<T>(float interval, T args, Action<T, float> update)
+        public static Story.Task Create<T>(float interval, T args, Action<T, float> update)
         {
             var start = GetStart();
             var updater = Updater(args, update);
-            return Tween(interval, updater, Ease.None, ref start);
+            return Create(interval, updater, Ease.None, ref start);
         }
 
         // 【from/to/speed】
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed from a start to a target value with easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
+        public static Story.Task Create<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             Dev.Assert(0f <= speed);
-            return float.Epsilon < speed ? TweenTask(default(ScaledTime), Mathf.Abs((to - from) / speed), updater, ease.FromTo(from, to), ref start)
+            return float.Epsilon < speed ? Task(default(ScaledTime), Mathf.Abs((to - from) / speed), updater, ease.FromTo(from, to), ref start)
                 : ImmediateTask(updater, from); // speed = 0 : 始まらない
         }
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed from a start to a target value with easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U, E>(float from, float to, float speed, in U updater, E ease)
+        public static Story.Task Create<U, E>(float from, float to, float speed, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             var start = GetStart();
-            return Tween(from, to, speed, updater, ease, ref start);
+            return Create(from, to, speed, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed from a start to a target value, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U>(float from, float to, float speed, in U updater, ref double start)
+        public static Story.Task Create<U>(float from, float to, float speed, in U updater, ref double start)
             where U : struct, IUpdater
         {
-            return Tween(from, to, speed, updater, Ease.None, ref start);
+            return Create(from, to, speed, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed from a start to a target value, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<U>(float from, float to, float speed, in U updater)
+        public static Story.Task Create<U>(float from, float to, float speed, in U updater)
             where U : struct, IUpdater
         {
             var start = GetStart();
-            return Tween(from, to, speed, updater, Ease.None, ref start);
+            return Create(from, to, speed, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task Create<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
-            return Tween(from, to, speed, updater, ease, ref start);
+            return Create(from, to, speed, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation tween task driven by movement speed using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
+        public static Story.Task Create<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
             var start = GetStart();
-            return Tween(from, to, speed, updater, ease, ref start);
+            return Create(from, to, speed, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
+        public static Story.Task Create<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
-            return Tween(from, to, speed, updater, Ease.None, ref start);
+            return Create(from, to, speed, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation linear tween task driven by movement speed using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task Tween<T>(float from, float to, float speed, T args, Action<T, float> update)
+        public static Story.Task Create<T>(float from, float to, float speed, T args, Action<T, float> update)
         {
             var updater = Updater(args, update);
             var start = GetStart();
-            return Tween(from, to, speed, updater, Ease.None, ref start);
+            return Create(from, to, speed, updater, Ease.None, ref start);
         }
 
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval with a structural updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U, E>(float interval, in U updater, E ease, ref double start)
+        public static Story.Task CreateUnscaled<U, E>(float interval, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             Dev.Assert(0f <= interval);
-            return float.Epsilon < interval ? TweenTask(default(UnscaledTime), interval, updater, ease, ref start)
+            return float.Epsilon < interval ? Task(default(UnscaledTime), interval, updater, ease, ref start)
                 : ImmediateTask(updater, ease.Calc(1f)); // interval = 0 : 即終了
         }
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval with a structural updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U, E>(float interval, in U updater, E ease)
+        public static Story.Task CreateUnscaled<U, E>(float interval, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             var start = GetUnscaledStart();
-            return UnscaledTween(interval, updater, ease, ref start);
+            return CreateUnscaled(interval, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval with a structural updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U>(float interval, in U updater, ref double start)
+        public static Story.Task CreateUnscaled<U>(float interval, in U updater, ref double start)
             where U : struct, IUpdater
         {
-            return UnscaledTween(interval, updater, Ease.None, ref start);
+            return CreateUnscaled(interval, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval with a structural updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U>(float interval, in U updater)
+        public static Story.Task CreateUnscaled<U>(float interval, in U updater)
             where U : struct, IUpdater
         {
             var start = GetUnscaledStart();
-            return UnscaledTween(interval, updater, Ease.None, ref start);
+            return CreateUnscaled(interval, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task CreateUnscaled<E, T>(float interval, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
-            return UnscaledTween(interval, updater, ease, ref start);
+            return CreateUnscaled(interval, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled time tween task executed over a specific interval using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<E, T>(float interval, T args, Action<T, float> update, E ease)
+        public static Story.Task CreateUnscaled<E, T>(float interval, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var start = GetUnscaledStart();
             var updater = Updater(args, update);
-            return UnscaledTween(interval, updater, ease, ref start);
+            return CreateUnscaled(interval, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<T>(float interval, T args, Action<T, float> update, ref double start)
+        public static Story.Task CreateUnscaled<T>(float interval, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
-            return UnscaledTween(interval, updater, Ease.None, ref start);
+            return CreateUnscaled(interval, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task executed over a specific interval using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<T>(float interval, T args, Action<T, float> update)
+        public static Story.Task CreateUnscaled<T>(float interval, T args, Action<T, float> update)
         {
             var start = GetUnscaledStart();
             var updater = Updater(args, update);
-            return UnscaledTween(interval, updater, Ease.None, ref start);
+            return CreateUnscaled(interval, updater, Ease.None, ref start);
         }
 
         // 【from/to/speed】
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed from a start to a target value with easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
+        public static Story.Task CreateUnscaled<U, E>(float from, float to, float speed, in U updater, E ease, ref double start)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             Dev.Assert(0f <= speed);
-            return float.Epsilon < speed ? TweenTask(default(UnscaledTime), Mathf.Abs((to - from) / speed), updater, ease.FromTo(from, to), ref start)
+            return float.Epsilon < speed ? Task(default(UnscaledTime), Mathf.Abs((to - from) / speed), updater, ease.FromTo(from, to), ref start)
                 : ImmediateTask(updater, from); // speed = 0 : 始まらない
         }
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed from a start to a target value with easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U, E>(float from, float to, float speed, in U updater, E ease)
+        public static Story.Task CreateUnscaled<U, E>(float from, float to, float speed, in U updater, E ease)
             where U : struct, IUpdater
             where E : struct, IEase
         {
             var start = GetUnscaledStart();
-            return UnscaledTween(from, to, speed, updater, ease, ref start);
+            return CreateUnscaled(from, to, speed, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed from a start to a target value, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U>(float from, float to, float speed, in U updater, ref double start)
+        public static Story.Task CreateUnscaled<U>(float from, float to, float speed, in U updater, ref double start)
             where U : struct, IUpdater
         {
-            return UnscaledTween(from, to, speed, updater, Ease.None, ref start);
+            return CreateUnscaled(from, to, speed, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed from a start to a target value, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<U>(float from, float to, float speed, in U updater)
+        public static Story.Task CreateUnscaled<U>(float from, float to, float speed, in U updater)
             where U : struct, IUpdater
         {
             var start = GetUnscaledStart();
-            return UnscaledTween(from, to, speed, updater, Ease.None, ref start);
+            return CreateUnscaled(from, to, speed, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed using a delegate-based updater and easing, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
+        public static Story.Task CreateUnscaled<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease, ref double start)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
-            return UnscaledTween(from, to, speed, updater, ease, ref start);
+            return CreateUnscaled(from, to, speed, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled time tween task driven by movement speed using a delegate-based updater and easing, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
+        public static Story.Task CreateUnscaled<T, E>(float from, float to, float speed, T args, Action<T, float> update, E ease)
             where E : struct, IEase
         {
             var updater = Updater(args, update);
             var start = GetUnscaledStart();
-            return UnscaledTween(from, to, speed, updater, ease, ref start);
+            return CreateUnscaled(from, to, speed, updater, ease, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed using a delegate-based updater, starting at a designated time.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
+        public static Story.Task CreateUnscaled<T>(float from, float to, float speed, T args, Action<T, float> update, ref double start)
         {
             var updater = Updater(args, update);
-            return UnscaledTween(from, to, speed, updater, Ease.None, ref start);
+            return CreateUnscaled(from, to, speed, updater, Ease.None, ref start);
         }
 
         /// <summary>Creates a zero-allocation unscaled linear time tween task driven by movement speed using a delegate-based updater, starting immediately.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Story.Task UnscaledTween<T>(float from, float to, float speed, T args, Action<T, float> update)
+        public static Story.Task CreateUnscaled<T>(float from, float to, float speed, T args, Action<T, float> update)
         {
             var updater = Updater(args, update);
             var start = GetUnscaledStart();
-            return UnscaledTween(from, to, speed, updater, Ease.None, ref start);
+            return CreateUnscaled(from, to, speed, updater, Ease.None, ref start);
         }
 
         // updater
@@ -371,7 +377,7 @@ namespace Omochaya
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static Story.Task TweenTask<TS, U, E>(TS _, float interval, in U updater, E ease, ref double start)
+        static Story.Task Task<TS, U, E>(TS _, float interval, in U updater, E ease, ref double start)
             where TS : struct, ITimeSource
             where U : struct, IUpdater
             where E : struct, IEase
@@ -679,134 +685,6 @@ namespace Omochaya
             var ease = Ease.None;
             return plan.CreateTask(default(UnscaledTime), new(0f, speed, true), ease, ref start);
         }
-
-        // /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this tween.</summary>
-        // [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        // public static void Warmup<C, M, T, E>(this Mover.Plan<C, M, T> plan, E ease, int count = 0)
-        //     where C : struct, Mover.ICarrier<T>
-        //     where M : struct, Mover.IMapper<T>
-        //     where E : struct, IEase
-        // {
-        //     plan.CreateDummy(default(ScaledTime), ease).Warmup(count);
-        // }
-
-        // /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this tween.</summary>
-        // [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        // public static void Warmup<C, M, T>(this Mover.Plan<C, M, T> plan, int count = 0)
-        //     where C : struct, Mover.ICarrier<T>
-        //     where M : struct, Mover.IMapper<T>
-        // {
-        //     var ease = Ease.None;
-        //     plan.CreateDummy(default(ScaledTime), ease).Warmup(count);
-        // }
-
-        // /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this tween.</summary>
-        // [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        // public static void UnscaledWarmup<C, M, T, E>(this Mover.Plan<C, M, T> plan, E ease, int count = 0)
-        //     where C : struct, Mover.ICarrier<T>
-        //     where M : struct, Mover.IMapper<T>
-        //     where E : struct, IEase
-        // {
-        //     plan.CreateDummy(default(UnscaledTime), ease).Warmup(count);
-        // }
-
-        // /// <summary>Warmups the global pool capacity for the underlying state machine type associated with this tween.</summary>
-        // [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        // public static void UnscaledWarmup<C, M, T>(this Mover.Plan<C, M, T> plan, int count = 0)
-        //     where C : struct, Mover.ICarrier<T>
-        //     where M : struct, Mover.IMapper<T>
-        // {
-        //     var ease = Ease.None;
-        //     plan.CreateDummy(default(UnscaledTime), ease).Warmup(count);
-        // }
-
-#if STORY_NO_TIME_CACHE
-#else
-
-        /// <summary></summary>
-        public static class Time
-        {
-
-            // statics
-
-            /// <summary>The double precision time at the beginning of this frame. This is the time in seconds since the start of the game.</summary>
-            public static double timeAsDouble;
-            /// <summary>The double precision timeScale-independent time for this frame. This is the time in seconds since the start of the game.</summary>
-            public static double unscaledTimeAsDouble;
-            /// <summary>The interval in seconds from the last frame to the current one.</summary>
-            public static float deltaTime;
-            /// <summary>The timeScale-independent interval in seconds from the last frame to the current one.</summary>
-            public static float unscaledDeltaTime;
-            /// <summary>The total number of frames since the start of the game.</summary>
-            public static int frameCount;
-
-            // methods
-
-            static void UpdateCache()
-            {
-                timeAsDouble = UnityEngine.Time.timeAsDouble;
-                unscaledTimeAsDouble = UnityEngine.Time.unscaledTimeAsDouble;
-                deltaTime = UnityEngine.Time.deltaTime;
-                unscaledDeltaTime = UnityEngine.Time.unscaledDeltaTime;
-                frameCount = UnityEngine.Time.frameCount;
-            }
-
-            [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-            static void RegisterTimeCache()
-            {
-                UpdateCache(); // 初期値
-
-                var defaultLoop = PlayerLoop.GetCurrentPlayerLoop();
-                var customLoop = new PlayerLoopSystem { type = typeof(Time), updateDelegate = Time.UpdateCache };
-
-                if (PlayerLoopUtility.AppendToPhase<EarlyUpdate>(ref defaultLoop, customLoop)) { PlayerLoop.SetPlayerLoop(defaultLoop); }
-                else { Dev.LogError(HiddenStoryTween.Messages.Exceptions.TimeCacheInjectionFailed); }
-            }
-        }
-
-        static class PlayerLoopUtility
-        {
-            /// <summary>
-            /// 指定したメインフェーズの「一番最後」にカスタムループを追加します。
-            /// </summary>
-            internal static bool AppendToPhase<TTargetPhase>(ref PlayerLoopSystem rootLoop, PlayerLoopSystem customLoop)
-                where TTargetPhase : struct
-            {
-                if (rootLoop.subSystemList == null) return false;
-
-                for (int i = 0; i < rootLoop.subSystemList.Length; i++)
-                {
-                    if (rootLoop.subSystemList[i].type == typeof(TTargetPhase))
-                    {
-                        var subSystems = rootLoop.subSystemList[i].subSystemList ?? new PlayerLoopSystem[0];
-                        foreach (var subSystem in subSystems)
-                        {
-                            if (subSystem.type == customLoop.type)
-                            {
-                                // Dev.Log($"登録済み： {subSystem}");
-                                return true;
-                            }
-                        }
-                        var newSubSystems = new PlayerLoopSystem[subSystems.Length + 1];
-
-                        // 既存のものをすべてコピー
-                        System.Array.Copy(subSystems, 0, newSubSystems, 0, subSystems.Length);
-                        // 最後尾にカスタムループを配置
-                        newSubSystems[subSystems.Length] = customLoop;
-
-                        rootLoop.subSystemList[i].subSystemList = newSubSystems;
-                        return true;
-                    }
-
-                    if (AppendToPhase<TTargetPhase>(ref rootLoop.subSystemList[i], customLoop))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-        }
-#endif
     }
 }
 
@@ -1055,7 +933,7 @@ namespace Omochaya.HiddenStoryTween
             where M : struct, IMapper<T>
             where TS : struct, StoryTween.ITimeSource
             where E : struct, StoryTween.IEase
-            => Task(new Creator<TS, C, M, T>(self, arg, ref start), ease).SetOwner(self.Carrier.Owner);
+            => Task(new Creator<TS, C, M, T>(self, arg, ref start), ease);//.SetOwner(self.Carrier.Owner);
         internal static Story.Task CreateDummy<C, M, T, TS, E>(this in Plan<C, M, T> self, in TS _, E ease)
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>

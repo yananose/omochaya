@@ -44,6 +44,7 @@ namespace Omochaya.HiddenStory
             internal const string MustWarmupInBlock = "using(WarmupMode()){{}} 内で作成したタスクはブロック内で Warmup() してください";
             internal const string MustWarmupImmediately = "using(WarmupMode()){{}} 内で作成したタスクは Warmup() 以外の目的で使用することはできません。即座に Warmup() してください : {0}";
             internal const string MustSpecifyTaskInWarmupMode = "Warmupモード中に作成したタスクを指定してください";
+            internal const string TimeCacheInjectionFailed = "[TimeCache] プレイヤーループへの挿入に失敗しました。";
         }
 
         // ------------------------------------------------------------------------
@@ -113,6 +114,7 @@ namespace Omochaya.HiddenStory
             internal const string MustWarmupInBlock = "Tasks created inside using(WarmupMode()){{}} must be warmed up within the block.";
             internal const string MustWarmupImmediately = "Tasks created inside using(WarmupMode()){{}} cannot be used for any purpose other than Warmup(). Please call Warmup() immediately : {0}";
             internal const string MustSpecifyTaskInWarmupMode = "Please specify a task created during Warmup mode.";
+            internal const string TimeCacheInjectionFailed = "[TimeCache] Failed to inject into the PlayerLoop.";
         }
 
         // ------------------------------------------------------------------------

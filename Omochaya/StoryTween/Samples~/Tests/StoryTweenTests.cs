@@ -5,9 +5,9 @@ namespace OmochayaTests
     using UnityEngine;
     using UnityEngine.TestTools;
     using Omochaya;
-    using Omochaya.HiddenStory;
+    using Omochaya.HiddenStoryTween;
 
-    public class StoryTweenTests : StoryTestBase
+    public class StoryTweenTests : StoryTweenTestBase
     {
         GameObject testObj;
         Transform testTransform;
@@ -46,7 +46,7 @@ namespace OmochayaTests
             public bool IsSkip => true;
         }
 
-        readonly struct BoxUpdater : Story.IUpdater
+        readonly struct BoxUpdater : StoryTween.IUpdater
         {
             readonly FloatBox box;
             public BoxUpdater(FloatBox box) => this.box = box;
@@ -96,7 +96,7 @@ namespace OmochayaTests
             Assert.AreEqual(0.5f, vHalf, "進行度0.5での評価が間違っています");
             Assert.AreEqual(1.0f, v1, "進行度1での評価が間違っています");
 
-            var nullEase = Story.Ease.Curve(null);
+            var nullEase = StoryTween.Ease.Curve(null);
             Assert.DoesNotThrow(() => nullEase.Calc(0.5f), "Nullのカーブが渡された場合に例外が発生してはいけません");
             Assert.AreEqual(0.5f, nullEase.Calc(0.5f), "Null時は進行度がそのまま返却されるべきです");
         }
@@ -105,43 +105,43 @@ namespace OmochayaTests
         public void Ease_全プリセットでEaseFastとEaseCompactの評価結果が一致し境界値が正確であること()
         {
             Assert.AreNotEqual(
-                Story.EaseFast.ElasticAcc.Calc(0.2f),
-                Story.EaseFast.ElasticDec.Calc(0.2f),
+                StoryTween.EaseFast.ElasticAcc.Calc(0.2f),
+                StoryTween.EaseFast.ElasticDec.Calc(0.2f),
                 "ElasticAccとElasticDecは異なる減衰特性を持つべき");
 
             float[] samples = { 0f, 0.2f, 0.5f, 0.8f, 1f };
 
             foreach (var t in samples)
             {
-                Assert.AreEqual(Story.EaseFast.None.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.None).Calc(t));
-                Assert.AreEqual(Story.EaseFast.Reverse.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.Reverse).Calc(t));
-                Assert.AreEqual(Story.EaseFast.SineAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SineAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.SineDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SineDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.QuadAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuadAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.QuadDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuadDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.CubicAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CubicAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.CubicDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CubicDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.QuartAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuartAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.QuartDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.QuartDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.SqrtAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SqrtAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.SqrtDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.SqrtDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.ExpoAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ExpoAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.ExpoDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ExpoDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.CircAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CircAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.CircDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.CircDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.BackAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BackAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.BackDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BackDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.ElasticAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ElasticAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.ElasticDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.ElasticDec).Calc(t));
-                Assert.AreEqual(Story.EaseFast.BounceAcc.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BounceAcc).Calc(t));
-                Assert.AreEqual(Story.EaseFast.BounceDec.Calc(t), new Story.EaseCompact.Impl(Story.EaseCompact.Type.BounceDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.None.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.None).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.Reverse.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.Reverse).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SineAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.SineAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SineDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.SineDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuadAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.QuadAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuadDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.QuadDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CubicAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.CubicAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CubicDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.CubicDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuartAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.QuartAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuartDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.QuartDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SqrtAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.SqrtAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SqrtDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.SqrtDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ExpoAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.ExpoAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ExpoDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.ExpoDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CircAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.CircAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CircDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.CircDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BackAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.BackAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BackDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.BackDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ElasticAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.ElasticAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ElasticDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.ElasticDec).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BounceAcc.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.BounceAcc).Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BounceDec.Calc(t), new StoryTween.EaseCompact.Impl(StoryTween.EaseCompact.Type.BounceDec).Calc(t));
             }
 
             // Reverse 以外の全プリセットは 0f -> 0f, 1f -> 1f となること
-            foreach (Story.EaseCompact.Type type in System.Enum.GetValues(typeof(Story.EaseCompact.Type)))
+            foreach (StoryTween.EaseCompact.Type type in System.Enum.GetValues(typeof(StoryTween.EaseCompact.Type)))
             {
-                var impl = new Story.EaseCompact.Impl(type);
-                if (type == Story.EaseCompact.Type.Reverse)
+                var impl = new StoryTween.EaseCompact.Impl(type);
+                if (type == StoryTween.EaseCompact.Type.Reverse)
                 {
                     Assert.IsTrue(Mathf.Approximately(1f, impl.Calc(0f)));
                     Assert.IsTrue(Mathf.Approximately(0f, impl.Calc(1f)));
@@ -158,13 +158,13 @@ namespace OmochayaTests
         public void Ease_合成や加工を行う拡張メソッドが例外なく動作し_境界値が正確であること()
         {
             // 初回JIT・静的初期化を先に済ませる
-            _ = Story.Ease.SineDec.Stitch(Story.Ease.SineAcc).Calc(0.5f);
-            _ = Story.Ease.SineAcc.Stitch(Story.Ease.None).Stitch(Story.Ease.SineDec).Calc(0.5f);
-            _ = Story.Ease.QuadAcc.Stitch(Story.Ease.QuadDec).Stitch(Story.Ease.SineAcc.Stitch(Story.Ease.SineDec)).Calc(0.5f);
-            _ = Story.Ease.SineAcc.FromTo(10f, 20f).Fix().Calc(0.5f);
-            _ = Story.Ease.QuadAcc.Reverse().Calc(0.5f);
-            _ = Story.Ease.PowAcc(3f).Calc(0.5f);
-            _ = Story.Ease.PowDec(3f).Calc(0.5f);
+            _ = StoryTween.Ease.SineDec.Stitch(StoryTween.Ease.SineAcc).Calc(0.5f);
+            _ = StoryTween.Ease.SineAcc.Stitch(StoryTween.Ease.None).Stitch(StoryTween.Ease.SineDec).Calc(0.5f);
+            _ = StoryTween.Ease.QuadAcc.Stitch(StoryTween.Ease.QuadDec).Stitch(StoryTween.Ease.SineAcc.Stitch(StoryTween.Ease.SineDec)).Calc(0.5f);
+            _ = StoryTween.Ease.SineAcc.FromTo(10f, 20f).Fix().Calc(0.5f);
+            _ = StoryTween.Ease.QuadAcc.Reverse().Calc(0.5f);
+            _ = StoryTween.Ease.PowAcc(3f).Calc(0.5f);
+            _ = StoryTween.Ease.PowDec(3f).Calc(0.5f);
 
             float s2Start, s2Mid, s2End;
             float s3Start, s3End;
@@ -177,31 +177,31 @@ namespace OmochayaTests
             using (Utils.Check())
             {
                 // 1. 2段・3段・4段 Stitch のテスト
-                var stitch2 = Story.Ease.SineDec.Stitch(Story.Ease.SineAcc);
+                var stitch2 = StoryTween.Ease.SineDec.Stitch(StoryTween.Ease.SineAcc);
                 s2Start = stitch2.Calc(0f);
                 s2Mid = stitch2.Calc(0.5f);
                 s2End = stitch2.Calc(1f);
 
-                var stitch3 = Story.Ease.SineAcc.Stitch(Story.Ease.None).Stitch(Story.Ease.SineDec);
+                var stitch3 = StoryTween.Ease.SineAcc.Stitch(StoryTween.Ease.None).Stitch(StoryTween.Ease.SineDec);
                 s3Start = stitch3.Calc(0f);
                 s3End = stitch3.Calc(1f);
 
-                var stitch4 = Story.Ease.QuadAcc.Stitch(Story.Ease.QuadDec).Stitch(Story.Ease.SineAcc.Stitch(Story.Ease.SineDec));
+                var stitch4 = StoryTween.Ease.QuadAcc.Stitch(StoryTween.Ease.QuadDec).Stitch(StoryTween.Ease.SineAcc.Stitch(StoryTween.Ease.SineDec));
                 s4Start = stitch4.Calc(0f);
                 s4End = stitch4.Calc(1f);
 
                 // 2. Fix のテスト（正規化）
-                var fixEase = Story.Ease.SineAcc.FromTo(10f, 20f).Fix();
+                var fixEase = StoryTween.Ease.SineAcc.FromTo(10f, 20f).Fix();
                 fixStart = fixEase.Calc(0f);
                 fixEnd = fixEase.Calc(1f);
 
                 // 3. Reverse と PowAcc / PowDec のテスト
-                var reverseEase = Story.Ease.QuadAcc.Reverse();
+                var reverseEase = StoryTween.Ease.QuadAcc.Reverse();
                 revStart = reverseEase.Calc(0f);
                 revEnd = reverseEase.Calc(1f);
 
-                powAccMid = Story.Ease.PowAcc(3f).Calc(0.5f);
-                powDecMid = Story.Ease.PowDec(3f).Calc(0.5f);
+                powAccMid = StoryTween.Ease.PowAcc(3f).Calc(0.5f);
+                powDecMid = StoryTween.Ease.PowDec(3f).Calc(0.5f);
             }
             Utils.LogGCAlloc();
 
@@ -228,7 +228,7 @@ namespace OmochayaTests
         public IEnumerator Tween_オーナーのGameObjectが破壊されるとTweenが安全にキャンセルされること()
         {
             var task = this.testTransform.TweenLocalPosition().To(Vector3.one * 100f).Interval(10f);
-            task.Start();
+            task.Start(this.testTransform);
 
             yield return null;
 
@@ -252,24 +252,24 @@ namespace OmochayaTests
 
             // 1. Interval(1f) と Interval(0f)
             var tInterval = deadTr.TweenLocalPosition().To(Vector3.one).Interval(1f);
-            Assert.IsFalse(tInterval.Start(), "破棄済みコンポーネントのInterval Tweenは開始即終了(false)するべき");
+            Assert.IsFalse(tInterval.Start(deadTr), "破棄済みコンポーネントのInterval Tweenは開始即終了(false)するべき");
             Assert.IsFalse(tInterval.IsValid);
 
             var tImmediate = deadTr.TweenLocalPosition().To(Vector3.one).Interval(0f);
-            Assert.IsFalse(tImmediate.Start(), "破棄済みコンポーネントのInterval(0f)も例外を出さず即終了するべき");
+            Assert.IsFalse(tImmediate.Start(deadTr), "破棄済みコンポーネントのInterval(0f)も例外を出さず即終了するべき");
             Assert.IsFalse(tImmediate.IsValid);
 
             // 2. Speed 指定（タスク生成時の GetLength で MissingReferenceException が出ないこと）
-            var start = Story.GetStart();
+            var start = StoryTween.GetStart();
             var initialStart = start;
             var tSpeed = deadTr.TweenLocalPosition().To(Vector3.one).Speed(10f, ref start);
             Assert.AreEqual(initialStart, start, "破棄済みコンポーネントではstart時刻も加算されないべき");
-            Assert.IsFalse(tSpeed.Start());
+            Assert.IsFalse(tSpeed.Start(deadTr));
             Assert.IsFalse(tSpeed.IsValid);
 
             // 3. 生存している別オーナーを引数に渡した場合でも、対象コンポーネント自身が破棄済みなら安全に無効化されること
             var tWithAliveOwner = deadTr.TweenLocalPosition(this.owner).To(Vector3.one).Speed(10f);
-            Assert.IsFalse(tWithAliveOwner.Start());
+            Assert.IsFalse(tWithAliveOwner.Start(deadTr));
             Assert.IsFalse(tWithAliveOwner.IsValid);
 
             // 4. 生存中の親タスクから await した場合も例外を出さず HasValidResult == false で通過すること
@@ -285,7 +285,7 @@ namespace OmochayaTests
 
             async Story.Task ParentTask(Transform target)
             {
-                await target.TweenLocalPosition().To(Vector3.one).Speed(10f);
+                await target.TweenLocalPosition().To(Vector3.one).Speed(10f).At(target);
                 parentSawValidResult = Story.HasValidResult();
                 parentCompleted = true;
             }
@@ -297,20 +297,20 @@ namespace OmochayaTests
             // 1. 通常の To + Interval(0f)
             this.testTransform.localPosition = Vector3.zero;
             var taskTo = this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0f);
-            Assert.IsFalse(taskTo.Start());
+            Assert.IsFalse(taskTo.Start(this.testTransform));
             Assert.IsFalse(taskTo.IsValid);
             Assert.AreEqual(Vector3.one, this.testTransform.localPosition);
 
             // 2. By 相対指定 + Interval(0f)（ワープせず現在値に加算されること）
             this.testTransform.localPosition = new Vector3(10f, 20f, 30f);
             var taskBy = this.testTransform.TweenLocalPosition().By(x: 5f, y: -3f).Interval(0f);
-            Assert.IsFalse(taskBy.Start());
+            Assert.IsFalse(taskBy.Start(this.testTransform));
             Assert.AreEqual(new Vector3(15f, 17f, 30f), this.testTransform.localPosition, "Interval(0f)でもByの相対加算が正確に適用されるべき");
 
             // 3. Ease.Reverse + Interval(0f)（ease.Calc(1f) == 0f が反映されること）
             this.testTransform.localPosition = new Vector3(10f, 0f, 0f);
-            var taskRev = this.testTransform.TweenLocalPosition().To(x: 50f).Interval(0f, Story.Ease.Reverse);
-            Assert.IsFalse(taskRev.Start());
+            var taskRev = this.testTransform.TweenLocalPosition().To(x: 50f).Interval(0f, StoryTween.Ease.Reverse);
+            Assert.IsFalse(taskRev.Start(this.testTransform));
             Assert.AreEqual(10f, this.testTransform.localPosition.x, "Ease.Reverse指定時はCalc(1f)==0fのため初期値が適用されるべき");
 
             Utils.LogGCAlloc();
@@ -325,7 +325,7 @@ namespace OmochayaTests
             this.testTransform.localPosition = from;
 
             var task = this.testTransform.TweenLocalPosition().To(to).Speed(0f);
-            Assert.IsFalse(task.Start());
+            Assert.IsFalse(task.Start(this.testTransform));
             Assert.IsFalse(task.IsValid, "Speedが0の場合は即座に完了しているべき");
             Assert.AreEqual(from, this.testTransform.localPosition, "Speedが0の場合、移動は発生せず初期値のままであるべき");
 
@@ -340,8 +340,8 @@ namespace OmochayaTests
             var updater = new BoxUpdater(box);
             var start = 0.0;
 
-            var stepper = new Story.Stepper<SkipTimeSource>(5.0f, ref start);
-            var isBusy = stepper.Step(updater, Story.Ease.None);
+            var stepper = new StoryTween.Stepper<SkipTimeSource>(5.0f, ref start);
+            var isBusy = stepper.Step(updater, StoryTween.Ease.None);
 
             Assert.IsFalse(isBusy, "IsSkipがtrueの場合はintervalが1秒を超えていても1回で完了(false)するべき");
             Assert.AreEqual(1.0f, box.Value, "完了時に終点値(1f)が更新されているべき");
@@ -353,7 +353,7 @@ namespace OmochayaTests
             this.testTransform.localPosition = Vector3.zero;
 
             var task = this.testTransform.TweenLocalPosition().To(x: 100f).Interval(1f);
-            task.Start();
+            task.Start(this.testTransform);
 
             yield return null;
             yield return null;
@@ -384,7 +384,7 @@ namespace OmochayaTests
 
             // 生成後・Start前に現在値を変更しても、Start時点の値に対して加算されること
             this.testTransform.localPosition = new Vector3(1f, 2f, 3f);
-            task.Start();
+            task.Start(this.testTransform);
 
             while (task.IsValid) { yield return null; }
 
@@ -399,7 +399,7 @@ namespace OmochayaTests
             this.testTransform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             var delta90 = Quaternion.Euler(0f, 90f, 0f);
             var intervalTask = this.testTransform.TweenLocalRotation().By(delta90).Interval(0.08f);
-            intervalTask.Start();
+            intervalTask.Start(this.testTransform);
 
             while (intervalTask.IsValid) { yield return null; }
 
@@ -409,7 +409,7 @@ namespace OmochayaTests
             // 2. By + Speed での回転角距離計算 (45度 / 450度毎秒 = 0.1秒。旧バグの180度固定なら0.4秒かかる)
             this.testTransform.localRotation = Quaternion.Euler(0f, 30f, 0f);
             var delta45 = Quaternion.Euler(0f, 45f, 0f);
-            var start = Story.GetStart();
+            var start = StoryTween.GetStart();
             var expectedEnd = start + 0.1;
 
             var startTime = Time.time;
@@ -417,7 +417,7 @@ namespace OmochayaTests
 
             Assert.AreEqual(expectedEnd, start, 0.001, "Quaternion.By.Speedでref startが45度分の所要時間(0.1秒)だけ進んでいるべき");
 
-            speedTask.Start();
+            speedTask.Start(this.testTransform);
             while (speedTask.IsValid && Time.time - startTime < 1.0f) { yield return null; }
 
             var actualDuration = Time.time - startTime;
@@ -438,7 +438,7 @@ namespace OmochayaTests
 
             var startTime = Time.time;
             var task = this.testTransform.TweenLocalPosition().To(targetPos).Speed(speed);
-            task.Start();
+            task.Start(this.testTransform);
 
             while (task.IsValid)
             {
@@ -461,8 +461,8 @@ namespace OmochayaTests
             this.testTransform.localPosition = new Vector3(1f, 2f, 3f);
             var taskX = this.testTransform.TweenLocalPosition().To(x: 10f).Interval(0.08f);
             var taskY = this.testTransform.TweenLocalPosition().To(y: 20f).Interval(0.08f);
-            taskX.Start();
-            taskY.Start();
+            taskX.Start(this.testTransform);
+            taskY.Start(this.testTransform);
 
             while (taskX.IsValid || taskY.IsValid) { yield return null; }
             Assert.AreEqual(new Vector3(10f, 20f, 3f), this.testTransform.localPosition);
@@ -471,7 +471,7 @@ namespace OmochayaTests
             var spriteRenderer = this.testObj.AddComponent<SpriteRenderer>();
             spriteRenderer.color = new Color(1f, 0f, 0f, 1f);
             var colorTask = spriteRenderer.TweenColor().To(a: 0.5f).Interval(0.08f);
-            colorTask.Start();
+            colorTask.Start(spriteRenderer);
             while (colorTask.IsValid) { yield return null; }
 
             Assert.AreEqual(new Color(1f, 0f, 0f, 0.5f), spriteRenderer.color);
@@ -488,7 +488,7 @@ namespace OmochayaTests
                 Assert.AreEqual(new Vector2(12f, 10f), rt.anchoredPosition);
 
                 var v2Task = rt.TweenAnchoredPosition().By(y: 8f).Interval(0.05f);
-                v2Task.Start();
+                v2Task.Start(rt);
                 while (v2Task.IsValid) { yield return null; }
                 Assert.AreEqual(new Vector2(12f, 18f), rt.anchoredPosition);
             }
@@ -508,7 +508,7 @@ namespace OmochayaTests
             Assert.AreEqual(new Rect(5f, 2f, 10f, 30f), rectBox.Value);
 
             var rectTask = rectCarrier.By(y: 3f, w: 15f).Interval(0.05f);
-            rectTask.Start();
+            rectTask.Start(this.testTransform);
             while (rectTask.IsValid) { yield return null; }
             Assert.AreEqual(new Rect(5f, 5f, 25f, 30f), rectBox.Value);
 
@@ -526,8 +526,8 @@ namespace OmochayaTests
             try
             {
                 var moverTask = this.testTransform.TweenLocalPosition().To(Vector3.one).UnscaledInterval(0.08f);
-                var directTask = Story.UnscaledTween(0.08f, box, static (b, now) => b.Value = now);
-                moverTask.Start();
+                var directTask = StoryTween.CreateUnscaled(0.08f, box, static (b, now) => b.Value = now);
+                moverTask.Start(this.testTransform);
                 directTask.Start(this.owner);
 
                 var startTime = Time.realtimeSinceStartup;
@@ -555,12 +555,12 @@ namespace OmochayaTests
             var box = new FloatBox { Value = -1f };
 
             // 1. interval = 0f は即座に ease.Calc(1f) を適用して完了
-            var zeroIntervalTask = Story.Tween(0f, box, static (b, now) => b.Value = now, Story.Ease.Reverse);
+            var zeroIntervalTask = StoryTween.Create(0f, box, static (b, now) => b.Value = now, StoryTween.Ease.Reverse);
             Assert.IsFalse(zeroIntervalTask.Start(this.owner));
             Assert.AreEqual(0f, box.Value, "interval=0かつEase.Reverse時は0fが即適用されるべき");
 
             // 2. speed = 0f は即座に from 値を適用して完了
-            var zeroSpeedTask = Story.Tween(15f, 99f, 0f, box, static (b, now) => b.Value = now);
+            var zeroSpeedTask = StoryTween.Create(15f, 99f, 0f, box, static (b, now) => b.Value = now);
             Assert.IsFalse(zeroSpeedTask.Start(this.owner));
             Assert.AreEqual(15f, box.Value, "speed=0時はfrom値(15f)が即適用されるべき");
 
@@ -569,7 +569,7 @@ namespace OmochayaTests
             var to = 3f;
             this.testTransform.localPosition = Vector3.zero;
 
-            var task = Story.Tween(from, to, 100f, this.testTransform, static (self, now) => self.localPosition = new(now, 0f, 0f));
+            var task = StoryTween.Create(from, to, 100f, this.testTransform, static (self, now) => self.localPosition = new(now, 0f, 0f));
             task.Start(this.testTransform);
             Assert.AreEqual(from, this.testTransform.localPosition.x);
 
@@ -584,7 +584,7 @@ namespace OmochayaTests
         {
             this.testTransform.localPosition = Vector3.zero;
 
-            var baseStart = Story.GetStart();
+            var baseStart = StoryTween.GetStart();
             var start = baseStart + 0.15;
 
             // 0.15秒後に第1段(0.08秒: x -> 10)、続けて第2段(0.08秒: x -> 20) を予約
@@ -630,7 +630,7 @@ namespace OmochayaTests
                 for (int i = 0; i < 3; i++)
                 {
                     this.testTransform.localPosition = Vector3.zero;
-                    await this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.04f);
+                    await this.testTransform.TweenLocalPosition().To(Vector3.one).Interval(0.04f).At(this.testTransform);
                 }
                 isCompleted = true;
             }

@@ -61,9 +61,37 @@ namespace Omochaya.HiddenStory
 
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var info = ref pool.UnsafeGet(topIndex);
-            if (info.WillCancel) { }
-            else if (Caller.IsEmpty && info.IsValidOwnerForManual) { return false; } // 呼び出しタスクが設定されて無くて、キャンセル予定ではない
-            else if (Caller.IsValid) { return false; } // 呼び出しタスクが有効
+            if (!info.WillCancel) // まずなによりもキャンセル予約されてないこと
+            {
+                if (info.IsPinned) { return false; } // ピン留めされていたら残す
+
+                var id = Caller.Id;
+                var age = id.Age;
+                if (age == 0) // Caller.IsEmpty
+                {
+                    // 呼出タスクなし：オーナーが設定されており、かつ有効なら残す
+                    if (info.IsValidOwnerForManual) { return false; }
+                }
+                else
+                {
+                    // 呼出タスクあり：呼出タスクが有効で、かつオーナーも無効になっていなければ残す
+                    var index = id.Index;
+                    if ((uint)index < pool.Length && pool.UnsafeGetSlot(index).Meta.Age == age &&
+                        info.IsSafeOwnerForManual) { return false; }
+                }
+            }
+/*
+手動タスク（ManualTop）の生存・破棄判定表
+| IsPinned | Owner    | Caller    | 判定結果
+|----------|----------|-----------|--------
+| true     | なんでも  | なんでも    | 生存（Keep() 時）
+| false    | 未設定    | 未設定      | 死亡（放置タスクの自動回収）
+| false    | 破棄済み  | なんでも    | 死亡
+| false    | なんでも  | 終了済み    | 死亡
+| false    | 未設定    | 有効        | 生存（By(caller) 時。Ownerは解除されない。その需要はないハズ）
+| false    | 生存      | 未設定      | 生存（At(owner) 時。Callerは解除される）
+| false    | 生存      | 有効       | 生存（SetOwner(owner)時。Callerは解除されない）
+*/
             // 消えるべきものが消えるだけ。必要経費。生き残っても自動バンドに移動するので再チェックはされない
             StoryManager.Shared.UnsafeCancelManualChain(topIndex);
 

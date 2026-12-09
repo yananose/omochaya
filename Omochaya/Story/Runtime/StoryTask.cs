@@ -850,12 +850,23 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public readonly bool IsSafeOwnerForManual // 安全（無効化されてない）なオーナーか（手動タスク用）
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get
+            {
+                if (this.owner is null) { return true; } // 設定されてなければ安全
+                return IsValidOwnerForManual;
+            }
+        }
+
+        /// <summary>Don't touch! Only for system.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public readonly bool IsValidOwnerForManual // 有効なオーナーか（手動タスク用）
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                if (IsPinned) { return true; } // キープされていたらオーナーは無視
                 if (IsFastOwner) { return !((Story.IOwner)this.owner).IsDestroyed; }
                 return this.owner != null; // 偽装nullチェック（オーナーが設定されていなければならない）
             }

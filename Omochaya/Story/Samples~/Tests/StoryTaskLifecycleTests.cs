@@ -918,5 +918,90 @@ namespace OmochayaTests
             }
             Assert.IsNull(StoryWarmupper.Shared, "すべてのスコープ終了後は無効であるべき");
         }
+
+        [UnityTest]
+        public IEnumerator Task_SetOwnerとByの併用でCaller終了とOwner破棄の両方に連動すること()
+        {
+            var subOwnerObj1 = new GameObject("SubOwner1");
+            var subOwner1 = subOwnerObj1.AddComponent<Story.Behaviour>();
+            var subOwnerObj2 = new GameObject("SubOwner2");
+            var subOwner2 = subOwnerObj2.AddComponent<Story.Behaviour>();
+
+            // 1. SetOwner + By：Caller が終了すると、subOwner1 が生存していても連動キャンセルされること
+            var caller1 = InfiniteTask();
+            caller1.Start(this.owner);
+
+            var task1 = InfiniteTask().By(caller1).SetOwner(subOwner1);
+            task1.MoveNext();
+            Assert.IsTrue(task1.IsValid);
+
+            caller1.Stop();
+            yield return null;
+            Assert.IsFalse(task1.IsValid, "SetOwnerはCaller紐付けを維持するため、Caller終了時に連動キャンセルされるべき");
+
+            // 2. SetOwner + By：Caller が生存中でも、subOwner2 が破棄されると連動キャンセルされること
+            var caller2 = InfiniteTask();
+            caller2.Start(this.owner);
+
+            var task2 = InfiniteTask().By(caller2).SetOwner(subOwner2);
+            task2.MoveNext();
+            Assert.IsTrue(task2.IsValid);
+
+            Object.Destroy(subOwnerObj2);
+            yield return null;
+            Assert.IsFalse(task2.IsValid, "SetOwnerで指定したOwner破棄時にも連動キャンセルされるべき");
+
+            caller2.Stop();
+            Object.DestroyImmediate(subOwnerObj1);
+
+            async Story.Task InfiniteTask()
+            {
+                while (true) { await Story.Yield; }
+            }
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator Task_Customで追加したカスタムバンドがYieldNoとBandUpdateで駆動されること()
+        {
+            // 一旦マネージャをリセットし、カスタムバンド(bandNo = 3)を含む4バンド構成で初期化
+            StoryTestRunner.Dispose();
+            Piece.DomainReloadResetter.ResetAll();
+            Story.Custom(bandCount: 4, taskCount: 64);
+
+            try
+            {
+                var step = 0;
+                var task = CustomBandTask();
+                task.Start(this.owner);
+
+                Assert.AreEqual(1, step);
+                Assert.IsTrue(task.IsValid);
+
+                // 標準の Story.Update では bandNo=3 のタスクは進まない
+                Story.Update();
+                Assert.AreEqual(1, step, "標準のUpdateではカスタムバンド(3)のタスクは進行しないべき");
+
+                // BandUpdate(3) を呼ぶと進行して完了する
+                Story.BandUpdate(3);
+                Assert.AreEqual(2, step, "BandUpdate(3)によってカスタムバンドのタスクが再開・完了するべき");
+                Assert.IsFalse(task.IsValid);
+                yield return null;
+
+                async Story.Task CustomBandTask()
+                {
+                    step = 1;
+                    await Story.YieldNo(3);
+                    step = 2;
+                }
+            }
+            finally
+            {
+                // 後続テストのために標準のランナー構成へ復元
+                Piece.DomainReloadResetter.ResetAll();
+                StoryTestRunner.Require();
+            }
+        }
+#endif
     }
 }

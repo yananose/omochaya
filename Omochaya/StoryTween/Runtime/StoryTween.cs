@@ -915,7 +915,7 @@ namespace Omochaya.HiddenStoryTween
             where M : struct, IMapper<T>
             where TS : struct, StoryTween.ITimeSource
             where E : struct, StoryTween.IEase
-            => Task(new Creator<TS, C, M, T>(self, arg, ref start), ease);//.SetOwner(self.Carrier.Owner);
+            => Task(new Creator<TS, C, M, T>(self, arg, ref start), ease);
         internal static Story.Task CreateDummy<C, M, T, TS, E>(this in Plan<C, M, T> self, in TS _, E ease)
             where C : struct, ICarrier<T>
             where M : struct, IMapper<T>

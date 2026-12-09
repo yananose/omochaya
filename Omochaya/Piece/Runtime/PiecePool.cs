@@ -57,7 +57,7 @@ namespace Omochaya
             {
                 internal Core() {} // 外部では new させない
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override string PieceName => PieceDev.UnsafePool<T>.Name;
@@ -91,7 +91,7 @@ namespace Omochaya
             {
                 internal Core() {} // 外部では new させない
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override string PieceName => PieceDev.Pool<T>.Name;
@@ -124,7 +124,7 @@ namespace Omochaya
             {
                 internal Core() {} // 外部では new させない
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override string PieceName => PieceDev.Pool<HOT, COOL>.Name;
@@ -202,7 +202,7 @@ namespace Omochaya
 
         /// <summary>Don't touch! Only for system.（継承しないでください）</summary>
         public abstract class PoolCore
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             : IPieceMonitorForDebug
 #endif
         {
@@ -211,7 +211,7 @@ namespace Omochaya
             int count = 1;
             int freeHead;
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             int useCount;
             int worstCount;
 
@@ -255,7 +255,7 @@ namespace Omochaya
             }
 
             // constructors
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             protected PoolCore() => PieceDev.PieceMonitorRegister(this);
 #endif
 
@@ -304,7 +304,7 @@ namespace Omochaya
                 var index = this.freeHead;
                 this.freeHead = this.nextFree == null ? -1 : this.nextFree[index];
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 this.useCount++;
                 this.worstCount = Mathf.Max(this.worstCount, this.useCount);
 #endif
@@ -320,7 +320,7 @@ namespace Omochaya
                 else { this.nextFree[index] = this.freeHead; }
                 this.freeHead = index;
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 this.useCount--;
 #endif
             }
@@ -467,7 +467,7 @@ namespace Omochaya
                 return ref UnsafeGet(id.Index);
             }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             [Obsolete("このメソッドは廃止されました。代わりに Get(Alloc()) = value を使用してください。", true)]
             public Id Alloc(in V value)
                 => throw new NotSupportedException();
@@ -615,7 +615,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
             public ref COOL UnsafeGet2(int index) => ref base.UnsafeGet(index);
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             [Obsolete("このメソッドは廃止されました。代わりに var id = Alloc(); Get(id) = hot; Get2(id) = cool; を使用してください。", true)]
             public Id Alloc(in HOT hot, in COOL cool)
                 => throw new NotSupportedException();

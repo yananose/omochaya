@@ -22,7 +22,7 @@ namespace Omochaya.HiddenStory
     using UnityEngine.UIElements;
     using UnityEngine.UIElements.Experimental;
 
-#if STORY_NO_DEBUG
+#if OMOCHAYA_NO_DEBUG
 
     internal static class DevForEditor
     {
@@ -46,7 +46,7 @@ namespace Omochaya.HiddenStory
         }
     }
 
-#else // (STORY_NO_DEBUG) == false
+#else // (OMOCHAYA_NO_DEBUG) == false
 
     internal static class DevForEditor
     {
@@ -106,7 +106,7 @@ StoryDev.LoopBreak.Check(index.ToString());
         }
     }
 
-#endif // STORY_NO_DEBUG
+#endif // OMOCHAYA_NO_DEBUG
 
     class StoryMonitorForDebug : EditorWindow
     {

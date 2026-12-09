@@ -83,7 +83,6 @@ namespace OmochayaTests
             using (Story.WarmupMode())
             {
                 // 使用するタスクのプールを事前確保する
-                // ※Capacity属性が設定されていればそのサイズ、引数で上書きも可能
                 Story.WaitTime(0f).Warmup();
             }
         }
@@ -157,7 +156,7 @@ namespace OmochayaTests
             }
         }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         internal static void ExpectError(string message) => LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex($".*{message}.*"));
         internal static void ExpectAssert(string message, TestDelegate action)
         {
@@ -170,7 +169,7 @@ namespace OmochayaTests
 #else
         [Conditional("DUMMY")] internal static void ExpectError(string message) { }
         internal static void ExpectAssert(string message, TestDelegate action) => action();
-#if STORY_FULL_TUNE || STORY_NO_DEBUG
+#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
         internal static void ExpectRuntimeAssert(string message, TestDelegate action) => action();
         [Conditional("DUMMY")] internal static void ExpectException(string message) { }
         static void AssertIsTrue(bool condition, string message) => NUnit.Framework.Assert.IsTrue(condition, message);

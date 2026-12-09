@@ -9,9 +9,9 @@
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
-// #define STORY_NO_DEBUG
+// #define OMOCHAYA_NO_DEBUG
 // ↑ここのコメントアウトを外すと簡易的にエディタ上でも Story をある程度製品版のロジックで動作させることができます
-// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に STORY_NO_DEBUG を追加してください
+// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に OMOCHAYA_NO_DEBUG を追加してください
 
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
@@ -29,7 +29,7 @@ namespace Omochaya.HiddenStory
     internal class StoryDev
     {
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
         internal static bool EnableTaskTracking = false;
 
@@ -157,7 +157,7 @@ LoopBreak.Check("bad");
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static StringBuilder ToDebugString(StringBuilder sb, int num) => num < 0 ? sb.Append("_") : sb.Append(num);
 
-#else // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#else // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
         internal static bool EnableTaskTracking { get => false; set {} }
 
@@ -171,14 +171,14 @@ LoopBreak.Check("bad");
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message) {}
 
-#if STORY_DEBUG || UNITY_EDITOR
+#if OMOCHAYA_DEBUG || UNITY_EDITOR
 
         internal static class StateMachinePool<S> { internal static readonly string Name = default; }
         internal static class StateMachineStock<S> { internal static readonly string Name = default; }
 
-#endif // STORY_DEBUG || UNITY_EDITOR
+#endif // OMOCHAYA_DEBUG || UNITY_EDITOR
 
-#endif // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#endif // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
     }
 }

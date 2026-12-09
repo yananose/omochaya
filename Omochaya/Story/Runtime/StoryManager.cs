@@ -52,7 +52,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             ・task.MoveNext() は即時終了時に呼び出し元の GetResult() を通すため、
                 呼び出し元が Safe モードならその場で CanceledException がスローされる（await task は GetResult() での再開時に同様にスローされる）。
     ・完了・例外捕捉時の終了処理
-        ・キャンセル例外を catch して続行した場合：Uncanceled() して完遂すれば SetResult() で HasValidResult = true となり、
+        ・キャンセル例外を catch して続行した場合：Uncancel() して完遂すれば SetResult() で HasValidResult = true となり、
             Uncancel()せずに終了すれば HasValidResult = false となる。
         ・catch しなかった（または別例外が発生した）場合：ステートマシンから SetException(e) に入り、HasValidResult = false でタスクを終了・解放する。
             ・e が CanceledException の場合は破棄（握りつぶし）する。
@@ -151,7 +151,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             }
         }
 
-#if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR // テストで使用するので STORY_NO_DEBUG でも UNITY_EDITOR なら有効。
+#if (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG) || UNITY_EDITOR // テストで使用するので OMOCHAYA_NO_DEBUG でも UNITY_EDITOR なら有効。
         internal Story.CancelMode DefaultCancelModeForDebug
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -998,7 +998,7 @@ StoryDev.LoopBreak.Check(task.ToString());
             return false;
         }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         internal int BandCountForDebug() => this.bandArray.Length;
 
         internal int TopCountForDebug() => this.manualBand.Count;

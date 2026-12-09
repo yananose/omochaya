@@ -27,7 +27,7 @@ namespace Omochaya
 
         // ------------------------------------------------------------------------------------------------------------
         /// <summary>Provides factory methods and static instances for easing functions.</summary>
-#if STORY_EASE_COMPACT
+#if OMOCHAYA_TWEEN_EASE_COMPACT
         public class Ease : EaseCompact
 #else
         public class Ease : EaseFast

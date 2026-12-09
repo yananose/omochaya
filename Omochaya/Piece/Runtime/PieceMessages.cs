@@ -43,8 +43,8 @@ namespace Omochaya.HiddenPiece
             internal const string PieceMonitor_ColWorst = "Worst";
             internal const string PieceMonitor_ColCapacity = "Capacity";
             internal const string PieceMonitor_ColMemory = "Total Memory";
-            internal const string PieceMonitor_ColName = "Pool Name";
-            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
+            internal const string PieceMonitor_ColName = "Name";
+            internal const string PieceMonitor_StatCount = "Count: {0}";
             internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
             internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
@@ -83,8 +83,8 @@ namespace Omochaya.HiddenPiece
             internal const string PieceMonitor_ColWorst = "Worst";
             internal const string PieceMonitor_ColCapacity = "Capacity";
             internal const string PieceMonitor_ColMemory = "Total Memory";
-            internal const string PieceMonitor_ColName = "Pool Name";
-            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
+            internal const string PieceMonitor_ColName = "Name";
+            internal const string PieceMonitor_StatCount = "Count: {0}";
             internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
             internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }

@@ -9,9 +9,9 @@
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
-// #define STORY_NO_DEBUG
+// #define OMOCHAYA_NO_DEBUG
 // ↑ここのコメントアウトを外すと簡易的にエディタ上でも Story をある程度製品版のロジックで動作させることができます
-// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に STORY_NO_DEBUG を追加してください
+// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に OMOCHAYA_NO_DEBUG を追加してください
 
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
@@ -25,7 +25,7 @@ namespace Omochaya.HiddenPiece
 
 // --------------------------------------------------------------------------------------------------------------------
 // エディタ向け機能
-#if (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR // no debug でもエディタ実行なら残す
+#if (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG) || UNITY_EDITOR // no debug でもエディタ実行なら残す
 
     public interface IPieceMonitorForDebug
     {
@@ -48,12 +48,12 @@ namespace Omochaya.HiddenPiece
         }
     }
 
-#endif // (STORY_DEBUG && !STORY_NO_DEBUG) || UNITY_EDITOR
+#endif // (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG) || UNITY_EDITOR
 
 // --------------------------------------------------------------------------------------------------------------------
 // 開発向け機能
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
     internal class Dev : UnityEngine.Debug
     {
@@ -211,7 +211,7 @@ namespace Omochaya.HiddenPiece
         }
     }
 
-#else // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG == false
+#else // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG == false
 
     internal class Dev
     {
@@ -222,7 +222,7 @@ namespace Omochaya.HiddenPiece
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning(object message) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogError(object message) {}
 
-#if STORY_FULL_TUNE || STORY_NO_DEBUG // 製品版でパフォーマンスを重視したい時（あるいはテスト時等にデバッグを無効にしたい時）
+#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG // 製品版でパフォーマンスを重視したい時（あるいはテスト時等にデバッグを無効にしたい時）
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
@@ -242,17 +242,17 @@ namespace Omochaya.HiddenPiece
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void RuntimeAssert(bool condition) { if (!condition) { throw new AssertException(); } }
 
-#endif // STORY_FULL_TUNE || STORY_NO_DEBUG
+#endif // OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
 
         internal static string FormatMemorySize(int bytes) => string.Empty;
 
     }
 
 
-#endif // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#endif // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
     internal class PieceDev
     {
@@ -267,13 +267,13 @@ namespace Omochaya.HiddenPiece
         internal static class UnsafeBodyPool<T> { internal static readonly string Name = string.Format("[UsPool(Inst)] {0}", Dev.Type<T>.Name); }
     }
 
-#else // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG == false
+#else // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG == false
 
     internal class PieceDev
     {
         [System.Diagnostics.Conditional("DUMMY")] internal static void PieceMonitorRegister(object monitor) {}
 
-#if STORY_DEBUG || UNITY_EDITOR
+#if OMOCHAYA_DEBUG || UNITY_EDITOR
 
         internal static class UnsafePool<T> { internal static readonly string Name = default; }
         internal static class Pool<T> { internal static readonly string Name = default; }
@@ -282,10 +282,10 @@ namespace Omochaya.HiddenPiece
         internal static class BodyPool<T> { internal static readonly string Name = default; }
         internal static class UnsafeBodyPool<T> { internal static readonly string Name = default; }
 
-#endif // STORY_DEBUG || UNITY_EDITOR
+#endif // OMOCHAYA_DEBUG || UNITY_EDITOR
 
     }
 
-#endif // (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#endif // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
 }

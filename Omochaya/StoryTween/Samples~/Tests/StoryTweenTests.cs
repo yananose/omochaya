@@ -268,8 +268,8 @@ namespace OmochayaTests
             Assert.IsFalse(tSpeed.IsValid);
 
             // 3. 生存している別オーナーを引数に渡した場合でも、対象コンポーネント自身が破棄済みなら安全に無効化されること
-            var tWithAliveOwner = deadTr.TweenLocalPosition(this.owner).To(Vector3.one).Speed(10f);
-            Assert.IsFalse(tWithAliveOwner.Start(deadTr));
+            var tWithAliveOwner = deadTr.TweenLocalPosition().To(Vector3.one).Speed(10f);
+            Assert.IsFalse(tWithAliveOwner.Start(this.owner));
             Assert.IsFalse(tWithAliveOwner.IsValid);
 
             // 4. 生存中の親タスクから await した場合も例外を出さず HasValidResult == false で通過すること

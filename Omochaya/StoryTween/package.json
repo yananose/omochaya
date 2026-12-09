@@ -19,7 +19,7 @@
   "samples": [
     {
       "displayName": "Framework Validation & Allocation Tests",
-      "description": "A suite of Unity Test Framework (UTF) scripts covering pooling, task lifecycles, tweening, and strict zero-allocation validation.",
+      "description": "A suite of Unity Test Framework (UTF) scripts covering tweening, easing functions, time steppers, and strict zero-allocation validation.",
       "path": "Samples~/Tests"
     }
   ]

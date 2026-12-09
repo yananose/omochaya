@@ -50,7 +50,7 @@ namespace OmochayaTests.PieceTests
             AssertIsTrue(count == 0, string.Format("[アロケーションが発生していないこと] {0}", count));
         }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         internal static void ExpectAssert(string message, TestDelegate action)
         {
             LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex($".*{message}.*"));
@@ -59,7 +59,7 @@ namespace OmochayaTests.PieceTests
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }
 #else
         internal static void ExpectAssert(string message, TestDelegate action) => action();
-#if STORY_FULL_TUNE || STORY_NO_DEBUG
+#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
         static void AssertIsTrue(bool condition, string message) => Assert.IsTrue(condition, message);
 #else
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }

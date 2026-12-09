@@ -135,7 +135,7 @@ namespace Omochaya
         }
 
         public abstract class StockBase<T>
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             : IPieceMonitorForDebug
 #endif
             where T : class
@@ -147,7 +147,7 @@ namespace Omochaya
             T node;
 
             // construcors
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             public StockBase() => PieceDev.PieceMonitorRegister(this);
 #endif
 
@@ -207,7 +207,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected virtual void OnRentCore(T item)
             {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 OnRentForDebug();
 #endif
             }
@@ -217,7 +217,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected void ReturnInternal(T item)
             {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 OnReturnForDebug();
 #endif
                 if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); }
@@ -228,7 +228,7 @@ namespace Omochaya
             protected virtual void ReturnCore(T item)
                 => Push(item);
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             // fields
             int useCount;
             int worstCount;

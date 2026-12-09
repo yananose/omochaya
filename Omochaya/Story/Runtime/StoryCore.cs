@@ -134,7 +134,7 @@ namespace Omochaya.HiddenStory
     readonly struct StateMachine
     {
         // inner classes
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         internal
 #endif
         interface INode
@@ -142,7 +142,7 @@ namespace Omochaya.HiddenStory
             void UnsafeFree(int index);
             void MoveNext(int index);
             void Warmup(int count);
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             string Name { get; }
 #endif
         }
@@ -169,7 +169,7 @@ namespace Omochaya.HiddenStory
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
         internal void MoveNext() => this.node.MoveNext(this.index);
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         internal string Name => this.node?.Name;
 #endif
 
@@ -216,7 +216,7 @@ namespace Omochaya.HiddenStory
             void INode.Warmup(int _) { }
 
             // for debug
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             string INode.Name => Dev.Type<S>.Name;
             [UnityEngine.Scripting.Preserve] public static int GetOriginSize() => Unsafe.SizeOf<S>();
 #endif
@@ -243,7 +243,7 @@ namespace Omochaya.HiddenStory
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 protected override MonoNode<S> Create() => new();
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override string PieceName => StoryDev.StateMachineStock<S>.Name;
@@ -333,7 +333,7 @@ namespace Omochaya.HiddenStory
                     if (this.Length == 1) { Expand(count); }
                 }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 string INode.Name => Dev.Type<S>.Name;

@@ -454,7 +454,7 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Task_キャンセル時にfinally内でUncanceledするとowner消失後もawaitして完走できること()
+        public IEnumerator Task_キャンセル時にfinally内でUncancelするとowner消失後もawaitして完走できること()
         {
             var finallyAwaitCompleted = false;
 
@@ -469,7 +469,7 @@ namespace OmochayaTests
             Object.Destroy(tempObj);
             yield return null;
 
-            Assert.IsTrue(task.IsValid, "Uncanceled後のfinally内await中のためタスクは生き残っているべき");
+            Assert.IsTrue(task.IsValid, "Uncancel後のfinally内await中のためタスクは生き残っているべき");
             Assert.IsFalse(finallyAwaitCompleted);
 
             for (int i = 0; i < 6; i++) { yield return null; }
@@ -493,7 +493,7 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Task_finally内でUncanceledを呼ばずにawaitした場合は子タスクが実行されず中断されること()
+        public IEnumerator Task_finally内でUncancelを呼ばずにawaitした場合は子タスクが実行されず中断されること()
         {
             var childStarted = false;
             var reachedAfterAwaitInFinally = false;
@@ -506,7 +506,7 @@ namespace OmochayaTests
             task.Stop();
             yield return null;
 
-            Assert.IsFalse(childStarted, "Uncanceled無しのfinally内awaitでは子タスクは開始されないべき");
+            Assert.IsFalse(childStarted, "Uncancel無しのfinally内awaitでは子タスクは開始されないべき");
             Assert.IsFalse(reachedAfterAwaitInFinally, "再キャンセル例外によりfinally内のawait後には到達しないべき");
             Assert.IsFalse(task.IsValid);
 
@@ -531,7 +531,7 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Task_親子のキャンセル時に子がfinally内でUncanceledしてawaitすると_親の解放は子の完了を待つこと()
+        public IEnumerator Task_親子のキャンセル時に子がfinally内でUncancelしてawaitすると_親の解放は子の完了を待つこと()
         {
             var childFinallyCompleted = false;
             var parentFinallyCompleted = false;
@@ -648,7 +648,7 @@ namespace OmochayaTests
         }
 
         [UnityTest]
-        public IEnumerator Task_キャンセル捕捉後のUncanceled有無でHasValidResultと戻り値が仕様通り切り替わること()
+        public IEnumerator Task_キャンセル捕捉後のUncancel有無でHasValidResultと戻り値が仕様通り切り替わること()
         {
             var valWithUncancel = -1;
             var validWithUncancel = false;
@@ -667,14 +667,14 @@ namespace OmochayaTests
             Object.Destroy(tempObjA);
             yield return null;
 
-            Assert.IsTrue(validWithUncancel, "Uncanceledして完遂した場合はHasValidResultがtrueになるべき");
-            Assert.AreEqual(123, valWithUncancel, "Uncanceledして完遂した場合は戻り値が親に届くべき");
+            Assert.IsTrue(validWithUncancel, "Uncancelして完遂した場合はHasValidResultがtrueになるべき");
+            Assert.AreEqual(123, valWithUncancel, "Uncancelして完遂した場合は戻り値が親に届くべき");
 
             Object.Destroy(tempObjB);
             yield return null;
 
-            Assert.IsFalse(validWithoutUncancel, "Uncanceledせずに終了した場合はHasValidResultがfalseになるべき");
-            Assert.AreEqual(0, valWithoutUncancel, "Uncanceledせずに終了した場合はdefault値が返るべき");
+            Assert.IsFalse(validWithoutUncancel, "Uncancelせずに終了した場合はHasValidResultがfalseになるべき");
+            Assert.AreEqual(0, valWithoutUncancel, "Uncancelせずに終了した場合はdefault値が返るべき");
 
             async Story.Task ParentTask(Story.Behaviour ownerA, Story.Behaviour ownerB)
             {
@@ -906,13 +906,13 @@ namespace OmochayaTests
             yield return null;
             Assert.IsTrue(independentCompleted, "キャンセル状態からでも別オーナー指定でStartしたタスクは独立完走するべき");
 
-            // 2. Safe の finally 内（Uncanceled前）での MoveNext はその場で CanceledException を投げること
+            // 2. Safe の finally 内（Uncancel前）での MoveNext はその場で CanceledException を投げること
             var safeTask = CanceledCallerSafeTask();
             safeTask.Start(this.owner);
             yield return null;
             safeTask.Stop();
 
-            Assert.IsTrue(safeMoveNextThrew, "SafeモードでUncanceled前にMoveNextを呼ぶと即座にCanceledExceptionがスローされるべき");
+            Assert.IsTrue(safeMoveNextThrew, "SafeモードでUncancel前にMoveNextを呼ぶと即座にCanceledExceptionがスローされるべき");
 
             async Story.Task CanceledCallerDontThrowTask()
             {

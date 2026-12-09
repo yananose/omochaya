@@ -39,13 +39,13 @@ namespace Omochaya
             public static void Register(Action resetAction) => resetActions.Add(resetAction);
 
             /// <summary></summary>
-#if STORY_NO_RUNTIME_INIT
+#if OMOCHAYA_NO_RUNTIME_INIT
 #else
             [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
 #endif
             public static void ResetAll()
             {
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 IPieceMonitorForDebug.Monitors.Clear();
 #endif
                 var count = resetActions.Count; // action中に追加されてもいいように
@@ -58,7 +58,7 @@ namespace Omochaya
         }
 
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         class CleanUpForMonitor
         {
             public static CleanUpForMonitor Shared;
@@ -224,7 +224,7 @@ namespace Omochaya
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     public bool IsValid(Id id) => id.Age == this.Age;
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                     [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
                     [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
                         Unsafe.SizeOf<T>() +
@@ -468,7 +468,7 @@ namespace Omochaya
                         this.UnsafeFree();
                     }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                     [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
                     [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
                         Unsafe.SizeOf<T>() +
@@ -674,7 +674,7 @@ namespace Omochaya
         {
             readonly static Cleaner<T> Shared = new();
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             bool hasWarned;
             static Cleaner()
             {
@@ -715,7 +715,7 @@ namespace Omochaya
                 if (IsStringBuilder) { Unsafe.As<StringBuilder>(item).Clear(); }
                 else if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); } // インライン展開されて他の分岐が消えるなら全部この形式にしたい気分...
                 else if (this.action != null) { this.action(item); }
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 else if (!this.hasWarned)
                 {
                     this.hasWarned = true;
@@ -759,7 +759,7 @@ namespace Omochaya
                     UnsafeFreeOnly(index);
                 }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override string PieceName => PieceDev.BodyPool<T>.Name;
@@ -804,7 +804,7 @@ namespace Omochaya
                     UnsafeFreeOnly(index);
                 }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 public override string PieceName => PieceDev.UnsafeBodyPool<T>.Name;

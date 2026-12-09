@@ -329,7 +329,7 @@ namespace Omochaya
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public StoryEnumerator GetEnumerator() => new(this);
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             /// <summary>Returns a string that represents the current task status and identification.</summary>
             public override string ToString() => StoryDev.ToString(this);
 #endif
@@ -466,7 +466,7 @@ namespace Omochaya
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public StoryEnumerator GetEnumerator() => this.rawTask.GetEnumerator();
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             /// <summary>Returns a string that represents the current task status and identification.</summary>
             public override string ToString() => this.rawTask.ToString();
 #endif
@@ -548,7 +548,7 @@ namespace Omochaya
             self.GetExtra<E>() = extra;
         }
 
-#if STORY_NO_TIME_CACHE
+#if OMOCHAYA_STORY_NO_TIME_CACHE
 #else
 
     /// <summary></summary>
@@ -579,8 +579,11 @@ namespace Omochaya
             frameCount = UnityEngine.Time.frameCount;
         }
 
+#if OMOCHAYA_NO_RUNTIME_INIT
+#else
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void RegisterTimeCache()
+#endif
+        public static void RegisterTimeCache()
         {
             UpdateCache(); // 初期値
 
@@ -943,7 +946,7 @@ namespace Omochaya.HiddenStory
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         public StringBuilder GetMethodName(StringBuilder sb) => sb.Append(this.stateMachine.Name);
         public string GetMethodName() => GetMethodName(new StringBuilder()).ToString();
 #else
@@ -979,7 +982,7 @@ namespace Omochaya.HiddenStory
         public int Next; // 親タスクの方向
         Flags flags;
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public long SortKeyForDebug;
@@ -1009,7 +1012,7 @@ namespace Omochaya.HiddenStory
         {
             this.IsValid = true;
             this.Next = this.Prev = index;
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             if (StoryDev.EnableTaskTracking)
             {
                 var st = new System.Diagnostics.StackTrace(3, true);

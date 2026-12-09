@@ -17,7 +17,7 @@ namespace Omochaya
     using UnityEngine;
     using HiddenPiece;
     using HiddenStoryTween;
-#if STORY_NO_TIME_CACHE
+#if OMOCHAYA_STORY_NO_TIME_CACHE
     using Time = UnityEngine.Time;
 #else
     using Time = Story.Time;
@@ -710,9 +710,6 @@ namespace Omochaya.HiddenStoryTween
             Component Component { get; }
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            Component Owner { get; }
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             T Current { get; }
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -740,17 +737,12 @@ namespace Omochaya.HiddenStoryTween
             // fields
 
             readonly CS self;
-            readonly Component owner;
 
             // properties
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             Component ICarrier<T>.Component => this.self;
-
-            /// <summary>Don't touch! Only for system.</summary>
-            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            public Component Owner => this.owner;
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -761,10 +753,9 @@ namespace Omochaya.HiddenStoryTween
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public Carrier(CS self, Component owner) 
+            public Carrier(CS self) 
             { 
                 this.self = self;
-                this.owner = GetOwner(self, owner); 
             }
 
             // methods
@@ -773,16 +764,6 @@ namespace Omochaya.HiddenStoryTween
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void SetCurrent(T value) => default(CP).Set(this.self, value);
-        }
-
-        /// <summary>Don't touch! Only for system.</summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static Component GetOwner(Component self, Component owner)
-        {
-            if (self == null) { return self; } // 自身が偽装nullなら偽装nullを返してタスク生成を失敗させる（タスク生成すらしないほうがいいが）
-            if (owner is not null) { return owner; }
-            if (self.TryGetComponent<Story.IOwner>(out var other)) { return (Component)other; }
-            return self;
         }
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -1002,7 +983,7 @@ namespace Omochaya.HiddenStoryTween
                     var length = this.plan.GetLength();
                     interval = length / this.timeArg.Speed;
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                     // 変化したら警告
                     if ((float.Epsilon < this.timeArg.Interval) && this.timeArg.Interval != interval) { Dev.LogWarning(HiddenStoryTween.Messages.Warnings.MovementDurationChanged); }
 #endif

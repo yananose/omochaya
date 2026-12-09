@@ -253,7 +253,7 @@ namespace Omochaya
 
     public static partial class StoryVector2 ///////////////////////////////////////////////////////////////////////////////////
     {
-#if STORY_MOVER_FAST
+#if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XY, Vector2> To<C>(this C self, Vector2 p, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, _, p);
         public static Mover.Plan<C, X_, Vector2> To<C>(this C self, float x, bool isDelta = false, X_ _ = default) where C : struct, IXY => new(self, isDelta, _, new(x, 0));
@@ -391,7 +391,7 @@ namespace Omochaya
 
     public static partial class StoryVector3 ///////////////////////////////////////////////////////////////////////////////////
     {
-#if STORY_MOVER_FAST
+#if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XYZ, Vector3> To<C>(this C self, Vector3 p, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, p);
         public static Mover.Plan<C, X__, Vector3> To<C>(this C self, float x, bool isDelta = false, X__ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, 0, 0));
@@ -576,7 +576,7 @@ namespace Omochaya
 
     public static partial class StoryColor ///////////////////////////////////////////////////////////////////////////////////
     {
-#if STORY_MOVER_FAST
+#if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, RGBA, Color> To<C>(this C self, in Color p, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, p);
         public static Mover.Plan<C, R___, Color> To<C>(this C self, float r, bool isDelta = false, R___ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, 0, 0));
@@ -873,7 +873,7 @@ namespace Omochaya
 
     public static partial class StoryRect ///////////////////////////////////////////////////////////////////////////////////
     {
-#if STORY_MOVER_FAST
+#if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XYWH, Rect> To<C>(this C self, in Rect p, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, p);
         public static Mover.Plan<C, X___, Rect> To<C>(this C self, float x, bool isDelta = false, X___ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, 0, 0));

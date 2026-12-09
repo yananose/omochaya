@@ -102,10 +102,10 @@ namespace OmochayaTests
             AssertIsTrue(count == 0, string.Format("[アロケーションが発生していないこと] {0}", count));
         }
 
-#if (STORY_DEBUG || UNITY_EDITOR) && !STORY_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }
 #else
-#if STORY_FULL_TUNE || STORY_NO_DEBUG
+#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
         static void AssertIsTrue(bool condition, string message) => Assert.IsTrue(condition, message);
 #else
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }

@@ -3,7 +3,9 @@ namespace OmochayaTests
     using System.Collections;
     using NUnit.Framework;
     using UnityEngine;
+    using UnityEngine.UI;
     using UnityEngine.TestTools;
+    using TMPro;
     using Omochaya;
     using Omochaya.HiddenStoryTween;
 
@@ -634,6 +636,107 @@ namespace OmochayaTests
                 }
                 isCompleted = true;
             }
+        }
+
+        // ------------------------------------------------------------------------
+        // 追加キャリア・イージング修飾チェイン・Tween差し替えのテスト
+        // ------------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator Tween_UIとAudioとTMPの各プロパティキャリアが正常に補間されること()
+        {
+            var canvasGroup = this.testObj.AddComponent<CanvasGroup>();
+            canvasGroup.alpha = 0f;
+
+            var image = this.testObj.AddComponent<Image>();
+            image.fillAmount = 0f;
+
+            var slider = this.testObj.AddComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = 10f;
+            slider.value = 0f;
+
+            var audioSource = this.testObj.AddComponent<AudioSource>();
+            audioSource.volume = 0f;
+            audioSource.pitch = 1f;
+
+            var tmpObj = new GameObject("TMPTarget", typeof(TextMeshProUGUI));
+            try
+            {
+                var tmp = tmpObj.GetComponent<TextMeshProUGUI>();
+                tmp.maxVisibleCharacters = 0;
+
+                var t1 = canvasGroup.TweenAlpha().To(0.8f).Interval(0.05f);
+                var t2 = image.TweenFillAmount().To(0.75f).Interval(0.05f);
+                var t3 = slider.TweenValue().To(6.5f).Interval(0.05f);
+                var t4 = audioSource.TweenVolume().To(0.5f).Interval(0.05f);
+                var t5 = audioSource.TweenPitch().To(1.5f).Interval(0.05f);
+                var t6 = tmp.TweenMaxVisibleCharacters().To(12f).Interval(0.05f);
+
+                var combined = t1.With(t2, t3, t4, t5, t6);
+                combined.Start(this.owner);
+
+                while (combined.IsValid) { yield return null; }
+
+                Assert.AreEqual(0.8f, canvasGroup.alpha, 0.001f);
+                Assert.AreEqual(0.75f, image.fillAmount, 0.001f);
+                Assert.AreEqual(6.5f, slider.value, 0.001f);
+                Assert.AreEqual(0.5f, audioSource.volume, 0.001f);
+                Assert.AreEqual(1.5f, audioSource.pitch, 0.001f);
+                Assert.AreEqual(12, tmp.maxVisibleCharacters);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tmpObj);
+            }
+
+            Utils.LogGCAlloc();
+        }
+
+        [Test]
+        public void Ease_修飾チェインおよびFromToとゼロ幅Fixのエラーハンドリングが機能すること()
+        {
+            // 1. イージング修飾チェイン（SineAcc -> QuadDec）
+            var chained = StoryTween.Ease.SineAcc.QuadDec();
+            Assert.AreEqual(0f, chained.Calc(0f), 0.0001f);
+            Assert.AreEqual(0.5f, chained.Calc(0.5f), 0.0001f);
+            Assert.AreEqual(1f, chained.Calc(1f), 0.0001f);
+
+            // 2. FromTo による出力レンジリマップ
+            var remapped = StoryTween.Ease.FromTo(2f, 6f);
+            Assert.AreEqual(2f, remapped.Calc(0f), 0.0001f);
+            Assert.AreEqual(4f, remapped.Calc(0.5f), 0.0001f);
+            Assert.AreEqual(6f, remapped.Calc(1f), 0.0001f);
+
+            // 3. 始点と終点が同じ場合の Fix() はエラーログを出しつつ NaN にならないこと
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(".*"));
+#endif
+            var degenerateFix = StoryTween.Ease.FromTo(5f, 5f).Fix();
+            var val = degenerateFix.Calc(0.5f);
+            Assert.IsFalse(float.IsNaN(val), "始点==終点のFixでもNaNになってはいけない");
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_Start拡張メソッドによる差し替えで旧Tweenが停止し新Tweenへ滑らかに移行すること()
+        {
+            this.testTransform.localPosition = Vector3.zero;
+            Story.Task current = default;
+
+            current.Start(this.testTransform, this.testTransform.TweenLocalPosition().To(x: 100f).Interval(1.0f));
+            yield return null;
+            yield return null;
+
+            var midX = this.testTransform.localPosition.x;
+            Assert.IsTrue(midX > 0f && midX < 100f);
+
+            // 途中で新しい目標値(x: 40f)へ差し替え
+            current.Start(this.testTransform, this.testTransform.TweenLocalPosition().To(x: 40f).Interval(0.05f));
+
+            while (current.IsValid) { yield return null; }
+
+            Assert.AreEqual(40f, this.testTransform.localPosition.x, 0.001f, "差し替え後の最終目標値で完了するべき");
+            Utils.LogGCAlloc();
         }
     }
 }

@@ -930,6 +930,7 @@ namespace Omochaya.HiddenStoryTween
             where M : struct, IMapper<T>
             where E : struct, StoryTween.IEase
         {
+            if (!creator.IsValid) { return; }
             if (creator.IsImmediate)
             {
                 creator.ApplyImmediate(ease.Calc(1f));
@@ -951,6 +952,9 @@ namespace Omochaya.HiddenStoryTween
             readonly Plan<C, M, T> plan;
             readonly TimeArg timeArg;
             readonly double start;
+
+            // properties
+            public bool IsValid => this.plan.Carrier.Component != null;
 
             // constructors
 
@@ -1044,7 +1048,8 @@ namespace Omochaya.HiddenStoryTween
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal bool Step<E>(E ease)
                 where E : struct, StoryTween.IEase
-                => this.stepper.Step(this, ease);
+                => this.carrier.Component != null && // MoverはComponentを操作することが確定しているので偽装nullチェックとはいえ相対的には軽い。二重チェックになるのはもったいないけど。
+                    this.stepper.Step(this, ease);
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

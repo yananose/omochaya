@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **内部構造・テストの整理:**
   - 内部エンジン・マネージャクラス名を `StoryManager`, `StoryBand`, `StoryWarmupper` 等へ整理し、全ログ・アサートメッセージを `Messages` クラスへ集約。
   - サンプルテストを `Story` 単体で完結する構成へ分離。
+- **その他:**
+  - 手動タスクにおいて Caller と Owner の両方の生存を監視する仕様（SetOwner 併用時の連動）を反映。
 
 ### Removed
 - プール・ストック関連の公開 API（`com.omochaya.piece` へ移動）。

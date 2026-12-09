@@ -1,8 +1,12 @@
 namespace OmochayaTests.PieceTests
 {
     using System.Collections.Generic;
+    using System.Text;
     using NUnit.Framework;
+    using UnityEngine;
+    using UnityEngine.TestTools;
     using Omochaya;
+    using Omochaya.HiddenPiece;
 
     public class PieceTests : PieceTestBase
     {
@@ -150,6 +154,190 @@ namespace OmochayaTests.PieceTests
             }
             Utils.LogGCAlloc();
             Assert.AreEqual(-1, rawInstance.Value);
+        }
+
+        sealed class HandleableNode : Piece.IHandleable<HandleableNode>, Piece.IResettable
+        {
+            public HandleableNode Next { get; set; }
+            public int Age { get; set; }
+            public int Value;
+            public int ResetCount;
+
+            public void Reset()
+            {
+                this.Value = 0;
+                this.ResetCount++;
+            }
+
+            public bool IsValid(Piece.Id id) => id.Age == this.Age;
+
+            public void UnsafeFree(int _) => this.UnsafeFree();
+        }
+
+        sealed class UnsafeHandleableNode : Piece.IUnsafeHandleable<UnsafeHandleableNode>, Piece.IResettable
+        {
+            public UnsafeHandleableNode Next { get; set; }
+            public int Value;
+
+            public void Reset() => this.Value = 0;
+
+            public void UnsafeFree(int _) => this.UnsafeFree();
+        }
+
+        // ------------------------------------------------------------------------
+        // IHandleable<T> 侵入型ストックハンドル・アンセーフハンドル・Cleaner・診断のテスト
+        // ------------------------------------------------------------------------
+
+        [Test]
+        public void Handle_IHandleable実装クラスの型付きおよび型消去Handleで世代管理とResetが機能すること()
+        {
+            // 初回確保（JIT・静的初期化を先に済ませる）
+            using (var warmup = Piece.Handle<HandleableNode>.Alloc()) { } // ここで ResetCount = 1
+
+            Utils.GCAlloc = 0;
+            using (Utils.Check())
+            {
+                // 1. 型付き Handle<HandleableNode>（Stock<T> 直接経路）
+                var h1 = Piece.Handle<HandleableNode>.Alloc();
+                Assert.IsFalse(h1.IsEmpty);
+                Assert.IsTrue(h1.IsValid);
+
+                var node = h1.Get();
+                node.Value = 123;
+                h1.Dispose();
+
+                Assert.IsFalse(h1.IsValid, "Dispose後は世代が進み旧Handleは無効になるべき");
+                Assert.AreEqual(0, node.Value, "IResettable.Resetにより返却時に値がクリアされるべき");
+                Assert.AreEqual(2, node.ResetCount);
+
+                // 2. 型消去 Piece.Handle での再貸出・世代更新検証
+                var h2 = Piece.Handle.Alloc<HandleableNode>();
+                Assert.IsTrue(h2.IsValid);
+                Assert.IsFalse(h1.IsValid, "同一インスタンスが再貸出されても旧Handleは有効化してはいけない");
+                Assert.AreSame(node, h2.Get<HandleableNode>());
+                h2.Get<HandleableNode>().Value = 456;
+                h2.Free();
+
+                Assert.IsFalse(h2.IsValid);
+                Assert.AreEqual(0, node.Value);
+                Assert.AreEqual(3, node.ResetCount);
+            }
+            Utils.LogGCAlloc();
+        }
+
+        [Test]
+        public void UnsafePool_および各種UnsafeHandleがアロケーションなしで再利用できること()
+        {
+            // 初回確保（JIT・プール拡張を先に済ませる）
+            var warmupIndex = Piece.UnsafePool<int>.Shared.Alloc();
+            Piece.UnsafePool<int>.Shared.UnsafeFree(warmupIndex);
+            using (Piece.UnsafeHandle<UnsafeHandleableNode>.Alloc()) { }
+            using (Piece.UnsafeHandle.Alloc<UnsafeHandleableNode>()) { }
+            using (Piece.Ref.UnsafeHandle<Vector3>.Alloc()) { }
+            using (Piece.Ref.UnsafeHandle.Alloc<Vector3>()) { }
+
+            Utils.GCAlloc = 0;
+            using (Utils.Check())
+            {
+                // 1. UnsafePool<T>
+                var pool = Piece.UnsafePool<int>.Shared;
+                var idx = pool.Alloc();
+                pool.UnsafeGet(idx) = 777;
+                Assert.AreEqual(777, pool.UnsafeGet(idx));
+                pool.UnsafeFree(idx);
+                Assert.AreEqual(0, pool.UnsafeGet(idx), "UnsafeFree後はdefaultクリアされるべき");
+
+                // 2. クラス用 UnsafeHandle<T> / 型消去 UnsafeHandle
+                using (var uh = Piece.UnsafeHandle<UnsafeHandleableNode>.Alloc())
+                {
+                    Assert.IsFalse(uh.IsEmpty);
+                    uh.Get().Value = 99;
+                }
+                using (var rawUh = Piece.UnsafeHandle.Alloc<UnsafeHandleableNode>())
+                {
+                    Assert.IsFalse(rawUh.IsEmpty);
+                    Assert.AreEqual(0, rawUh.Get<UnsafeHandleableNode>().Value, "返却時のResetにより0に戻っているべき");
+                }
+
+                // 3. 値型用 Ref.UnsafeHandle<T> / 型消去 Ref.UnsafeHandle
+                using (var rUh = Piece.Ref.UnsafeHandle<Vector3>.Alloc())
+                {
+                    Assert.IsFalse(rUh.IsEmpty);
+                    rUh.Get() = new Vector3(1f, 2f, 3f);
+                    Assert.AreEqual(new Vector3(1f, 2f, 3f), rUh.Get());
+                }
+                using (var rawRUh = Piece.Ref.UnsafeHandle.Alloc<Vector3>())
+                {
+                    Assert.IsFalse(rawRUh.IsEmpty);
+                    Assert.AreEqual(Vector3.zero, rawRUh.Get<Vector3>(), "再利用時はdefaultクリアされているべき");
+                }
+            }
+            Utils.LogGCAlloc();
+        }
+
+        [Test]
+        public void Cleaner_組み込みコレクションとStringBuilderが返却時に自動クリアされること()
+        {
+            using (var listHandle = Piece.Handle<List<int>>.Alloc())
+            {
+                listHandle.Get().Add(10);
+                listHandle.Get().Add(20);
+            }
+            using (var listHandle2 = Piece.Handle<List<int>>.Alloc())
+            {
+                Assert.AreEqual(0, listHandle2.Get().Count, "IList実装クラスは返却時に自動Clearされるべき");
+            }
+
+            using (var dictHandle = Piece.Handle<Dictionary<string, int>>.Alloc())
+            {
+                dictHandle.Get()["key"] = 1;
+            }
+            using (var dictHandle2 = Piece.Handle<Dictionary<string, int>>.Alloc())
+            {
+                Assert.AreEqual(0, dictHandle2.Get().Count, "IDictionary実装クラスは返却時に自動Clearされるべき");
+            }
+
+            using (var sbHandle = Piece.Handle<StringBuilder>.Alloc())
+            {
+                sbHandle.Get().Append("Hello");
+            }
+            using (var sbHandle2 = Piece.Handle<StringBuilder>.Alloc())
+            {
+                Assert.AreEqual(0, sbHandle2.Get().Length, "StringBuilderは返却時に自動Clearされるべき");
+            }
+        }
+
+        [Test]
+        public void Pool_RebornとGetMetaおよびDumpによるリーク検出が機能すること()
+        {
+            var pool = Piece.Pool<int>.Shared;
+            var id = pool.Alloc();
+            try
+            {
+                pool.Get(id) = 555;
+                var initialAge = pool.GetMeta(id).Age;
+                Assert.AreEqual(id.Age, initialAge);
+
+                // Reborn で世代を進めると旧 ID は無効化され、新 ID で同じスロット値を引き継げること
+                pool.Reborn(id);
+                Assert.IsFalse(pool.IsValid(id), "Reborn後は旧IDが無効になるべき");
+
+                var rebornId = pool.UnsafeGetId(id.Index);
+                Assert.IsTrue(pool.IsValid(rebornId));
+                Assert.AreNotEqual(initialAge, rebornId.Age);
+                Assert.AreEqual(555, pool.Get(rebornId));
+                id = rebornId;
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                // 未解放要素がある状態で Dump(forLeak: true) を呼ぶと警告ログが出力されること
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(".*Leaked !!!.*"));
+                Piece.Dump(forLeak: true);
+#endif
+            }
+            finally
+            {
+                pool.Free(id);
+            }
         }
 
 #if UNITY_EDITOR

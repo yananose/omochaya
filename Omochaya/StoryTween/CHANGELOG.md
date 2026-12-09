@@ -25,3 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - キャリア生成時のコンポーネント自動取得・オーナー自動設定を廃止し、`Story` 本体と同様に `.Start(owner)` または `.At(owner)` でオーナーコンポーネントを明示指定する仕様へ統一。
 - **時刻キャッシュの統一:**
   - フレーム時刻キャッシュの参照先を `Story.Time` へ統一。
+- **その他:**
+  - コンポーネント操作系 Tween における対象コンポーネント破棄時の安全停止処理を追加。
+

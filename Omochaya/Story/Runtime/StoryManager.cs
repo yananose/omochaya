@@ -260,7 +260,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void UnsafeBy(int index, Story.Task caller)
         {
-            Dev.Assert(caller.IsValid, "無効なタスクは指定できません");
+            Dev.Assert(caller.IsValid, Messages.Exceptions.CannotOperateInvalidTaskArgument);
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var info = ref pool.UnsafeGet(index);
             var offset = info.Offset;
@@ -279,7 +279,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             ref var info = ref pool.UnsafeGet(index);
             if (!info.IsTop && info.Owner is not null)
             {
-                Dev.LogException(new("await中にオーナーの変更はできません"));
+                Dev.LogException(new(Messages.Exceptions.CannotChangeOwnerWhileAwaiting));
                 return;
             }
 
@@ -310,11 +310,11 @@ StoryDev.LoopBreak.Check(info.GetMethodName());
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void UnsafeAt(int index, Component owner)
         {
-            Dev.Assert(owner is not null, "nullは指定できません");
+            Dev.Assert(owner is not null, Messages.Exceptions.OwnerCannotBeNull);
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var info = ref pool.UnsafeGet(index);
             var offset = info.Offset;
-            Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
+            Dev.Assert((uint)offset < this.manualBand.Count, Messages.Exceptions.CannotUseOutsideManualTask);
             this.manualBand[offset].Caller = default; // 起動タスク解除
             UnsafeSyncOwner(index, owner);
         }
@@ -325,7 +325,7 @@ StoryDev.LoopBreak.Check(info.GetMethodName());
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var info = ref pool.UnsafeGet(index);
             var offset = info.Offset;
-            Dev.Assert((uint)offset < this.manualBand.Count, "手動タスク以外では使用できません");
+            Dev.Assert((uint)offset < this.manualBand.Count, Messages.Exceptions.CannotUseOutsideManualTask);
             this.manualBand[offset].Caller = default; // 起動タスク解除
             info.Keep();
         }
@@ -721,7 +721,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             // オーナーが設定されていなければ自身を起動したタスクと同じオーナーを設定する...ここはユーザに明示させたほうがいい？
             if (rootInfo.Owner is null)
             {
-                Dev.Assert(runningInfo.Owner != null, "オーナーが設定されていません。有効なオーナーを設定してください");
+                Dev.Assert(runningInfo.Owner != null, Messages.Exceptions.OwnerNotSet);
                 UnsafeSyncOwner(rootIndex, runningInfo.Owner);
             }
 
@@ -761,7 +761,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
 
             if (runningInfo.ShouldCancel)
             {
-                Dev.LogWarning($"キャンセルが予定されているので他のタスクを MoveNext しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
+                Dev.LogWarning(string.Format(Messages.Warnings.SkipMoveNextDueToCancel, runningInfo.GetMethodName(), task.Info().GetMethodName()));
                 // return true; // 直後に await Yield していることが多いが絶対ではないので...
             }
             else
@@ -780,7 +780,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
                 {
                     if (GetRunningInfo().ShouldCancel)
                     {
-                        Dev.LogWarning($"キャンセルが予定されたので MoveNext を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
+                        Dev.LogWarning(string.Format(Messages.Warnings.AbortMoveNextDueToCancel, GetRunningInfo().GetMethodName(), task.Info().GetMethodName()));
                         // return true; // 直後に await Yield していることが多いが絶対ではないので...
                     }
                     else
@@ -815,7 +815,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
 
             if (runningInfo.ShouldCancel)
             {
-                Dev.LogWarning($"キャンセルが予定されているので他のタスクを await しません：{runningInfo.GetMethodName()} -> {task.Info().GetMethodName()}");
+                Dev.LogWarning(string.Format(Messages.Warnings.SkipAwaitDueToCancel, runningInfo.GetMethodName(), task.Info().GetMethodName()));
 
                 LastAwaitBandNo = SAME_BAND;
                 return true; // マネージャに処理を返して解放処理を行う
@@ -837,7 +837,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
                 {
                     if (GetRunningInfo().ShouldCancel)
                     {
-                        Dev.LogWarning($"キャンセルが予定されたので await を中断します：{GetRunningInfo().GetMethodName()} -> {task.Info().GetMethodName()}");
+                        Dev.LogWarning(string.Format(Messages.Warnings.AbortAwaitDueToCancel, GetRunningInfo().GetMethodName(), task.Info().GetMethodName()));
 
                         LastAwaitBandNo = SAME_BAND;
                         return true; // マネージャに処理を返して解放処理を行う
@@ -957,7 +957,7 @@ StoryDev.LoopBreak.Check(task.ToString());
                 {
                     if (info.IsRunning)
                     {
-                        Dev.Log("自身か親タスク、あるいは自身を MoveNext() しているタスクを Free() しました。すぐに await Story.Yield してください");
+                        Dev.Log(Messages.DebugInfo.SelfStoppedLog);
                         return; // 実行中タスクなら終わった後にキャンセル実行
                     }
                     break;

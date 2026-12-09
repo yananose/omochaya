@@ -22,6 +22,8 @@ namespace Omochaya.HiddenPiece
         // ------------------------------------------------------------------------
         internal static class Exceptions
         {
+            internal const string NotStockable = "{0} は IStockable を実装していません";
+            internal const string DoubleReturn = "二重返却または不正なReturnです";
         }
 
         // ------------------------------------------------------------------------
@@ -31,6 +33,8 @@ namespace Omochaya.HiddenPiece
         {
             internal const string ExpandOnly = "プールは拡張のみ可能です({0} -> {1})";
             internal const string ArrayExpanded = "配列が拡張されました: {0} -> {1}({2}) [{3}]";
+            internal const string CleanerNotRegistered = "[Piece] {0} にはリセット処理が未設定のまま再利用されます。";
+            internal const string LeakedDetected = "Leaked !!!\n{0}";
         }
 
         // ------------------------------------------------------------------------
@@ -44,7 +48,7 @@ namespace Omochaya.HiddenPiece
             internal const string PieceMonitor_ColCapacity = "Capacity";
             internal const string PieceMonitor_ColMemory = "Total Memory";
             internal const string PieceMonitor_ColName = "Name";
-            internal const string PieceMonitor_StatCount = "Count: {0}";
+            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
             internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
             internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
@@ -55,6 +59,7 @@ namespace Omochaya.HiddenPiece
         internal static class DebugInfo
         {
             internal const string TypeUnknown = "Unknown";
+            internal const string NoLeaked = "No Leaked.";
         }
 #else
         // ------------------------------------------------------------------------
@@ -62,6 +67,8 @@ namespace Omochaya.HiddenPiece
         // ------------------------------------------------------------------------
         internal static class Exceptions
         {
+            internal const string NotStockable = "{0} does not implement IStockable.";
+            internal const string DoubleReturn = "Double return or invalid Return detected.";
         }
 
         // ------------------------------------------------------------------------
@@ -71,6 +78,8 @@ namespace Omochaya.HiddenPiece
         {
             internal const string ExpandOnly = "Expands can only expand the pool. ({0} -> {1})";
             internal const string ArrayExpanded = "Array is expanded: {0} -> {1}({2}) [{3}]";
+            internal const string CleanerNotRegistered = "[Piece] {0} is being reused without a registered reset action.";
+            internal const string LeakedDetected = "Leaked !!!\n{0}";
         }
 
         // ------------------------------------------------------------------------
@@ -84,7 +93,7 @@ namespace Omochaya.HiddenPiece
             internal const string PieceMonitor_ColCapacity = "Capacity";
             internal const string PieceMonitor_ColMemory = "Total Memory";
             internal const string PieceMonitor_ColName = "Name";
-            internal const string PieceMonitor_StatCount = "Count: {0}";
+            internal const string PieceMonitor_StatCount = "Pool Count: {0}";
             internal const string PieceMonitor_StatUsage = "Memory Usage: {0:P}";
             internal const string PieceMonitor_StatMemory = "Total Memory: {0}";
         }
@@ -95,6 +104,7 @@ namespace Omochaya.HiddenPiece
         internal static class DebugInfo
         {
             internal const string TypeUnknown = "Unknown";
+            internal const string NoLeaked = "No Leaked.";
         }
 #endif
     }

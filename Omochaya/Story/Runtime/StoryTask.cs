@@ -753,7 +753,7 @@ namespace Omochaya.HiddenStory
             {
                 if (value)
                 {
-                    Dev.Assert(!WillCancel, "キャンセル予約があるのでピン留めできない");
+                    Dev.Assert(!WillCancel, Messages.Exceptions.CannotPinWhenCancelReserved);
                     this.flags |= Flags.IsPinned;
                 }
                 else { this.flags &= ~Flags.IsPinned; }
@@ -904,8 +904,8 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Keep()
         {
-            Dev.Assert(this.owner is null, "オーナー設定済みのタスクはキープできない");
-            Dev.Assert(!IsStarted, "起動済みのタスクはキープできない");
+            Dev.Assert(this.owner is null, Messages.Exceptions.CannotKeepTaskWithOwner);
+            Dev.Assert(!IsStarted, Messages.Exceptions.CannotKeepStartedTask);
             IsPinned = true;
         }
 
@@ -937,7 +937,7 @@ namespace Omochaya.HiddenStory
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Uncancel()
         {
-            Dev.Assert(ShouldCancel, "キャンセル予定がありません"); // WillCancelはNG
+            Dev.Assert(ShouldCancel, Messages.Exceptions.NoCancellationScheduled); // WillCancelはNG
             this.flags &= ~Flags.WillCancel;
             // オーナー依存でもなくすので、利用者が責任を持って解放すること
             this.owner = null;

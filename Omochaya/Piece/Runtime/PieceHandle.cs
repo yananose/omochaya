@@ -87,8 +87,8 @@ namespace Omochaya
                     , monitor.PieceName);
                 }
                 if (!forLeak) { Dev.Log(sb); }
-                else if (0 < sb.Length) { Dev.LogWarning($"Leaked !!!\n{sb}"); }
-                else { Dev.Log("No Leaked."); }
+                else if (0 < sb.Length) { Dev.LogWarning(string.Format(Messages.Warnings.LeakedDetected, sb)); }
+                else { Dev.Log(Messages.DebugInfo.NoLeaked); }
             }
             internal void DumpOnFinishInternal()
             {
@@ -719,7 +719,7 @@ namespace Omochaya
                 else if (!this.hasWarned)
                 {
                     this.hasWarned = true;
-                    Dev.LogWarning($"[Piece] {typeof(T).Name} にはリセット処理が未設定のまま再利用されます。");
+                    Dev.LogWarning(string.Format(Messages.Warnings.CleanerNotRegistered, typeof(T).Name));
                 }
 #endif
             }

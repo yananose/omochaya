@@ -466,12 +466,6 @@ namespace Omochaya
                 Dev.RuntimeAssert(IsValid(id));
                 return ref UnsafeGet(id.Index);
             }
-
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
-            [Obsolete("このメソッドは廃止されました。代わりに Get(Alloc()) = value を使用してください。", true)]
-            public Id Alloc(in V value)
-                => throw new NotSupportedException();
-#endif
         }
 
         /// <summary>Don't touch! Only for system.（継承しないでください）</summary>
@@ -614,12 +608,6 @@ namespace Omochaya
             /// </example>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
             public ref COOL UnsafeGet2(int index) => ref base.UnsafeGet(index);
-
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
-            [Obsolete("このメソッドは廃止されました。代わりに var id = Alloc(); Get(id) = hot; Get2(id) = cool; を使用してください。", true)]
-            public Id Alloc(in HOT hot, in COOL cool)
-                => throw new NotSupportedException();
-#endif
 
 // ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 

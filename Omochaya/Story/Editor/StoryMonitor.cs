@@ -192,7 +192,7 @@ StoryDev.LoopBreak.Check(index.ToString());
             toolbar.Add(toggleAuto);
 
             // ★ スタックトレース追跡用のトグルを追加
-            var toggleTracking = new ToolbarToggle { text = "Enable Tracking", value = StoryDev.EnableTaskTracking };
+            var toggleTracking = new ToolbarToggle { text = Messages.EditorUI.TaskMonitor_EnableTracking, value = StoryDev.EnableTaskTracking };
             toggleTracking.RegisterValueChangedCallback(evt => 
             {
                 // ランタイム用のフラグを更新
@@ -406,7 +406,7 @@ StoryDev.LoopBreak.Check(index.ToString());
 
                     if (string.IsNullOrEmpty(currentRawTrace))
                     {
-                        detailLabel.text = "Creation trace is not recorded. Please enable 'Enable Tracking' in the toolbar.";
+                        detailLabel.text = Messages.EditorUI.TaskMonitor_TraceNotRecorded;
                     }
                     else
                     {

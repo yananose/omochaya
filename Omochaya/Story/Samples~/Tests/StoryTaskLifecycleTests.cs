@@ -176,7 +176,7 @@ namespace OmochayaTests
         {
             var task = SimpleTask();
 
-            Utils.ExpectAssert("オーナーが設定されていません", () => {
+            Utils.ExpectAssert(Messages.Exceptions.OwnerNotSet, () => {
                 task.Start();
             });
             // Utils.ExpectAssert(Messages.Exceptions.OwnerCannotBeNull);

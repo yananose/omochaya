@@ -82,7 +82,7 @@ namespace Omochaya.HiddenStory
 
         void IDisposable.Dispose()
         {
-            Dev.Assert(this == shared, "先に削除すべき StoryWarmupper があります");
+            Dev.Assert(this == shared, Messages.Exceptions.MustDisposeInnerWarmupperFirst);
             shared = this.Parent;
         }
 
@@ -92,7 +92,7 @@ namespace Omochaya.HiddenStory
             this.type = typeof(S);
             if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
             {
-                Dev.Log("ステートマシンに参照が含まれるためStockで管理します。事前確保は行いません");
+                Dev.Log(Messages.DebugInfo.WarmupSkippedForRefStateMachine);
                 return;
             }
             this.pool = StateMachine.Pool<S>.Shared;

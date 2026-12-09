@@ -111,7 +111,7 @@ namespace Omochaya
                 void Destroy(T item) => GameObject.Destroy(item.GameObject);
                 protected override T Create()
                 {
-                    Dev.LogWarning($"{this.prefab.name} ({typeof(T)}) のInstantiateAsyncが間に合わなかった");
+                    Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockInstantiateAsyncDelayed, this.prefab.name, typeof(T)));
                     var gameObject = GameObject.Instantiate(this.prefab, CompStock.Root);
                     var item = PrepareItem(gameObject);
                     return item;
@@ -120,7 +120,7 @@ namespace Omochaya
                 {
                     if (!gameObject.TryGetComponent<T>(out var comp))
                     {
-                        Dev.LogWarning($"{this.prefab.name} に {typeof(T)} が含まれないので追加");
+                        Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockComponentAdded, this.prefab.name, typeof(T)));
                         comp = gameObject.AddComponent<T>();
                     }
                     comp.GameObject = gameObject;
@@ -137,7 +137,7 @@ namespace Omochaya
                 // methods
                 internal void InitInternal(Component owner, GameObject prefab, int need = 3)
                 {
-                    Dev.Assert(CompStock.Root != null, "先に Story.CompStock.Prepare() を呼び出してください");
+                    Dev.Assert(CompStock.Root != null, HiddenStory.Messages.Exceptions.CompStockNotPrepared);
                     Dev.Assert(this.prefab == null); // 二重初期化は不許可
                     Need = need;
                     this.prefab = prefab;
@@ -152,7 +152,7 @@ namespace Omochaya
 
                 internal void RestoreInternal(Component owner)
                 {
-                    Dev.Assert(this.prefab != null, "先に Story.CompStock.Init() を呼び出してください");
+                    Dev.Assert(this.prefab != null, HiddenStory.Messages.Exceptions.CompStockNotInitialized);
                     this.task.Start(owner, SupplyTask());
                 }
                 async Task SupplyTask()
@@ -171,12 +171,12 @@ namespace Omochaya
                             {
                                 if (!handler.isDone)
                                 {
-                                    Dev.LogWarning($"({typeof(T)}) で生成中に終了したのでキャンセル");
+                                    Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockCanceledDuringInstantiate, typeof(T)));
                                     handler.Cancel();
                                 }
                                 else if (handler.Result != null && 0 < handler.Result.Length)
                                 {
-                                    Dev.LogWarning($"({typeof(T)}) で生成と同時に終了したので削除");
+                                    Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockDestroyedOnCompletion, typeof(T)));
                                     var result = handler.Result;
                                     for (var i=0; i<result.Length; ++i) { GameObject.Destroy(result[i]); }
                                 }
@@ -221,7 +221,7 @@ namespace Omochaya
                         if (!TryPop(out item)) { return false; }
                         Need++;
                         if (IsValid(item)) { break; }
-                        Dev.LogWarning($"[{typeof(Impl<T>)}] 在庫の {item} が無効");
+                        Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockInvalidStockItem, typeof(Impl<T>), item));
                     }
 
                     OnRentCore(item, parent);

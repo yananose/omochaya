@@ -56,7 +56,7 @@ namespace Omochaya
 #endif
             public static T Rent()
             {
-                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
                 return Shared.Rent();
             }
 
@@ -67,7 +67,7 @@ namespace Omochaya
 #endif
             public static T Rent(out int age)
             {
-                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
                 return Shared.Rent(out age);
             }
 
@@ -78,7 +78,7 @@ namespace Omochaya
 #endif
             public static void Return(T item)
             {
-                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
                 Shared.Return(item);
             }
 
@@ -89,7 +89,7 @@ namespace Omochaya
 #endif
             public static void Clear()
             {
-                Dev.Assert(Shared != null, $"{typeof(T)} は IStockable を実装していません");
+                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
                 Shared.Clear();
             }
 
@@ -188,7 +188,7 @@ namespace Omochaya
             {
                 Dev.Assert(IsStockable);
                 var node = Unsafe.As<IStockable<T>>(item);
-                Dev.Assert(node.Next == null && this.node != node, "二重返却または不正なReturnです");
+                Dev.Assert(node.Next == null && this.node != node, Messages.Exceptions.DoubleReturn);
                 node.Next = this.node;
                 this.node = item;
             }

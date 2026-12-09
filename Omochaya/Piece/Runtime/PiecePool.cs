@@ -34,8 +34,8 @@ namespace Omochaya
             }
         }
 
+        /// <summary>A high-speed, single-type instance pool indexed directly without generation validation.</summary>
         // 構造体配列によるプールの実装。index管理のためABA問題は使用する側で解決すること。
-        /// <summary>A standard single-type instance pool managed through static shared access.</summary>
         public static class UnsafePool<T>
         {
 #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
@@ -53,6 +53,8 @@ namespace Omochaya
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
             public static readonly Core Shared = new();
 #endif
+
+            /// <summary>The underlying core implementation of the unsafe single-type pool.</summary>
             public sealed class Core : UnsafePoolBase<UnsafePoolMeta, T>
             {
                 internal Core() {} // 外部では new させない
@@ -69,7 +71,7 @@ namespace Omochaya
         }
 
         // 構造体配列によるプールの実装。ID管理のためABA問題は起きない。
-        /// <summary>A standard single-type instance pool managed through static shared access.</summary>
+        /// <summary>A generation-aware, single-type instance pool managed through static shared access.</summary>
         public static class Pool<T>
         {
 #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
@@ -87,6 +89,7 @@ namespace Omochaya
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
             public static readonly Core Shared = new();
 #endif
+            /// <summary>The underlying core implementation of the generation-aware single-type pool.</summary>
             public sealed class Core : PoolBase<PoolMeta, T>
             {
                 internal Core() {} // 外部では new させない
@@ -120,6 +123,7 @@ namespace Omochaya
             /// <summary>The globally shared singleton instance of this single-type pool.</summary>
             public static readonly Core Shared = new();
 #endif
+            /// <summary>The underlying core implementation of the split hot/cool data pool.</summary>
             public sealed class Core : PoolBase<PoolMeta, HOT, COOL>
             {
                 internal Core() {} // 外部では new させない
@@ -312,9 +316,9 @@ namespace Omochaya
                 return index;
             }
 
-            /// <summary>Releases the slot at the raw index back to the pool without identifier validation.</summary>
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public virtual void UnsafeFreeOnly(int index)
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            protected virtual void UnsafeFreeOnly(int index)
             {
                 if (this.nextFree == null) { Dev.Assert(index == 0); }
                 else { this.nextFree[index] = this.freeHead; }
@@ -423,9 +427,9 @@ namespace Omochaya
             //     if (IsValid(id)) { UnsafeFree(id.Index); }
             // }
 
-            /// <summary></summary>
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public override void UnsafeFreeOnly(int index)
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            protected override void UnsafeFreeOnly(int index)
             {
                 base.UnsafeFreeOnly(index);
                 ref var meta = ref this.UnsafeGetSlot(index).Meta;

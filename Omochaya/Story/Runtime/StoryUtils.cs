@@ -77,6 +77,8 @@ namespace Omochaya
             readonly double end;
 
             // constructors
+
+            /// <summary>Initializes a new <see cref="WaitTimeHandle"/> targeting the specified duration in seconds.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public WaitTimeHandle(float seconds) { this.end = End(seconds); }
 
@@ -132,12 +134,14 @@ namespace Omochaya
             readonly double end;
 
             // constructors
+
+            /// <summary>Initializes a new <see cref="WaitTimeUnscaledHandle"/> targeting the specified unscaled duration in seconds.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public WaitTimeUnscaledHandle(float seconds) { this.end = End(seconds); }
 
             // methods
 
-            /// /// <summary>Determines whether this handle is still waiting for the target unscaled duration to elapse.</summary>
+            /// <summary>Determines whether this handle is still waiting for the target unscaled duration to elapse.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool IsBusy() => IsBusy(this.end);
         }
@@ -186,6 +190,8 @@ namespace Omochaya
             readonly int end;
 
             // constructors
+
+            /// <summary>Initializes a new <see cref="WaitFrameHandle"/> targeting the specified number of frames.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public WaitFrameHandle(int frames) { this.end = End(frames); }
 
@@ -259,7 +265,8 @@ namespace Omochaya
                 await Yield;
             }
         }
-        /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
+
+        /// <summary>Creates a task that will complete when all specified tasks have completed.</summary>
         public static Task With(this Task a, Task b, Task c)
         {
             var ret = With2(a, b, c);
@@ -277,7 +284,7 @@ namespace Omochaya
                 c.MoveNext()) { await Yield; }
         }
 
-        /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
+        /// <summary>Creates a task that will complete when all specified tasks have completed.</summary>
         public static Task With(this Task a, Task b, Task c, Task d)
         {
             var ret = With2(a, b, c, d);
@@ -297,7 +304,7 @@ namespace Omochaya
                 d.MoveNext()) { await Yield; }
         }
 
-        /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
+        /// <summary>Creates a task that will complete when all specified tasks have completed.</summary>
         public static Task With(this Task a, Task b, Task c, Task d, Task e)
         {
             var ret = With2(a, b, c, d, e);
@@ -319,7 +326,7 @@ namespace Omochaya
                 e.MoveNext()) { await Yield; }
         }
 
-        /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
+        /// <summary>Creates a task that will complete when all specified tasks have completed.</summary>
         public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f)
         {
             var ret = With2(a, b, c, d, e, f);
@@ -343,7 +350,7 @@ namespace Omochaya
                 f.MoveNext()) { await Yield; }
         }
 
-        /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
+        /// <summary>Creates a task that will complete when all specified tasks have completed.</summary>
         public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g)
         {
             var ret = With2(a, b, c, d, e, f, g);
@@ -369,7 +376,7 @@ namespace Omochaya
                 g.MoveNext()) { await Yield; }
         }
 
-        /// <summary>Creates a task that will complete when both the current task and the specified task have completed.</summary>
+        /// <summary>Creates a task that will complete when all specified tasks have completed.</summary>
         public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g, Task h)
         {
             var ret = With2(a, b, c, d, e, f, g, h);

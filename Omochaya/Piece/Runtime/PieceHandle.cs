@@ -4,8 +4,8 @@
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
 // <summary>
-// 
-// 
+//   Provides generation-aware identifiers, unified value/reference handles, instance cleaners,
+//   and domain-reload reset utilities for the Omochaya Piece pooling system.
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
@@ -26,19 +26,19 @@ namespace Omochaya
     using System.Text;
     using HiddenPiece;
 
+/// <summary>Provides high-performance, zero-allocation object pooling and intrusive stock utilities.</summary>
     public static partial class Piece
     {
-
-        /// <summary></summary>
+        /// <summary>Manages static state reset callbacks when Domain Reload is disabled in Play Mode.</summary>
         public static class DomainReloadResetter
         {
 #if UNITY_EDITOR
             static readonly List<Action> resetActions = new();
 
-            /// <summary></summary>
+            /// <summary>Registers a callback action to be invoked upon domain reload or Play Mode entry.</summary>
             public static void Register(Action resetAction) => resetActions.Add(resetAction);
 
-            /// <summary></summary>
+            /// <summary>Invokes all registered reset actions and clears debug monitors.</summary>
 #if OMOCHAYA_NO_RUNTIME_INIT
 #else
             [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -52,8 +52,11 @@ namespace Omochaya
                 for (var i=0; i<count; ++i) { resetActions[i](); }
             }
 #else
-            [System.Diagnostics.Conditional("DUMMY")] public static void ResetAll() { }
+            /// <summary>Registers a callback action to be invoked upon domain reload or Play Mode entry.</summary>
             [System.Diagnostics.Conditional("DUMMY")] public static void Register(Action _) { }
+
+            /// <summary>Invokes all registered reset actions and clears debug monitors.</summary>
+            [System.Diagnostics.Conditional("DUMMY")] public static void ResetAll() { }
 #endif
         }
 
@@ -99,12 +102,12 @@ namespace Omochaya
             }
         }
 
-        /// <summary></summary>
+        /// <summary>Registers a cleanup callback executed when exiting Play Mode before leak detection runs.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetCleanUpForFinish(Action action)
             => CleanUpForMonitor.Shared.SetCleanUpForFinishInternal(action);
 
-        /// <summary></summary>
+        /// <summary>Logs current usage statistics or active memory leaks for all registered pools and stocks.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Dump(bool forLeak = false, string format = null)
             => CleanUpForMonitor.Shared.DumpInternal(forLeak, format);
@@ -115,10 +118,10 @@ namespace Omochaya
         internal static void DumpOnFinish()
             => CleanUpForMonitor.Shared.DumpOnFinishInternal();
 #else
-        /// <summary></summary>
+        /// <summary>Registers a cleanup callback executed when exiting Play Mode before leak detection runs.</summary>
         [System.Diagnostics.Conditional("DUMMY")] public static void SetCleanUpForFinish(Action action) {}
 
-        /// <summary></summary>
+        /// <summary>Logs current usage statistics or active memory leaks for all registered pools and stocks.</summary>
         [System.Diagnostics.Conditional("DUMMY")] public static void Dump(bool forLeak = false, string format = null) {}
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -126,11 +129,13 @@ namespace Omochaya
         [System.Diagnostics.Conditional("DUMMY")] internal static void DumpOnFinish() {}
 #endif
 
+        /// <summary>Defines a pool or stock node capable of releasing an element by raw index.</summary>
         public interface IUnsafeNode { void UnsafeFree(int index); }
 
+        /// <summary>Defines a pool or stock node capable of validating and releasing an element by generation-aware identifier.</summary>
         public interface INode : IUnsafeNode { bool IsValid(Id id); }
 
-        // 型が確定する場合
+        /// <summary>Safely releases the slot associated with the specified identifier if it is still valid.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Free<T>(this T self, Id id)
             where T : class, INode
@@ -139,7 +144,7 @@ namespace Omochaya
             self.UnsafeFree(id.Index);
         }
 
-        // 型が確定しない場合
+        /// <summary>Safely releases the slot associated with the specified identifier through a non-generic node interface.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Free(this INode self, Id id)
         {
@@ -150,7 +155,7 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool IsRefStruct<T>() => RuntimeHelpers.IsReferenceOrContainsReferences<T>() && typeof(T).IsValueType;
 
-        /// <summary></summary>
+        /// <summary>Represents a generation-aware slot identifier used to prevent ABA access bugs.</summary>
         public readonly struct Id : IEquatable<Id>
         {
             // fields
@@ -160,6 +165,7 @@ namespace Omochaya
 
             // constructors
 
+            /// <summary>Initializes a new instance of the <see cref="Id"/> struct with a slot index and generation age.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
             public Id(int index, int age) { this.Index = index; this.Age = age; }
 
@@ -195,6 +201,7 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
         // スロットとして扱う
         //--------------------------------------------------------------------------------------------
+        /// <summary>Provides disposable, zero-allocation handles for value types and structs (including reference-containing structs).</summary>
         public static class Ref
         {
             //--------------------------------------------------------------------------------------------
@@ -203,6 +210,7 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+            /// <summary>Represents a typed, generation-aware handle for storing a struct or value of type <typeparamref name="T"/>.</summary>
             public readonly struct Handle<T> : IDisposable, IEquatable<Handle<T>>
             {
                 internal sealed class MonoNode : IHandleable<MonoNode>
@@ -238,6 +246,8 @@ namespace Omochaya
                 readonly Id id;
 
                 // properties
+
+                /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
                 public bool IsEmpty
                 {
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -251,6 +261,7 @@ namespace Omochaya
                     }
                 }
 
+                /// <summary>Gets a value indicating whether this handle points to a valid, active slot.</summary>
                 public bool IsValid
                 {
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -274,6 +285,7 @@ namespace Omochaya
 
                 // methods
 
+                /// <summary>Allocates a new slot from the shared pool or stock and returns its handle.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static Handle<T> Alloc()
                 {
@@ -289,6 +301,7 @@ namespace Omochaya
                     return new(null, Pool<T>.Shared.Alloc());
                 }
 
+                /// <summary>Gets a direct reference to the stored value.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get()
                 {
@@ -303,6 +316,7 @@ namespace Omochaya
                     return ref Pool<T>.Shared.Get(this.id);
                 }
 
+                /// <summary>Releases the underlying slot back to the pool or stock.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
@@ -323,6 +337,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+                /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Dispose() => Free();
 
@@ -350,6 +365,7 @@ namespace Omochaya
             // Handle（型消去版・世代管理あり）
             //--------------------------------------------------------------------------------------------
 
+            /// <summary>Represents a type-erased, generation-aware handle for storing any struct or value.</summary>
             public readonly struct Handle : IDisposable, IEquatable<Handle>
             {
                 // fields (16 Bytes)
@@ -357,12 +373,15 @@ namespace Omochaya
                 readonly Id id;
 
                 // properties
+
+                /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
                 public bool IsEmpty
                 {
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     get => this.node == null;
                 }
 
+                /// <summary>Gets a value indicating whether this handle points to a valid, active slot.</summary>
                 public bool IsValid
                 {
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -381,6 +400,7 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+                /// <summary>Allocates a new slot for type <typeparamref name="T"/> and returns a type-erased handle.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static Handle Alloc<T>()
                 {
@@ -396,6 +416,7 @@ namespace Omochaya
                     return new(pool, pool.Alloc());
                 }
 
+                /// <summary>Gets a direct reference to the stored value cast as type <typeparamref name="T"/>.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get<T>()
                 {
@@ -415,6 +436,7 @@ namespace Omochaya
 
 // ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 
+                /// <summary>Releases the underlying slot back to the pool or stock.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
@@ -424,6 +446,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+                /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Dispose() => Free();
 
@@ -451,6 +474,7 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+            /// <summary>Represents a typed, lightweight handle without generation validation for maximum performance.</summary>
             public readonly struct UnsafeHandle<T> : IDisposable, IEquatable<UnsafeHandle<T>>
             {
                 internal sealed class MonoNode : IUnsafeHandleable<MonoNode>
@@ -482,6 +506,8 @@ namespace Omochaya
                 readonly bool inUse; // index をずらす方法だと頻度の高い Get でオフセット演算が追加になって重くなるのでこっち。
 
                 // properties
+
+                /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
                 public bool IsEmpty
                 {
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -499,6 +525,7 @@ namespace Omochaya
 
                 // methods
 
+                /// <summary>Allocates a new slot without generation tracking and returns its unsafe handle.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static UnsafeHandle<T> Alloc()
                 {
@@ -513,6 +540,7 @@ namespace Omochaya
                     return new(null, UnsafePool<T>.Shared.Alloc());
                 }
 
+                /// <summary>Gets a direct reference to the stored value without generation validation.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get()
                 {
@@ -528,6 +556,7 @@ namespace Omochaya
                     return ref UnsafePool<T>.Shared.UnsafeGet(this.index);
                 }
 
+                /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
@@ -546,6 +575,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+                /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Dispose() => Free();
 
@@ -574,6 +604,7 @@ namespace Omochaya
             // UnsafeHandle（型消去版・世代検証なし）
             //--------------------------------------------------------------------------------------------
 
+            /// <summary>Represents a type-erased, lightweight handle without generation validation.</summary>
             public readonly struct UnsafeHandle : IDisposable, IEquatable<UnsafeHandle>
             {
                 // fields (16 Bytes)
@@ -581,6 +612,8 @@ namespace Omochaya
                 readonly int index;
 
                 // properties
+
+                /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
                 public bool IsEmpty
                 {
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -600,6 +633,7 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+                /// <summary>Allocates a new slot for type <typeparamref name="T"/> without generation tracking.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static UnsafeHandle Alloc<T>()
                 {
@@ -615,6 +649,7 @@ namespace Omochaya
                     return new(pool, pool.Alloc());
                 }
 
+                /// <summary>Gets a direct reference to the stored value cast as type <typeparamref name="T"/> without validation.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get<T>()
                 {
@@ -634,6 +669,7 @@ namespace Omochaya
 
 // ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 
+                /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
@@ -643,6 +679,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+                /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Dispose() => Free();
 
@@ -669,7 +706,7 @@ namespace Omochaya
         // クラスのインスタンスを扱うやーつ
         //--------------------------------------------------------------------------------------------
 
-        /// <summary>非Stockableな独自クラスを AllocInstance で再利用する際のリセット処理を登録します。</summary>
+        /// <summary>Manages custom reset callbacks for non-stockable class instances recycled via <see cref="Handle{T}"/> or <see cref="UnsafeHandle{T}"/>.</summary>
         public class Cleaner<T> where T : class, new()
         {
             readonly static Cleaner<T> Shared = new();
@@ -697,9 +734,11 @@ namespace Omochaya
                 }
             }
 
+            /// <summary>Registers a cleanup action to reset instances of <typeparamref name="T"/> upon release.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void Register(Action<T> action) => Shared.RegisterInternal(action);
 
+            /// <summary>Executes the registered cleanup logic on the specified instance.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static void Clean(T item) => Shared.CleanInternal(item);
 
@@ -818,6 +857,8 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
         // Handle<T>（型付き・世代管理あり）
         //--------------------------------------------------------------------------------------------
+
+        /// <summary>Represents a typed, generation-aware handle for recycling class instances of type <typeparamref name="T"/>.</summary>
         public readonly struct Handle<T> : IDisposable, IEquatable<Handle<T>>
             where T : class, new()
         {
@@ -829,6 +870,8 @@ namespace Omochaya
             readonly Id id;
 
             // properties
+
+            /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
             public bool IsEmpty
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -842,6 +885,7 @@ namespace Omochaya
                 }
             }
 
+            /// <summary>Gets a value indicating whether this handle points to a valid, active slot.</summary>
             public bool IsValid
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -865,6 +909,7 @@ namespace Omochaya
 
             // methods
 
+            /// <summary>Allocates a new slot from the shared pool or stock and returns its handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static Handle<T> Alloc()
             {
@@ -882,6 +927,7 @@ namespace Omochaya
                 }
             }
 
+            /// <summary>Gets the underlying recycled class instance.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get()
             {
@@ -896,6 +942,7 @@ namespace Omochaya
                 else { return BodyPool<T>.Shared.Get(this.id); }
             }
 
+            /// <summary>Releases the underlying slot back to the pool or stock.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
@@ -914,6 +961,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Dispose() => Free();
 
@@ -938,6 +986,8 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
         // Handle（型消去版・世代管理あり）
         //--------------------------------------------------------------------------------------------
+
+        /// <summary>Represents a type-erased, generation-aware handle for recycling class instances.</summary>
         public readonly struct Handle : IDisposable, IEquatable<Handle>
         {
             // fields (16 Bytes)
@@ -945,12 +995,15 @@ namespace Omochaya
             readonly Id id;
 
             // properties
+
+            /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
             public bool IsEmpty
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 get => this.node == null;
             }
 
+            /// <summary>Gets a value indicating whether this handle points to a valid, active slot.</summary>
             public bool IsValid
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -967,6 +1020,7 @@ namespace Omochaya
 
             // methods
 
+            /// <summary>Allocates a new slot for type <typeparamref name="T"/> and returns a type-erased handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static Handle Alloc<T>() where T : class, new()
             {
@@ -982,6 +1036,7 @@ namespace Omochaya
                 return new(pool, pool.AllocAndEnsure());
             }
 
+            /// <summary>Gets the underlying recycled class instance cast as type <typeparamref name="T"/>.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get<T>() where T : class, new()
             {
@@ -997,6 +1052,7 @@ namespace Omochaya
                 return BodyPool<T>.Shared.Get(this.id);
             }
 
+            /// <summary>Releases the underlying slot back to the pool or stock.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
@@ -1006,6 +1062,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Dispose() => Free();
 
@@ -1030,6 +1087,8 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
         // UnsafeHandle<T>（型付き・世代検証なし）
         //--------------------------------------------------------------------------------------------
+
+        /// <summary>Represents a typed, lightweight handle without generation validation for recycling class instances of type <typeparamref name="T"/>.</summary>
         public readonly struct UnsafeHandle<T> : IDisposable, IEquatable<UnsafeHandle<T>>
             where T : class, new()
         {
@@ -1042,6 +1101,8 @@ namespace Omochaya
             readonly bool inUse;
 
             // properties
+
+            /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
             public bool IsEmpty
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1059,6 +1120,7 @@ namespace Omochaya
 
             // methods
 
+            /// <summary>Allocates a new slot without generation tracking and returns its unsafe handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static UnsafeHandle<T> Alloc()
             {
@@ -1076,6 +1138,7 @@ namespace Omochaya
                 }
             }
 
+            /// <summary>Gets the underlying recycled class instance without generation validation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get()
             {
@@ -1088,6 +1151,7 @@ namespace Omochaya
                 else { return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index); }
             }
 
+            /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
@@ -1105,6 +1169,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Dispose() => Free();
 
@@ -1130,6 +1195,8 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
         // UnsafeHandle（型消去版・世代検証なし）
         //--------------------------------------------------------------------------------------------
+
+        /// <summary>Represents a type-erased, lightweight handle without generation validation for recycling class instances.</summary>
         public readonly struct UnsafeHandle : IDisposable, IEquatable<UnsafeHandle>
         {
             // fields (16 Bytes)
@@ -1137,6 +1204,8 @@ namespace Omochaya
             readonly int index;
 
             // properties
+
+            /// <summary>Gets a value indicating whether this handle is unassigned or empty.</summary>
             public bool IsEmpty
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1153,6 +1222,7 @@ namespace Omochaya
 
             // methods
 
+            /// <summary>Allocates a new slot for type <typeparamref name="T"/> without generation tracking.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public static UnsafeHandle Alloc<T>() where T : class, new()
             {
@@ -1168,6 +1238,7 @@ namespace Omochaya
                 return new(pool, pool.AllocAndEnsure());
             }
 
+            /// <summary>Gets the underlying recycled class instance cast as type <typeparamref name="T"/> without validation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public T Get<T>() where T : class, new()
             {
@@ -1183,6 +1254,7 @@ namespace Omochaya
                 return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index);
             }
 
+            /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Free()
             {
@@ -1192,6 +1264,7 @@ namespace Omochaya
 
 #region Boilerplate
 
+            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Dispose() => Free();
 

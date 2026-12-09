@@ -67,6 +67,8 @@ namespace Omochaya
     ・Story.Uncancel() でキャンセル状態を解除している場合は Story.HasValidResult == true となるので、親へキャンセルを伝える場合は await Story.Cancel すること。
 
     */
+
+    /// <summary>Provides a zero-allocation, coroutine-replacing async/await task system for Unity.</summary>
     public static partial class Story
     {
         /// <summary>Specifies the behavior of a task when a cancellation is requested.</summary>
@@ -110,7 +112,7 @@ namespace Omochaya
             get => StoryManager.Shared.GetRunningInfo().ShouldCancel;
         }
 
-        /// <summary></summary>
+        /// <summary>Clears the cancellation state of the currently executing task so it can continue awaiting operations.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Uncancel() => StoryManager.Shared.GetRunningInfo().Uncancel();
 
@@ -162,20 +164,20 @@ namespace Omochaya
         /// <summary>Creates a custom yield token bound to a specific execution band index.</summary>
         public static AwaitYield YieldNo(int bandNo) => new(bandNo);
 
-        /// <summary></summary>
+        /// <summary>Returns an awaitable token that pre-allocates the state machine pool capacity for the currently executing task.</summary>
         public static AwaitWarmup WarmupByAwait(int count) => new(count);
 
-        /// <summary></summary>
+        /// <summary>Gets a globally accessible token to await an immediate task cancellation, triggering <c>finally</c> blocks according to <see cref="TaskCancelMode"/>.</summary>
         public static AwaitCancel Cancel => new();
 
-        /// <summary></summary>
+        /// <summary>Gets a globally accessible token to await an immediate task termination without executing <c>finally</c> blocks.</summary>
         public static AwaitBreak Break => new();
 
         // 即返却（await しない async メソッドの遅延実行用）
         /// <summary>A globally accessible token to await an immediate void or finished state.</summary>
         public static AwaitVoid Void => default;
 
-        /// <summary></summary>
+        /// <summary>Gets the owner component associated with the currently executing task.</summary>
         public static Component RunningOwner
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -220,6 +222,8 @@ namespace Omochaya
             }
 
             // constructors
+
+            /// <summary>Initializes a new <see cref="Task"/> handle from a pool identifier.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task(Piece.Id id)
             {
@@ -248,7 +252,7 @@ namespace Omochaya
                 StoryManager.Shared.Free(this);
             }
 
-            /// <summary></summary>
+            /// <summary>Binds this manual task's lifecycle to the specified caller task so it terminates when the caller finishes.</summary>
             // どのタスクが実行するか。デフォルトでは生成タスクが入っており、MoveNext時に上書きされる。該当タスクが無効になると自身も終了する
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task By(Task caller)
@@ -258,11 +262,11 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary></summary>
+            /// <summary>Binds this manual task's lifecycle to the specified result-returning caller task.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task By<R>(Task<R> caller) => By(caller.Raw);
 
-            /// <summary></summary>
+            /// <summary>Assigns an owner component to this manual task and detaches any caller task dependency.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する。合わせて起動タスクを解除する。基本的にStartやawaitの直前に実行する
             public Task At(Component owner)
@@ -272,7 +276,7 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary></summary>
+            /// <summary>Assigns or propagates an owner component across the task chain without altering caller dependencies.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             // どのコンポーネントに所属するか。コンポーネントが無効になると自身も終了する
             public Task SetOwner(Component owner)
@@ -282,7 +286,7 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary>Anchors the task to a specific owner component to govern its lifecycle.</summary>
+            /// <summary>Pins this manual task to prevent automatic cleanup when created outside a running task.</summary>
             // 実行までコンポーネントや他のタスクに依存した終了がなくなる
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep()
@@ -376,6 +380,8 @@ namespace Omochaya
             }
 
             // constructors
+
+            /// <summary>Initializes a new <see cref="Task{R}"/> handle from an untyped task handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task(Task naked)
             {
@@ -396,7 +402,7 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Stop() => this.rawTask.Stop();
 
-            /// <summary></summary>
+            /// <summary>Binds this manual task's lifecycle to the specified caller task so it terminates when the caller finishes.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task<R> By(Task caller)
             {
@@ -404,7 +410,7 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary></summary>
+            /// <summary>Binds this manual task's lifecycle to the specified result-returning caller task.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task<R> By<R2>(Task<R2> caller)
             {
@@ -412,7 +418,7 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary></summary>
+            /// <summary>Assigns an owner component to this manual task and detaches any caller task dependency.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task<R> At(Component owner)
             {
@@ -420,7 +426,7 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary></summary>
+            /// <summary>Assigns or propagates an owner component across the task chain without altering caller dependencies.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public Task<R> SetOwner(Component owner)
             {
@@ -428,7 +434,7 @@ namespace Omochaya
                 return this;
             }
 
-            /// <summary></summary>
+            /// <summary>Pins this manual task to prevent automatic cleanup when created outside a running task.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Keep() => this.rawTask.Keep();
 
@@ -501,6 +507,7 @@ namespace Omochaya
             /// <summary>Gets or sets a value indicating whether this component is currently paused or inactive.</summary>
             public bool IsPaused { get; set; }
 
+            /// <summary>Marks the component as destroyed and invokes <see cref="OnDestroyed"/>.</summary>
             // 派生クラスで OnDestroy を定義する場合は base.OnDestroy を呼び出してください。あるいは OnDestroy の代わりに OnDestroyed を定義すれば base 呼び出しは不要です。
             protected void OnDestroy()
             {
@@ -508,6 +515,7 @@ namespace Omochaya
                 OnDestroyed();
             }
 
+            /// <summary>Marks the component as active and invokes <see cref="OnEnabled"/>.</summary>
             // 派生クラスで OnEnable を定義する場合は base.OnEnable を呼び出してください。あるいは OnEnable の代わりに OnEnabled を定義すれば base 呼び出しは不要です。
             protected void OnEnable()
             {
@@ -515,6 +523,7 @@ namespace Omochaya
                 OnEnabled();
             }
 
+            /// <summary>Marks the component as paused and invokes <see cref="OnDisabled"/>.</summary>
             // 派生クラスで OnDisable を定義する場合は base.OnDisable を呼び出してください。あるいは OnDisable の代わりに OnDisabled を定義すれば base 呼び出しは不要です。
             protected void OnDisable()
             {
@@ -551,7 +560,7 @@ namespace Omochaya
 #if OMOCHAYA_STORY_NO_TIME_CACHE
 #else
 
-    /// <summary></summary>
+    /// <summary>Provides cached frame-level time values updated at the end of <c>EarlyUpdate</c> to minimize native <c>UnityEngine.Time</c> overhead.</summary>
     public static class Time
     {
 
@@ -579,6 +588,7 @@ namespace Omochaya
             frameCount = UnityEngine.Time.frameCount;
         }
 
+        /// <summary>Appends the frame time cache updater to Unity's <c>EarlyUpdate</c> PlayerLoop phase.</summary>
 #if OMOCHAYA_NO_RUNTIME_INIT
 #else
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

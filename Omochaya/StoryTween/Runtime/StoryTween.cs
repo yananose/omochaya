@@ -23,6 +23,7 @@ namespace Omochaya
     using Time = Story.Time;
 #endif
 
+    /// <summary>Provides a zero-allocation, struct-based tweening engine built on top of <see cref="Story"/>.</summary>
     public static partial class StoryTween
     {
         /// <summary>Retrieves the current scaled time as a double-precision starting point for tween operations.</summary>

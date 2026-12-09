@@ -208,6 +208,7 @@ namespace Omochaya
         HiddenStoryTween.Mover.AxisUse,
         HiddenStoryTween.Mover.AxisUse>;
 
+    /// <summary>Provides zero-allocation tween plans and mapping utilities for <see cref="float"/> properties.</summary>
     public static partial class StoryFloat ///////////////////////////////////////////////////////////////////////////////////
     {
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
@@ -218,7 +219,7 @@ namespace Omochaya
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Mover.Plan<C, Mapper, float> By<C>(this C self, float p) where C : struct, Mover.ICarrier<float> => new(self, true, default, p);
 
-        /// <summary></summary>
+        /// <summary>Immediately sets the target <see cref="float"/> value.</summary>
         public static void Set<C>(this C self, float p, XY _ = default) where C : struct, Mover.ICarrier<float> => To(self, p).SetEnd();
 
         /// <summary>Don't touch! Only for system.</summary>
@@ -251,38 +252,55 @@ namespace Omochaya
         }
     }
 
+    /// <summary>Provides zero-allocation tween plans and component-wise mapping utilities for <see cref="Vector2"/> properties.</summary>
     public static partial class StoryVector2 ///////////////////////////////////////////////////////////////////////////////////
     {
 #if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XY, Vector2> To<C>(this C self, Vector2 p, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, _, p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X_, Vector2> To<C>(this C self, float x, bool isDelta = false, X_ _ = default) where C : struct, IXY => new(self, isDelta, _, new(x, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _Y, Vector2> To<C>(this C self, float y, bool isDelta = false, _Y _ = default) where C : struct, IXY => new(self, isDelta, _, new(0, y));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XY, Vector2> To<C>(this C self, float x, float y, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, _, new(x, y));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, XY, Vector2> By<C>(this C self, Vector2 p, XY _ = default) where C : struct, IXY => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X_, Vector2> By<C>(this C self, float x, X_ _ = default) where C : struct, IXY => To(self, x:x, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _Y, Vector2> By<C>(this C self, float y, _Y _ = default) where C : struct, IXY => To(self, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, XY, Vector2> By<C>(this C self, float x, float y, XY _ = default) where C : struct, IXY => To(self, x, y, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, Vector2 p, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.XY), p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, float x, bool isDelta = false, X_ _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.X_), new(x, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, float y, bool isDelta = false, _Y _ = default) where C : struct, IXY => new(self, isDelta, new(Comb._Y), new(0, y));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Vector2> To<C>(this C self, float x, float y, bool isDelta = false, XY _ = default) where C : struct, IXY => new(self, isDelta, new(Comb.XY), new(x, y));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, Vector2 p, XY _ = default) where C : struct, IXY => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, float x, X_ _ = default) where C : struct, IXY => To(self, x:x, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, float y, _Y _ = default) where C : struct, IXY => To(self, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Vector2> By<C>(this C self, float x, float y, XY _ = default) where C : struct, IXY => To(self, x, y, true);
 #endif
 
-        /// <summary></summary>
+        /// <summary>Immediately sets the target value.</summary>
         public static void Set<C>(this C self, Vector2 p, XY _ = default) where C : struct, IXY => To(self, p).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, X_ _ = default) where C : struct, IXY => To(self, x:x).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, _Y _ = default) where C : struct, IXY => To(self, y:y).SetEnd();
+        /// <summary>Immediately sets the target value.</summary>
+        public static void Set<C>(this C self, float x, float y, XY _ = default) where C : struct, IXY => To(self, x, y).SetEnd();
 
         internal enum Comb
         {
@@ -389,68 +407,115 @@ namespace Omochaya
         }
     }
 
+    /// <summary>Provides zero-allocation tween plans and component-wise mapping utilities for <see cref="Vector3"/> properties.</summary>
     public static partial class StoryVector3 ///////////////////////////////////////////////////////////////////////////////////
     {
 #if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XYZ, Vector3> To<C>(this C self, Vector3 p, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X__, Vector3> To<C>(this C self, float x, bool isDelta = false, X__ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _Y_, Vector3> To<C>(this C self, float y, bool isDelta = false, _Y_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(0, y, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, __Z, Vector3> To<C>(this C self, float z, bool isDelta = false, __Z _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(0, 0, z));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XY_, Vector3> To<C>(this C self, float x, float y, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, y, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XY_, Vector3> To<C>(this C self, float xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(xy, xy, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XY_, Vector3> To<C>(this C self, Vector2 xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(xy.x, xy.y, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _YZ, Vector3> To<C>(this C self, float y, float z, bool isDelta = false, _YZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(0, y, z));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X_Z, Vector3> To<C>(this C self, float x, float z, bool isDelta = false, X_Z _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, 0, z));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XYZ, Vector3> To<C>(this C self, float x, float y, float z, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, _, new(x, y, z));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, XYZ, Vector3> By<C>(this C self, Vector3 p, XYZ _ = default) where C : struct, IXYZ => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X__, Vector3> By<C>(this C self, float x, X__ _ = default) where C : struct, IXYZ => To(self, x:x, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _Y_, Vector3> By<C>(this C self, float y, _Y_ _ = default) where C : struct, IXYZ => To(self, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, __Z, Vector3> By<C>(this C self, float z, __Z _ = default) where C : struct, IXYZ => To(self, z:z, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XY_, Vector3> By<C>(this C self, float x, float y, XY_ _ = default) where C : struct, IXYZ => To(self, x:x, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XY_, Vector3> By<C>(this C self, float xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XY_, Vector3> By<C>(this C self, Vector2 xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _YZ, Vector3> By<C>(this C self, float y, float z, _YZ _ = default) where C : struct, IXYZ => To(self, y:y, z:z, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X_Z, Vector3> By<C>(this C self, float x, float z, X_Z _ = default) where C : struct, IXYZ => To(self, x:x, z:z, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, XYZ, Vector3> By<C>(this C self, float x, float y, float z, XYZ _ = default) where C : struct, IXYZ => To(self, x, y, z, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, Vector3 p, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XYZ), p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, bool isDelta = false, X__ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.X__), new(x, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float y, bool isDelta = false, _Y_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb._Y_), new(0, y, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float z, bool isDelta = false, __Z _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.__Z), new(0, 0, z));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, float y, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XY_), new(x, y, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XY_), new(xy, xy, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, Vector2 xy, bool isDelta = false, XY_ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XY_), new(xy.x, xy.y, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float y, float z, bool isDelta = false, _YZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb._YZ), new(0, y, z));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, float z, bool isDelta = false, X_Z _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.X_Z), new(x, 0, z));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Vector3> To<C>(this C self, float x, float y, float z, bool isDelta = false, XYZ _ = default) where C : struct, IXYZ => new(self, isDelta, new(Comb.XYZ), new(x, y, z));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, Vector3 p, XYZ _ = default) where C : struct, IXYZ => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, X__ _ = default) where C : struct, IXYZ => To(self, x:x, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float y, _Y_ _ = default) where C : struct, IXYZ => To(self, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float z, __Z _ = default) where C : struct, IXYZ => To(self, z:z, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, float y, XY_ _ = default) where C : struct, IXYZ => To(self, x:x, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, Vector2 xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float y, float z, _YZ _ = default) where C : struct, IXYZ => To(self, y:y, z:z, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, float z, X_Z _ = default) where C : struct, IXYZ => To(self, x:x, z:z, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Vector3> By<C>(this C self, float x, float y, float z, XYZ _ = default) where C : struct, IXYZ => To(self, x, y, z, true);
 #endif
 
-        /// <summary></summary>
+        /// <summary>Immediately sets the target value.</summary>
         public static void Set<C>(this C self, Vector3 p, XYZ _ = default) where C : struct, IXYZ => To(self, p).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, X__ _ = default) where C : struct, IXYZ => To(self, x:x).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, _Y_ _ = default) where C : struct, IXYZ => To(self, y:y).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float z, __Z _ = default) where C : struct, IXYZ => To(self, z:z).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float y, XY_ _ = default) where C : struct, IXYZ => To(self, x:x, y:y).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, Vector2 xy, XY_ _ = default) where C : struct, IXYZ => To(self, xy:xy).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, float z, _YZ _ = default) where C : struct, IXYZ => To(self, y:y, z:z).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float z, X_Z _ = default) where C : struct, IXYZ => To(self, x:x, z:z).SetEnd();
+        /// <summary>Immediately sets the target value.</summary>
+        public static void Set<C>(this C self, float x, float y, float z, XYZ _ = default) where C : struct, IXYZ => To(self, x, y, z).SetEnd();
 
         internal enum Comb
         {
@@ -574,104 +639,186 @@ namespace Omochaya
         }
     }
 
+    /// <summary>Provides zero-allocation tween plans and channel-wise mapping utilities for <see cref="Color"/> properties.</summary>
     public static partial class StoryColor ///////////////////////////////////////////////////////////////////////////////////
     {
 #if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, RGBA, Color> To<C>(this C self, in Color p, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, R___, Color> To<C>(this C self, float r, bool isDelta = false, R___ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _G__, Color> To<C>(this C self, float g, bool isDelta = false, _G__ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, g, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, __B_, Color> To<C>(this C self, float b, bool isDelta = false, __B_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, 0, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, ___A, Color> To<C>(this C self, float a, bool isDelta = false, ___A _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, 0, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, RG__, Color> To<C>(this C self, float r, float g, bool isDelta = false, RG__ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, __BA, Color> To<C>(this C self, float b, float a, bool isDelta = false, __BA _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, 0, b, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, R_B_, Color> To<C>(this C self, float r, float b, bool isDelta = false, R_B_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _G_A, Color> To<C>(this C self, float g, float a, bool isDelta = false, _G_A _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, g, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, R__A, Color> To<C>(this C self, float r, float a, bool isDelta = false, R__A _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _GB_, Color> To<C>(this C self, float g, float b, bool isDelta = false, _GB_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, g, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _GBA, Color> To<C>(this C self, float g, float b, float a, bool isDelta = false, _GBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(0, g, b, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, R_BA, Color> To<C>(this C self, float r, float b, float a, bool isDelta = false, R_BA _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, 0, b, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, RG_A, Color> To<C>(this C self, float r, float g, float a, bool isDelta = false, RG_A _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, RGB_, Color> To<C>(this C self, float r, float g, float b, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, RGB_, Color> To<C>(this C self, float rgb, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(rgb, rgb, rgb, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, RGBA, Color> To<C>(this C self, float r, float g, float b, float a, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, _, new(r, g, b, a));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, RGBA, Color> By<C>(this C self, in Color p, RGBA _ = default) where C : struct, IRGBA => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, R___, Color> By<C>(this C self, float r, R___ _ = default) where C : struct, IRGBA => To(self, r:r, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _G__, Color> By<C>(this C self, float g, _G__ _ = default) where C : struct, IRGBA => To(self, g:g, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, __B_, Color> By<C>(this C self, float b, __B_ _ = default) where C : struct, IRGBA => To(self, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, ___A, Color> By<C>(this C self, float a, ___A _ = default) where C : struct, IRGBA => To(self, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, RG__, Color> By<C>(this C self, float r, float g, RG__ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, __BA, Color> By<C>(this C self, float b, float a, __BA _ = default) where C : struct, IRGBA => To(self, b:b, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, R_B_, Color> By<C>(this C self, float r, float b, R_B_ _ = default) where C : struct, IRGBA => To(self, r:r, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _G_A, Color> By<C>(this C self, float g, float a, _G_A _ = default) where C : struct, IRGBA => To(self, g:g, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, R__A, Color> By<C>(this C self, float r, float a, R__A _ = default) where C : struct, IRGBA => To(self, r:r, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _GB_, Color> By<C>(this C self, float g, float b, _GB_ _ = default) where C : struct, IRGBA => To(self, g:g, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _GBA, Color> By<C>(this C self, float g, float b, float a, _GBA _ = default) where C : struct, IRGBA => To(self, g:g, b:b, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, R_BA, Color> By<C>(this C self, float r, float b, float a, R_BA _ = default) where C : struct, IRGBA => To(self, r:r, b:b, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, RG_A, Color> By<C>(this C self, float r, float g, float a, RG_A _ = default) where C : struct, IRGBA => To(self, r:r, g:g, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, RGB_, Color> By<C>(this C self, float r, float g, float b, RGB_ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, RGB_, Color> By<C>(this C self, float rgb, RGB_ _ = default) where C : struct, IRGBA => To(self, rgb:rgb, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, RGBA, Color> By<C>(this C self, float r, float g, float b, float a, RGBA _ = default) where C : struct, IRGBA => To(self, r, g, b, a, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, in Color p, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGBA), p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, bool isDelta = false, R___ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.R___), new(r, 0, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float g, bool isDelta = false, _G__ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb._G__), new(0, g, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float b, bool isDelta = false, __B_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.__B_), new(0, 0, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float a, bool isDelta = false, ___A _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.___A), new(0, 0, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, bool isDelta = false, RG__ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RG__), new(r, g, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float b, float a, bool isDelta = false, __BA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.__BA), new(0, 0, b, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float b, bool isDelta = false, R_B_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.R_B_), new(r, 0, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float g, float a, bool isDelta = false, _G_A _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb._G_A), new(0, g, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float a, bool isDelta = false, R__A _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.R__A), new(r, 0, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float g, float b, bool isDelta = false, _GB_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb._GB_), new(0, g, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float g, float b, float a, bool isDelta = false, _GBA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb._GBA), new(0, g, b, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float b, float a, bool isDelta = false, R_BA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.R_BA), new(r, 0, b, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, float a, bool isDelta = false, RG_A _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RG_A), new(r, g, 0, a));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, float b, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGB_), new(r, g, b, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float rgb, bool isDelta = false, RGB_ _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGB_), new(rgb, rgb, rgb, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Color> To<C>(this C self, float r, float g, float b, float a, bool isDelta = false, RGBA _ = default) where C : struct, IRGBA => new(self, isDelta, new(Comb.RGBA), new(r, g, b, a));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, in Color p, RGBA _ = default) where C : struct, IRGBA => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, R___ _ = default) where C : struct, IRGBA => To(self, r:r, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float g, _G__ _ = default) where C : struct, IRGBA => To(self, g:g, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float b, __B_ _ = default) where C : struct, IRGBA => To(self, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float a, ___A _ = default) where C : struct, IRGBA => To(self, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, RG__ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float b, float a, __BA _ = default) where C : struct, IRGBA => To(self, b:b, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float b, R_B_ _ = default) where C : struct, IRGBA => To(self, r:r, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float g, float a, _G_A _ = default) where C : struct, IRGBA => To(self, g:g, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float a, R__A _ = default) where C : struct, IRGBA => To(self, r:r, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float g, float b, _GB_ _ = default) where C : struct, IRGBA => To(self, g:g, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float g, float b, float a, _GBA _ = default) where C : struct, IRGBA => To(self, g:g, b:b, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float b, float a, R_BA _ = default) where C : struct, IRGBA => To(self, r:r, b:b, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, float a, RG_A _ = default) where C : struct, IRGBA => To(self, r:r, g:g, a:a, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, float b, RGB_ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, b:b, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float rgb, RGB_ _ = default) where C : struct, IRGBA => To(self, rgb:rgb, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Color> By<C>(this C self, float r, float g, float b, float a, RGBA _ = default) where C : struct, IRGBA => To(self, r, g, b, a, true);
 #endif
 
 
-        /// <summary></summary>
+        /// <summary>Immediately sets the target value.</summary>
         public static void Set<C>(this C self, in Color p, RGBA _ = default) where C : struct, IRGBA => To(self, p).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, R___ _ = default) where C : struct, IRGBA => To(self, r:r).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float g, _G__ _ = default) where C : struct, IRGBA => To(self, g:g).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float b, __B_ _ = default) where C : struct, IRGBA => To(self, b:b).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float a, ___A _ = default) where C : struct, IRGBA => To(self, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, float g, RG__ _ = default) where C : struct, IRGBA => To(self, r:r, g:g).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float b, float a, __BA _ = default) where C : struct, IRGBA => To(self, b:b, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, float b, R_B_ _ = default) where C : struct, IRGBA => To(self, r:r, b:b).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float g, float a, _G_A _ = default) where C : struct, IRGBA => To(self, g:g, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, float a, R__A _ = default) where C : struct, IRGBA => To(self, r:r, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float g, float b, _GB_ _ = default) where C : struct, IRGBA => To(self, g:g, b:b).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float g, float b, float a, _GBA _ = default) where C : struct, IRGBA => To(self, g:g, b:b, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, float b, float a, R_BA _ = default) where C : struct, IRGBA => To(self, r:r, b:b, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, float g, float a, RG_A _ = default) where C : struct, IRGBA => To(self, r:r, g:g, a:a).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float r, float g, float b, RGB_ _ = default) where C : struct, IRGBA => To(self, r:r, g:g, b:b).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float rgb, RGB_ _ = default) where C : struct, IRGBA => To(self, rgb:rgb).SetEnd();
+        /// <summary>Immediately sets the target value.</summary>
+        public static void Set<C>(this C self, float r, float g, float b, float a, RGBA _ = default) where C : struct, IRGBA => To(self, r, g, b, a).SetEnd();
 
         internal enum Comb
         {
@@ -826,6 +973,7 @@ namespace Omochaya
         }
     }
 
+    /// <summary>Provides zero-allocation tween plans and spherical interpolation utilities for <see cref="Quaternion"/> properties.</summary>
     public static partial class StoryQuaternion ///////////////////////////////////////////////////////////////////////////////////
     {
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
@@ -871,109 +1019,195 @@ namespace Omochaya
         }
     }
 
+    /// <summary>Provides zero-allocation tween plans and component-wise mapping utilities for <see cref="Rect"/> properties.</summary>
     public static partial class StoryRect ///////////////////////////////////////////////////////////////////////////////////
     {
 #if OMOCHAYA_TWEEN_MOVER_FAST
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XYWH, Rect> To<C>(this C self, in Rect p, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X___, Rect> To<C>(this C self, float x, bool isDelta = false, X___ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _Y__, Rect> To<C>(this C self, float y, bool isDelta = false, _Y__ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, y, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, __W_, Rect> To<C>(this C self, float w, bool isDelta = false, __W_ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, ___H, Rect> To<C>(this C self, float h, bool isDelta = false, ___H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XY__, Rect> To<C>(this C self, float x, float y, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, y, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XY__, Rect> To<C>(this C self, Vector2 xy, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(xy.x, xy.y, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, __WH, Rect> To<C>(this C self, float w, float h, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, w, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, __WH, Rect> To<C>(this C self, Vector2 wh, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, 0, wh.x, wh.y));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X_W_, Rect> To<C>(this C self, float x, float w, bool isDelta = false, X_W_ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _Y_H, Rect> To<C>(this C self, float y, float h, bool isDelta = false, _Y_H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, y, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X__H, Rect> To<C>(this C self, float x, float h, bool isDelta = false, X__H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _YW_, Rect> To<C>(this C self, float y, float w, bool isDelta = false, _YW_ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, y, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, _YWH, Rect> To<C>(this C self, float y, float w, float h, bool isDelta = false, _YWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(0, y, w, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, X_WH, Rect> To<C>(this C self, float x, float w, float h, bool isDelta = false, X_WH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, 0, w, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XY_H, Rect> To<C>(this C self, float x, float y, float h, bool isDelta = false, XY_H _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, y, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, XYW_, Rect> To<C>(this C self, float x, float y, float w, bool isDelta = false, XYW_ _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, y, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, XYWH, Rect> To<C>(this C self, float x, float y, float w, float h, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, _, new(x, y, w, h));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, XYWH, Rect> By<C>(this C self, in Rect p, XYWH _ = default) where C : struct, IXYWH => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X___, Rect> By<C>(this C self, float x, X___ _ = default) where C : struct, IXYWH => To(self, x:x, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _Y__, Rect> By<C>(this C self, float y, _Y__ _ = default) where C : struct, IXYWH => To(self, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, __W_, Rect> By<C>(this C self, float w, __W_ _ = default) where C : struct, IXYWH => To(self, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, ___H, Rect> By<C>(this C self, float h, ___H _ = default) where C : struct, IXYWH => To(self, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XY__, Rect> By<C>(this C self, float x, float y, XY__ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XY__, Rect> By<C>(this C self, Vector2 xy, XY__ _ = default) where C : struct, IXYWH => To(self, xy:xy, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, __WH, Rect> By<C>(this C self, float w, float h, __WH _ = default) where C : struct, IXYWH => To(self, w:w, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, __WH, Rect> By<C>(this C self, Vector2 wh, __WH _ = default) where C : struct, IXYWH => To(self, wh:wh, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X_W_, Rect> By<C>(this C self, float x, float w, X_W_ _ = default) where C : struct, IXYWH => To(self, x:x, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _Y_H, Rect> By<C>(this C self, float y, float h, _Y_H _ = default) where C : struct, IXYWH => To(self, y:y, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X__H, Rect> By<C>(this C self, float x, float h, X__H _ = default) where C : struct, IXYWH => To(self, x:x, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _YW_, Rect> By<C>(this C self, float y, float w, _YW_ _ = default) where C : struct, IXYWH => To(self, y:y, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, _YWH, Rect> By<C>(this C self, float y, float w, float h, _YWH _ = default) where C : struct, IXYWH => To(self, y:y, w:w, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, X_WH, Rect> By<C>(this C self, float x, float w, float h, X_WH _ = default) where C : struct, IXYWH => To(self, x:x, w:w, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XY_H, Rect> By<C>(this C self, float x, float y, float h, XY_H _ = default) where C : struct, IXYWH => To(self, x:x, y:y, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, XYW_, Rect> By<C>(this C self, float x, float y, float w, XYW_ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, XYWH, Rect> By<C>(this C self, float x, float y, float w, float h, XYWH _ = default) where C : struct, IXYWH => To(self, x, y, w, h, true);
 #else
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, in Rect p, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XYWH), p);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, bool isDelta = false, X___ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X___), new(x, 0, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float y, bool isDelta = false, _Y__ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb._Y__), new(0, y, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float w, bool isDelta = false, __W_ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.__W_), new(0, 0, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float h, bool isDelta = false, ___H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.___H), new(0, 0, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float y, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XY__), new(x, y, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, Vector2 xy, bool isDelta = false, XY__ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XY__), new(xy.x, xy.y, 0, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float w, float h, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.__WH), new(0, 0, w, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, Vector2 wh, bool isDelta = false, __WH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.__WH), new(0, 0, wh.x, wh.y));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float w, bool isDelta = false, X_W_ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X_W_), new(x, 0, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float y, float h, bool isDelta = false, _Y_H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb._Y_H), new(0, y, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float h, bool isDelta = false, X__H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X__H), new(x, 0, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float y, float w, bool isDelta = false, _YW_ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb._YW_), new(0, y, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float y, float w, float h, bool isDelta = false, _YWH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb._YWH), new(0, y, w, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float w, float h, bool isDelta = false, X_WH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.X_WH), new(x, 0, w, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float y, float h, bool isDelta = false, XY_H _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XY_H), new(x, y, 0, h));
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components towards absolute targets.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float y, float w, bool isDelta = false, XYW_ _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XYW_), new(x, y, w, 0));
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         public static Mover.Plan<C, Mapper, Rect> To<C>(this C self, float x, float y, float w, float h, bool isDelta = false, XYWH _ = default) where C : struct, IXYWH => new(self, isDelta, new(Comb.XYWH), new(x, y, w, h));
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, in Rect p, XYWH _ = default) where C : struct, IXYWH => To(self, p, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, X___ _ = default) where C : struct, IXYWH => To(self, x:x, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float y, _Y__ _ = default) where C : struct, IXYWH => To(self, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float w, __W_ _ = default) where C : struct, IXYWH => To(self, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float h, ___H _ = default) where C : struct, IXYWH => To(self, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float y, XY__ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, Vector2 xy, XY__ _ = default) where C : struct, IXYWH => To(self, xy:xy, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float w, float h, __WH _ = default) where C : struct, IXYWH => To(self, w:w, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, Vector2 wh, __WH _ = default) where C : struct, IXYWH => To(self, wh:wh, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float w, X_W_ _ = default) where C : struct, IXYWH => To(self, x:x, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float y, float h, _Y_H _ = default) where C : struct, IXYWH => To(self, y:y, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float h, X__H _ = default) where C : struct, IXYWH => To(self, x:x, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float y, float w, _YW_ _ = default) where C : struct, IXYWH => To(self, y:y, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float y, float w, float h, _YWH _ = default) where C : struct, IXYWH => To(self, y:y, w:w, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float w, float h, X_WH _ = default) where C : struct, IXYWH => To(self, x:x, w:w, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float y, float h, XY_H _ = default) where C : struct, IXYWH => To(self, x:x, y:y, h:h, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate only the specified components by relative delta amounts.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float y, float w, XYW_ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, w:w, true);
+        /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         public static Mover.Plan<C, Mapper, Rect> By<C>(this C self, float x, float y, float w, float h, XYWH _ = default) where C : struct, IXYWH => To(self, x, y, w, h, true);
 #endif
 
-
-        /// <summary></summary>
+        /// <summary>Immediately sets the target value.</summary>
         public static void Set<C>(this C self, in Rect p, XYWH _ = default) where C : struct, IXYWH => To(self, p).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, X___ _ = default) where C : struct, IXYWH => To(self, x:x).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, _Y__ _ = default) where C : struct, IXYWH => To(self, y:y).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float w, __W_ _ = default) where C : struct, IXYWH => To(self, w:w).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float h, ___H _ = default) where C : struct, IXYWH => To(self, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float y, XY__ _ = default) where C : struct, IXYWH => To(self, x:x, y:y).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, Vector2 xy, XY__ _ = default) where C : struct, IXYWH => To(self, xy:xy).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float w, float h, __WH _ = default) where C : struct, IXYWH => To(self, w:w, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, Vector2 wh, __WH _ = default) where C : struct, IXYWH => To(self, wh:wh).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float w, X_W_ _ = default) where C : struct, IXYWH => To(self, x:x, w:w).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, float h, _Y_H _ = default) where C : struct, IXYWH => To(self, y:y, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float h, X__H _ = default) where C : struct, IXYWH => To(self, x:x, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, float w, _YW_ _ = default) where C : struct, IXYWH => To(self, y:y, w:w).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float y, float w, float h, _YWH _ = default) where C : struct, IXYWH => To(self, y:y, w:w, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float w, float h, X_WH _ = default) where C : struct, IXYWH => To(self, x:x, w:w, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float y, float h, XY_H _ = default) where C : struct, IXYWH => To(self, x:x, y:y, h:h).SetEnd();
+        /// <summary>Immediately sets only the specified components to the target values.</summary>
         public static void Set<C>(this C self, float x, float y, float w, XYW_ _ = default) where C : struct, IXYWH => To(self, x:x, y:y, w:w).SetEnd();
+        /// <summary>Immediately sets the target value.</summary>
+        public static void Set<C>(this C self, float x, float y, float w, float h, XYWH _ = default) where C : struct, IXYWH => To(self, x, y, w, h).SetEnd();
 
         internal enum Comb
         {

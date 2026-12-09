@@ -4,8 +4,8 @@
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
 // <summary>
-// 
-// 
+//   Provides asynchronous prefab pooling and automatic background replenishment using
+//   Unity's GameObject.InstantiateAsync and generation-aware component liveness tracking.
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
@@ -19,17 +19,20 @@ namespace Omochaya
 
     public static partial class Story
     {
-        /// <summary></summary>
+        /// <summary>Defines a pooled component that caches references to its <see cref="UnityEngine.GameObject"/> and <see cref="UnityEngine.Transform"/>.</summary>
         public interface ICompStockable : Piece.IExistable
         {
+            /// <summary>Gets or sets the cached <see cref="UnityEngine.GameObject"/> reference for this component.</summary>
             GameObject GameObject { get; set; }
+
+            /// <summary>Gets or sets the cached <see cref="UnityEngine.Transform"/> reference for this component.</summary>
             Transform Transform { get; set; }
         }
 
-        /// <summary></summary>
+        /// <summary>Defines a component type capable of being asynchronously stocked and recycled by <see cref="CompStock"/>.</summary>
         public interface ICompStockable<T> : Piece.IStockable<T>, ICompStockable, IOwner where T : class {}
 
-        /// <summary></summary>
+        /// <summary>Manages asynchronous prefab instantiation and intrusive pooling for <see cref="ICompStockable{T}"/> components.</summary>
         public static class CompStock
         {
             // statics
@@ -43,44 +46,44 @@ namespace Omochaya
 
             // methods
 
-            /// <summary></summary>
+            /// <summary>Sets the inactive root <see cref="Transform"/> used to hold newly instantiated prefab instances.</summary>
             public static void Prepare(Transform root)
             {
                 CompStock.Root = root;
                 Dev.Assert(!root.gameObject.activeSelf);
             }
 
-            /// <summary></summary>
+            /// <summary>Initializes the stock for component type <typeparamref name="T"/> with a target prefab and starts background replenishment.</summary>
             public static void Init<T>(Component owner, GameObject prefab, int stock = 3) // PieceMonitor上では need は Capacity に反映されないので注意。
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.InitInternal(owner, prefab, stock);
 
-            /// <summary></summary>
+            /// <summary>Restarts the background replenishment task for component type <typeparamref name="T"/> under a new owner.</summary>
             public static void Restore<T>(Component owner)
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.RestoreInternal(owner);
 
-            /// <summary></summary>
+            /// <summary>Stops the background replenishment task for component type <typeparamref name="T"/> without destroying stocked instances.</summary>
             public static void Stop<T>()
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.StopInternal();
 
-            /// <summary></summary>
+            /// <summary>Stops replenishment, destroys all stocked instances, and resets the configuration for component type <typeparamref name="T"/>.</summary>
             public static void Clear<T>()
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.ClearInternal();
 
-            /// <summary></summary>
+            /// <summary>Rents an active instance of <typeparamref name="T"/> from the stock, instantiating synchronously if the stock is empty.</summary>
             public static T Rent<T>(Transform parent = null)
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.RentInternal(parent);
 
-            /// <summary></summary>
+            /// <summary>Attempts to rent an active instance of <typeparamref name="T"/> from the stock without synchronous fallback instantiation.</summary>
             public static bool TryRent<T>(out T item, Transform parent = null)
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.TryRentInternal(out item, parent);
 
-            /// <summary></summary>
+            /// <summary>Deactivates and returns an instance of <typeparamref name="T"/> back to the stock for reuse.</summary>
             public static void Return<T>(T item)
                 where T : Component, ICompStockable<T>
                 => Impl<T>.Shared.ReturnInternal(item);
@@ -266,7 +269,7 @@ namespace Omochaya
             }
         }
 
-        /// <summary></summary>
+        /// <summary>Represents a lightweight, generation-aware handle for checking whether a pooled object is still alive and unrecycled.</summary>
         public readonly struct Existence : IEquatable<Existence>
         {
             // fields
@@ -275,15 +278,15 @@ namespace Omochaya
 
             // properties
 
-            /// <summary></summary>
+            /// <summary>Gets a value indicating whether this handle has no target assigned.</summary>
             public bool IsEmpty => this.existable == null;
 
-            /// <summary></summary>
+            /// <summary>Gets a value indicating whether the target object is still valid and matches its original generation age.</summary>
             public bool IsAlive => this.existable != null && this.existable.Age == this.age;
 
             // constructors
 
-            /// <summary></summary>
+            /// <summary>Initializes a new <see cref="Existence"/> handle capturing the current generation age of <paramref name="existable"/>.</summary>
             public Existence(Piece.IExistable existable)
             {
                 this.existable = existable;
@@ -292,10 +295,10 @@ namespace Omochaya
 
             // methods
 
-            /// <summary></summary>
+            /// <summary>Returns the target cast to <typeparamref name="T"/> if it is still alive; otherwise returns <c>null</c>.</summary>
             public T Get<T>() where T : class, Piece.IExistable => IsAlive ? this.existable as T : default;
 
-            /// <summary></summary>
+            /// <summary>Attempts to retrieve the target cast to <typeparamref name="T"/> if it is still alive.</summary>
             public bool TryGet<T>(out T item) where T : class, Piece.IExistable
             {
                 item = Get<T>();

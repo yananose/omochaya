@@ -41,7 +41,7 @@ namespace Omochaya
             }
         }
 
-        /// <summary></summary>
+        /// <summary>Warms up the global pool capacity for the underlying state machine type associated with this result-returning task.</summary>
         public static void Warmup<R>(this Task<R> self, int count = 0) => self.Raw.Warmup(count);
     }
 }

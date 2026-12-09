@@ -4,8 +4,8 @@
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
 // <summary>
-// 
-// 
+//   Provides intrusive linked-list object stocks and lifecycle interfaces for zero-overhead
+//   class instance recycling without auxiliary arrays.
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 namespace Omochaya
@@ -16,17 +16,28 @@ namespace Omochaya
 
     public static partial class Piece
     {
+        /// <summary>Defines a reset callback invoked automatically when an object is returned to a stock or pool.</summary>
         public interface IResettable { void Reset(); }
-        public interface IExistable { int Age { get; set; } }
-        public interface IStockable<T> where T : class { T Next { get; set; } } // Stock使用可能
-        public interface IUnsafeHandleable<T> : IStockable<T>, IUnsafeNode where T : class { } // UnsafeHandle使用可能（世代管理なし）
-        public interface IHandleable<T> : IUnsafeHandleable<T>, INode, IExistable where T : class { } // Handle使用可能（世代管理あり）
 
+        /// <summary>Defines an object tracked by a generation age counter for liveness validation.</summary>
+        public interface IExistable { int Age { get; set; } }
+
+        /// <summary>Defines an intrusive linked-list node capable of being pooled by <see cref="Stock{T}"/>.</summary>
+        public interface IStockable<T> where T : class { T Next { get; set; } }
+
+        /// <summary>Defines a stockable object compatible with <see cref="UnsafeHandle{T}"/> without generation tracking.</summary>
+        public interface IUnsafeHandleable<T> : IStockable<T>, IUnsafeNode where T : class { }
+
+        /// <summary>Defines a stockable object compatible with <see cref="Handle{T}"/> with full generation tracking.</summary>
+        public interface IHandleable<T> : IUnsafeHandleable<T>, INode, IExistable where T : class { }
+
+        /// <summary>Returns the stockable instance directly back to its shared <see cref="Stock{T}"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void UnsafeFree<T>(this T self) // T は厳密であること！
             where T : class, IStockable<T>, new()
             => Stock<T>.Return(self);
 
+        /// <summary>Provides static shared access to an intrusive linked-list stock for class type <typeparamref name="T"/>.</summary>
         public static class Stock<T>
             where T : class, new()
         {
@@ -49,6 +60,7 @@ namespace Omochaya
                 return null;
             }
 
+            /// <summary>Rents an instance of <typeparamref name="T"/> from the shared stock, creating a new one if empty.</summary>
 #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
@@ -60,6 +72,7 @@ namespace Omochaya
                 return Shared.Rent();
             }
 
+            /// <summary>Rents an instance of <typeparamref name="T"/> from the shared stock and outputs its current generation age.</summary>
 #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
@@ -71,6 +84,7 @@ namespace Omochaya
                 return Shared.Rent(out age);
             }
 
+            /// <summary>Returns an instance of <typeparamref name="T"/> back to the shared stock for reuse.</summary>
 #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
@@ -82,6 +96,7 @@ namespace Omochaya
                 Shared.Return(item);
             }
 
+            /// <summary>Clears all currently stocked instances from the shared stock.</summary>
 #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             [MethodImpl(MethodImplOptions.NoInlining)]
 #else
@@ -134,6 +149,7 @@ namespace Omochaya
             }
         }
 
+        /// <summary>Provides a base implementation for intrusive linked-list object stocks.</summary>
         public abstract class StockBase<T>
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             : IPieceMonitorForDebug

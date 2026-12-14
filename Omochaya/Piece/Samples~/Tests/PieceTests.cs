@@ -360,5 +360,211 @@ namespace OmochayaTests.PieceTests
             Assert.AreEqual(-99, instance.Value);
         }
 #endif
+
+        sealed class MinimalUnsafeHandleNode : Piece.IStockable<MinimalUnsafeHandleNode>, Piece.IResettable
+        {
+            MinimalUnsafeHandleNode Piece.IStockable<MinimalUnsafeHandleNode>.Next { get; set; }
+            public int Value;
+            public void Reset() => this.Value = 0;
+        }
+
+        sealed class MinimalTypedHandleNode : Piece.IStockable<MinimalTypedHandleNode>, Piece.IExistable, Piece.IResettable
+        {
+            MinimalTypedHandleNode Piece.IStockable<MinimalTypedHandleNode>.Next { get; set; }
+            public int Age { get; set; }
+            public int Value;
+            public void Reset() => this.Value = 0;
+        }
+
+        sealed class ExistableOnlyNode : Piece.IExistable, Piece.IResettable
+        {
+            public int Age { get; set; }
+            public int Value;
+            public void Reset() => this.Value = 0;
+        }
+
+        [Test]
+        public void Handle_最小インターフェース実装でのStock直接経路とBodyPoolフォールバックが機能すること()
+        {
+            // 1. IStockable<T> のみ実装: UnsafeHandle<T> は Stock 直接経路、他は BodyPool フォールバック
+            Assert.IsTrue(Piece.UnsafeHandle<MinimalUnsafeHandleNode>.IsDirect);
+            Assert.IsFalse(Piece.Handle<MinimalUnsafeHandleNode>.IsDirect);
+
+            var uh = Piece.UnsafeHandle<MinimalUnsafeHandleNode>.Rent();
+            var unsafeDirectInst = uh.Get();
+            unsafeDirectInst.Value = 10;
+            uh.Return();
+            Assert.AreEqual(0, unsafeDirectInst.Value);
+
+            var stockUnsafeInst = Piece.Stock<MinimalUnsafeHandleNode>.Rent();
+            Assert.AreSame(unsafeDirectInst, stockUnsafeInst, "UnsafeHandle<T>はIStockable<T>のみでStock<T>と共有されるべき");
+            Piece.Stock<MinimalUnsafeHandleNode>.Return(stockUnsafeInst);
+
+            using (var erasedUh = Piece.UnsafeHandle.Rent<MinimalUnsafeHandleNode>())
+            {
+                Assert.AreNotSame(unsafeDirectInst, erasedUh.Get<MinimalUnsafeHandleNode>(), "IUnsafeNode非実装時はUnsafeBodyPoolへフォールバックすべき");
+                erasedUh.Get<MinimalUnsafeHandleNode>().Value = 20;
+            }
+
+            // 2. IStockable<T> + IExistable 実装 (INode 非実装): Handle<T> は Stock 直接経路、型消去 Handle は BodyPool フォールバック
+            Assert.IsTrue(Piece.Handle<MinimalTypedHandleNode>.IsDirect);
+
+            var th = Piece.Handle<MinimalTypedHandleNode>.Rent();
+            var typedDirectInst = th.Get();
+            typedDirectInst.Value = 30;
+            th.Return();
+            Assert.IsFalse(th.IsValid);
+            Assert.AreEqual(0, typedDirectInst.Value);
+
+            var stockTypedInst = Piece.Stock<MinimalTypedHandleNode>.Rent();
+            Assert.AreSame(typedDirectInst, stockTypedInst, "Handle<T>はINode無しでもStock<T>と共有されるべき");
+            Piece.Stock<MinimalTypedHandleNode>.Return(stockTypedInst);
+
+            var erasedTh = Piece.Handle.Rent<MinimalTypedHandleNode>();
+            var fallbackInst = erasedTh.Get<MinimalTypedHandleNode>();
+            Assert.AreNotSame(typedDirectInst, fallbackInst, "INode非実装時は型消去HandleでBodyPoolへフォールバックすべき");
+            fallbackInst.Value = 40;
+            erasedTh.Return();
+            Assert.IsFalse(erasedTh.IsValid);
+            Assert.AreEqual(0, fallbackInst.Value, "BodyPoolフォールバック時もCleaner経由でIResettable.Resetが呼ばれるべき");
+
+            // 3. IExistable のみ実装 (IStockable<T> 非実装): Stock<T> は無効(null)となり、Handle<T> は BodyPool で安全に動作すること
+            Assert.IsNull(Piece.Stock<ExistableOnlyNode>.Shared);
+            Assert.IsFalse(Piece.Handle<ExistableOnlyNode>.IsDirect);
+
+            var eh = Piece.Handle<ExistableOnlyNode>.Rent();
+            var existableOnlyInst = eh.Get();
+            existableOnlyInst.Value = 50;
+            eh.Return();
+            Assert.IsFalse(eh.IsValid);
+            Assert.AreEqual(0, existableOnlyInst.Value);
+
+            // 4. 最小インターフェース直接経路の定常ゼロアロケーション検証
+            Utils.GCAlloc = 0;
+            using (Utils.Check())
+            {
+                using (var h1 = Piece.UnsafeHandle<MinimalUnsafeHandleNode>.Rent()) { h1.Get().Value = 1; }
+                using (var h2 = Piece.Handle<MinimalTypedHandleNode>.Rent()) { h2.Get().Value = 2; }
+            }
+            Utils.LogGCAlloc();
+        }
+
+        [Test]
+        public void Handle_空ハンドル操作および再貸出中の旧ハンドル二重返却が安全に無視されること()
+        {
+            Piece.Cleaner<CleanableBox>.Register(static b => b.Value = -1);
+
+            // 1. default（空ハンドル）への Return / Free が例外なく無視されること
+            Piece.Handle<MinimalTypedHandleNode> emptyTyped = default;
+            Piece.Handle emptyErased = default;
+            Piece.Ref.Handle<int> emptyRefTyped = default;
+            Piece.Ref.Handle emptyRefErased = default;
+
+            Assert.IsTrue(emptyTyped.IsEmpty && !emptyTyped.IsValid);
+            Assert.IsTrue(emptyErased.IsEmpty && !emptyErased.IsValid);
+            Assert.IsTrue(emptyRefTyped.IsEmpty && !emptyRefTyped.IsValid);
+            Assert.IsTrue(emptyRefErased.IsEmpty && !emptyRefErased.IsValid);
+
+            Assert.DoesNotThrow(() =>
+            {
+                emptyTyped.Return();
+                emptyErased.Return();
+                emptyRefTyped.Free();
+                emptyRefErased.Free();
+            });
+
+            // 2. Stock 直接経路: 再貸出中に旧ハンドルを二重返却しても稼働中のハンドルが破壊されないこと
+            var h1 = Piece.Handle<MinimalTypedHandleNode>.Rent();
+            var node = h1.Get();
+            h1.Return();
+            h1.Return(); // 待機中の二重返却
+
+            var h2 = Piece.Handle<MinimalTypedHandleNode>.Rent();
+            Assert.AreSame(node, h2.Get());
+            h2.Get().Value = 55;
+            h1.Return(); // 再貸出中の旧ハンドル返却
+            Assert.IsTrue(h2.IsValid, "旧ハンドルのReturnで稼働中の新ハンドルが無効化されてはいけない");
+            Assert.AreEqual(55, h2.Get().Value, "旧ハンドルのReturnで稼働中インスタンスがResetされてはいけない");
+            h2.Return();
+
+            // 3. 型消去 Stock 直接経路
+            var eh1 = Piece.Handle.Rent<HandleableNode>();
+            eh1.Return();
+            var eh2 = Piece.Handle.Rent<HandleableNode>();
+            eh2.Get<HandleableNode>().Value = 66;
+            eh1.Return();
+            Assert.IsTrue(eh2.IsValid);
+            Assert.AreEqual(66, eh2.Get<HandleableNode>().Value);
+            eh2.Return();
+
+            // 4. BodyPool 経路
+            var bh1 = Piece.Handle<CleanableBox>.Rent();
+            bh1.Return();
+            var bh2 = Piece.Handle<CleanableBox>.Rent();
+            bh2.Get().Value = 77;
+            bh1.Return();
+            Assert.IsTrue(bh2.IsValid);
+            Assert.AreEqual(77, bh2.Get().Value);
+            bh2.Return();
+
+            // 5. Ref.Handle (MonoNode 経路 & Pool 経路)
+            var rh1 = Piece.Ref.Handle<RefStructData>.Alloc();
+            rh1.Free();
+            var rh2 = Piece.Ref.Handle<RefStructData>.Alloc();
+            rh2.Get() = new RefStructData { Text = "active", Number = 88 };
+            rh1.Free();
+            Assert.IsTrue(rh2.IsValid);
+            Assert.AreEqual("active", rh2.Get().Text);
+            rh2.Free();
+        }
+
+        [Test]
+        public void RefHandle_純粋値型および参照を含む構造体の型消去Handleで世代管理と再利用が機能すること()
+        {
+            // ウォームアップ
+            using (Piece.Ref.Handle<int>.Alloc()) { }
+            using (Piece.Ref.Handle.Alloc<int>()) { }
+            using (Piece.Ref.Handle.Alloc<RefStructData>()) { }
+
+            Utils.GCAlloc = 0;
+            using (Utils.Check())
+            {
+                // 1. 純粋値型の型付き Ref.Handle<int>
+                var h1 = Piece.Ref.Handle<int>.Alloc();
+                h1.Get() = 123;
+                h1.Free();
+                Assert.IsFalse(h1.IsValid);
+
+                var h2 = Piece.Ref.Handle<int>.Alloc();
+                Assert.IsFalse(h1.IsValid);
+                Assert.AreEqual(0, h2.Get(), "Free後はdefaultクリアされているべき");
+                h2.Free();
+
+                // 2. 純粋値型の型消去 Ref.Handle
+                var eh1 = Piece.Ref.Handle.Alloc<int>();
+                eh1.Get<int>() = 456;
+                eh1.Free();
+                Assert.IsFalse(eh1.IsValid);
+
+                var eh2 = Piece.Ref.Handle.Alloc<int>();
+                Assert.IsFalse(eh1.IsValid);
+                Assert.AreEqual(0, eh2.Get<int>());
+                eh2.Free();
+
+                // 3. 参照を含む構造体の型消去 Ref.Handle
+                var erh1 = Piece.Ref.Handle.Alloc<RefStructData>();
+                erh1.Get<RefStructData>() = new RefStructData { Text = "erased", Number = 9 };
+                erh1.Free();
+                Assert.IsFalse(erh1.IsValid);
+
+                var erh2 = Piece.Ref.Handle.Alloc<RefStructData>();
+                Assert.IsFalse(erh1.IsValid);
+                Assert.IsNull(erh2.Get<RefStructData>().Text);
+                Assert.AreEqual(0, erh2.Get<RefStructData>().Number);
+                erh2.Free();
+            }
+            Utils.LogGCAlloc();
+        }
+
     }
 }

@@ -1,6 +1,6 @@
 # Omochaya Story Tween
 
-**Omochaya Story Tween** (`com.omochaya.story.tween`) は、`Omochaya Story` 上に構築された**完全構造体ベース・定常ゼロアロケーションの高性能 Tween エンジン**です。
+**Omochaya Story Tween** (`com.omochaya.story.tween`) は、`Omochaya Story` 上に構築された**完全構造体ベース・定常ゼロアロケーションの Tween エンジン**です。
 
 Tween オブジェクトをヒープに確保せず、値型のキャリア（`Carrier`）・マッパー（`Mapper`）・イージング構造体（`IEase`）をインライン展開して `Story.Task` として駆動するため、大量の UI やオブジェクトを同時にアニメーションさせても GC アロケーションが一切発生しません。
 

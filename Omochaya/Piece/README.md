@@ -50,9 +50,9 @@ using Omochaya;
 
 | 仕組み | こういう時に使う（用途） | 使うための条件・注意点 |
 | :--- | :--- | :--- |
-| **`Piece.Stock`**<br>(`Stock<T>`) | ・**ユーザ定義（自作）クラスのインスタンスを再利用したい時**（もっとも基本的な選択肢）<br>・管理用の内部配列すら確保せず、最小メモリで使い回したい時 | ・**`class, new()` かつ `Piece.IStockable<T>` の実装が必須**（`Piece.IResettable` の実装も推奨）<br>・`Piece.IHandleable<T>` を実装すると世代番号付きの貸出（`Rent(out int age)`）や `Handle` との高速連携が可能<br>・※`Stock` 単体では ABA 問題やリリースビルドでの二重返却は防げません（安全性を求める場合は `Handle<T>` を使用） |
+| **`Piece.Stock`**<br>(`Stock<T>`) | ・**ユーザ定義（自作）クラスのインスタンスを再利用したい時**（もっとも基本的な選択肢）<br>・管理用の内部配列すら確保せず、最小メモリで使い回したい時 | ・**`class, new()` かつ `Piece.IStockable<T>` の実装が必須**（`Piece.IResettable` の実装も推奨）<br>・`Piece.IExistable` を追加実装するだけで世代番号付きの貸出（`Rent(out int age)`）や型付き `Handle<T>` との直接高速連携が可能<br>・※`Stock` 単体では ABA 問題やリリースビルドでの二重返却は防げません（安全性を求める場合は `Handle<T>` を使用） |
 | **`Piece.Pool`**<br>(`Pool<T>`, `UnsafePool<T>` など) | ・**構造体（`struct`）をクラスのように、`Piece.Id` や `index` を介して複数箇所から共通参照したい時**<br>・主に `Vector3` や `Matrix4x4` などの**システム定義の構造体**を共有したい場合や、メモリ配置の都合でどうしてもクラスではなく構造体にする必要がある場合 | ・原則として **参照型フィールドを含まない値型（`struct`）** が対象（※参照を含む型も格納自体は可能ですが、`List<T>` 等と同様に GC 走査対象になる配列が残り続けます）<br>・`Alloc()` 呼び出しをまたいで `ref` 戻り値をローカル変数に保持してはいけません |
-| **`Piece` ハンドル**<br>(`Handle<T>`, `Ref.Handle<T>` など) | ・`List<T>` 等の外部クラスを再利用したい時<br>・ABA 問題や二重解放を安全に防ぎたい時<br>・`using` ステートメントでスコープ終了時に自動解放したい時<br>・型消去ハンドル（`Piece.Handle` / `Piece.Ref.Handle`）で異なる型を統一管理したい時 | ・**クラス用 (`Handle<T>`):** `class, new()` であること。`IList` / `IDictionary` / `StringBuilder` 以外の一般クラスは `IResettable` 実装または `Piece.Cleaner<T>.Register(...)` が必要（`IHandleable<T>` 実装クラスは内部で直接 `Stock` 経由になり高速に動作します）<br>・**構造体・値型用 (`Ref.Handle<T>`):** 制約なし（参照を含む場合は自動で内部ラッパー経由の `Stock` に振り分けられ、GC負荷を最小化します） |
+| **`Piece` ハンドル**<br>(`Handle<T>`, `Ref.Handle<T>` など) | ・`List<T>` 等の外部クラスを再利用したい時<br>・ABA 問題や二重解放を安全に防ぎたい時<br>・`using` ステートメントでスコープ終了時に自動解放・返却したい時<br>・型消去ハンドル（`Piece.Handle` / `Piece.Ref.Handle`）で異なる型を統一管理したい時 | ・**クラス用 (`Handle<T>` / `Rent`・`Return`):** `class, new()` であること。`IList` / `IDictionary` / `StringBuilder` 以外の一般クラスは `IResettable` 実装または `Piece.Cleaner<T>.Register(...)` が必要（自作クラスは `IStockable<T>` ＋ `IExistable` 等の最小実装で内部配列を介さない直接 `Stock` 経路になり高速に動作します）<br>・**構造体・値型用 (`Ref.Handle<T>` / `Alloc`・`Free`):** 制約なし（参照を含む場合は自動で内部ラッパー経由の `Stock` に振り分けられ、GC負荷を最小化します） |
 
 ---
 
@@ -101,11 +101,12 @@ pool.Free(id);
 #### 使うための条件・注意点
 1. **必須条件:** 対象が `class` であり、引数なしコンストラクタ（`new()`）を持ち、**`Piece.IStockable<T>`**（`T Next { get; set; }`）を実装していること。
 2. **推奨条件 (`Piece.IResettable`):** 返却時にフィールドを初期状態へ戻すため、`IResettable` を実装してください（`Return` 時に自動で `Reset()` が呼ばれます）。
-3. **世代管理と高速連携 (`Piece.IHandleable<T>`):** `IStockable<T>` の代わりに上位インターフェースである **`Piece.IHandleable<T>`** を実装しておくと、`Stock<T>` 内部で世代管理付きの専用ストック（`HandleableStock`）が有効になります。これにより `Stock<T>.Rent(out int age)` で世代番号を取得できるようになるほか、`Piece.Handle<T>` から利用した際にも内部配列を介さず直接 `Stock<T>` で効率的に処理されます。
-4. **安全性に関する制限:** `Stock<T>.Rent()` / `Return()` 単体では貸出先での世代照合が行われないため、**ABA 問題（返却後に別の用途で再貸出されたインスタンスを古い参照から触ってしまうバグ）や二重解放は防げません**（直前の先頭要素との二重返却のみ開発ビルドの Assert で検出されます）。これらを安全に防ぎたい場合は、`IHandleable<T>` を実装した上で後述の `Piece.Handle<T>` 経由で利用してください。
+3. **世代管理とハンドル高速連携 (`Piece.IExistable` / `Piece.IFullHandleable<T>`):** `IStockable<T>` に加えて **`Piece.IExistable`**（`int Age { get; set; }`）を実装するだけで、`Stock<T>` 内部で世代管理付きの専用ストック（`ExistableStock`）が有効になります。これにより `Stock<T>.Rent(out int age)` で世代番号を取得できるようになるほか、型付きの `Piece.Handle<T>` から利用した際にも内部配列を介さず直接 `Stock<T>` で効率的に処理されます（型消去版の `Piece.Handle` まで直接 `Stock<T>` 経路に対応させる場合は **`Piece.IFullHandleable<T>`** を実装します）。
+4. **安全性に関する制限:** `Stock<T>.Rent()` / `Return()` 単体では貸出先での世代照合が行われないため、**ABA 問題（返却後に別の用途で再貸出されたインスタンスを古い参照から触ってしまうバグ）や二重解放は防げません**（直前の先頭要素との二重返却のみ開発ビルドの Assert で検出されます）。これらを安全に防ぎたい場合は、`IStockable<T>` と `IExistable`（または `IFullHandleable<T>`）を実装した上で後述の `Piece.Handle<T>` 経由で利用してください。
 
 ```csharp
 // 基本形：IStockable<T>（必須）＋ IResettable（推奨）
+// ※Stock<T> のほか、世代検証なしの UnsafeHandle<T> でもそのまま直接 Stock 経路で動作します
 public sealed class EffectTask : Piece.IStockable<EffectTask>, Piece.IResettable
 {
     public EffectTask Next { get; set; } // 待機リスト連結用
@@ -128,8 +129,8 @@ Piece.Stock<EffectTask>.Return(task); // 自動で Reset() が呼ばれストッ
 ```
 
 ```csharp
-// 発展形：IHandleable<T> を実装したクラス（Stock の世代付き貸出と Handle の両方に対応）
-public sealed class SafeEffectTask : Piece.IHandleable<SafeEffectTask>, Piece.IResettable
+// 世代管理対応形：IExistable を追加するだけで Stock の世代付き貸出と型付き Handle<T> の直接連携に対応
+public sealed class SafeEffectTask : Piece.IStockable<SafeEffectTask>, Piece.IExistable, Piece.IResettable
 {
     public SafeEffectTask Next { get; set; }
     public int Age { get; set; }
@@ -137,8 +138,19 @@ public sealed class SafeEffectTask : Piece.IHandleable<SafeEffectTask>, Piece.IR
     public int EffectId;
 
     public void Reset() => EffectId = 0;
+}
+
+// フル対応形：IFullHandleable<T> を実装すると型消去版の Piece.Handle / Piece.UnsafeHandle でも直接 Stock 経路に対応
+public sealed class FullEffectTask : Piece.IFullHandleable<FullEffectTask>
+{
+    public FullEffectTask Next { get; set; }
+    public int Age { get; set; }
+
+    public int EffectId;
+
+    public void Reset() => EffectId = 0;
     public bool IsValid(Piece.Id id) => id.Age == Age;
-    public void UnsafeFree(int _) => this.UnsafeFree(); // Stock<SafeEffectTask>.Return(this) へ返却
+    public void UnsafeFree(int _) => this.UnsafeFree(); // Stock<FullEffectTask>.Return(this) へ返却
 }
 ```
 
@@ -146,7 +158,9 @@ public sealed class SafeEffectTask : Piece.IHandleable<SafeEffectTask>, Piece.IR
 
 ### 3. Piece ハンドル (`Handle` / `Ref.Handle`)：型に応じた自動振り分けとスコープ管理
 
-`IDisposable` を実装した 16 Byte の軽量なハンドル構造体です。`using` による自動解放と世代管理（ABA 問題・二重解放の防止）に対応しており、渡された型の性質を見て内部で最適なプール（`Pool` / `Stock` / クラス用内部プール）へ自動的に振り分けます。
+`IDisposable` を実装した 16 Byte の軽量なハンドル構造体です。`using` による自動解放・返却と世代管理（ABA 問題・二重解放の防止）に対応しており、渡された型の性質を見て内部で最適なプール（`Pool` / `Stock` / クラス用内部プール）へ自動的に振り分けます。
+
+なお、スロットを扱う値型用の `Ref.Handle` 系は **`Alloc` / `Free`**、インスタンスを貸し出すクラス用の `Handle` 系は **`Rent` / `Return`** で操作します（どちらも `using` スコープ終了時の自動 `Dispose()` に対応しています）。
 
 #### A. 値型・構造体を扱う場合：`Piece.Ref.Handle<T>`
 * **どういう時に使うか:** 構造体を `using` スコープで一時確保・共有したい時や、`string`・配列などの**参照型フィールドを含む構造体**を安全にプールしたい時。
@@ -168,15 +182,19 @@ using (var handle = Piece.Ref.Handle<MessagePayload>.Alloc())
 ```
 
 #### B. クラスインスタンスを扱う場合：`Piece.Handle<T>`
-* **どういう時に使うか:** `List<T>` や `StringBuilder` などの標準クラス、または `IStockable<T>` を実装できない外部クラスを再利用したい時。あるいは、`IHandleable<T>` を実装した自作クラスで ABA 問題や二重解放を確実に防ぎたい時。
+* **どういう時に使うか:** `List<T>` や `StringBuilder` などの標準クラス、または `IStockable<T>` を実装できない外部クラスを再利用したい時。あるいは、`IStockable<T>` と `IExistable` を実装した自作クラスで ABA 問題や二重返却を確実に防ぎたい時。
 * **使うための条件:** `class, new()` であること。さらに、返却時のデータ初期化について以下のルールがあります。
   * **`IList` / `IDictionary` / `StringBuilder`:** 標準で自動 `Clear()` されるため、**事前準備なしですぐ使えます**。
-  * **一般クラス:** `Piece.IResettable` を実装するか、事前に一度 `Piece.Cleaner<T>.Register(...)` でリセット処理を登録してください（未登録のまま解放すると開発ビルドでは警告ログが出力されます）。
-  * **高速化オプション (`IHandleable<T>`):** 自作クラスに `Piece.IHandleable<T>`（および必要に応じ `IResettable`）を実装すると、内部配列を経由せず `Stock<T>` から直接貸し出される最速経路に切り替わります。
+  * **一般クラス:** `Piece.IResettable` を実装するか、事前に一度 `Piece.Cleaner<T>.Register(...)` でリセット処理を登録してください（未登録のまま返却すると開発ビルドでは警告ログが出力されます）。
+  * **高速化オプション（直接 `Stock<T>` 経路）:** 自作クラスに以下の最小インターフェースを実装すると、内部配列（`BodyPool`）を経由せず `Stock<T>` から直接貸し出される最速経路に切り替わります（不足しているインターフェースがある場合でも、自動的に内部配列プールへフォールバックして安全に動作します）。
+    * 型付き `Piece.UnsafeHandle<T>`: **`IStockable<T>`** のみ
+    * 型付き `Piece.Handle<T>`: **`IStockable<T>` + `IExistable`**
+    * 型消去 `Piece.UnsafeHandle`: **`IStockable<T>` + `IUnsafeNode`**
+    * 型消去 `Piece.Handle`: **`IStockable<T>` + `IExistable` + `INode`**（`IFullHandleable<T>` で一括実装可能）
 
 ```csharp
-// 標準コレクションは準備不要でそのまま using 利用可能（解放時に自動 Clear）
-using (var listHandle = Piece.Handle<List<int>>.Alloc())
+// 標準コレクションは準備不要でそのまま using 利用可能（返却時に自動 Clear）
+using (var listHandle = Piece.Handle<List<int>>.Rent())
 {
     List<int> list = listHandle.Get();
     list.Add(10);
@@ -188,15 +206,15 @@ public class PathBuffer { public int Count; }
 
 Piece.Cleaner<PathBuffer>.Register(static buf => buf.Count = 0);
 
-using (var bufHandle = Piece.Handle<PathBuffer>.Alloc())
+using (var bufHandle = Piece.Handle<PathBuffer>.Rent())
 {
     bufHandle.Get().Count = 5;
 }
 ```
 
 #### C. 型消去版と Unsafe 版
-* **型消去ハンドル (`Piece.Handle` / `Piece.Ref.Handle`):** 型パラメータを持たないハンドルです。異なる型のハンドルを同じ `List<Piece.Handle>` などにまとめて保持し、一括で `Free()` したい場面で使えます（値を取り出す時は `handle.Get<T>()` を呼びます）。
-* **世代検証なし (`Piece.UnsafeHandle<T>` / `Piece.Ref.UnsafeHandle<T>` など):** 世代番号の照合を省いてオーバーヘッドを極限まで削ったハンドルです（自作クラスの直接ストック化には `IUnsafeHandleable<T>` を使用します）。
+* **型消去ハンドル (`Piece.Handle` / `Piece.Ref.Handle`):** 型パラメータを持たないハンドルです。異なる型のハンドルを同じ `List<Piece.Handle>` や `List<Piece.Ref.Handle>` などにまとめて保持し、一括で `Return()` / `Free()`（または `Dispose()`）したい場面で使えます（値を取り出す時は `handle.Get<T>()` を呼びます）。
+* **世代検証なし (`Piece.UnsafeHandle<T>` / `Piece.Ref.UnsafeHandle<T>` など):** 世代番号の照合を省いてオーバーヘッドを極限まで削ったハンドルです（自作クラスの場合、型付き `UnsafeHandle<T>` は `IStockable<T>` のみ、型消去 `UnsafeHandle` は `IStockable<T>` + `IUnsafeNode` の実装で直接 `Stock<T>` 経路になります）。
 
 ---
 

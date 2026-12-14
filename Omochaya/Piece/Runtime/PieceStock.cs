@@ -25,12 +25,6 @@ namespace Omochaya
         /// <summary>Defines an intrusive linked-list node capable of being pooled by <see cref="Stock{T}"/>.</summary>
         public interface IStockable<T> where T : class { T Next { get; set; } }
 
-        /// <summary>Defines a stockable object compatible with <see cref="UnsafeHandle{T}"/> without generation tracking.</summary>
-        public interface IUnsafeHandleable<T> : IStockable<T>, IUnsafeNode where T : class { }
-
-        /// <summary>Defines a stockable object compatible with <see cref="Handle{T}"/> with full generation tracking.</summary>
-        public interface IHandleable<T> : IUnsafeHandleable<T>, INode, IExistable where T : class { }
-
         /// <summary>Returns the stockable instance directly back to its shared <see cref="Stock{T}"/>.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void UnsafeFree<T>(this T self) // T は厳密であること！
@@ -55,8 +49,11 @@ namespace Omochaya
 #endif
             static StockBase<T> CreateCore()
             {
-                if (typeof(IHandleable<T>).IsAssignableFrom(typeof(T))) { return new HandleableStock(); }
-                if (StockBase<T>.IsStockable) { return new SimpleStock(); }
+                if (StockBase<T>.IsStockable)
+                {
+                    if (typeof(IExistable).IsAssignableFrom(typeof(T))) { return new ExistableStock(); }
+                    else { return new SimpleStock(); }
+                }
                 return null;
             }
 
@@ -114,35 +111,32 @@ namespace Omochaya
                 protected override T Create() => new();
             }
 
-            sealed class HandleableStock : StockBase<T>
+            sealed class ExistableStock : StockBase<T>
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                protected override T Create() => new();
+                protected override T Create()
+                {
+                    var item = new T();
+                    var real = Unsafe.As<IExistable>(item);
+                    if (real.Age == 0) { real.Age = 1; }
+                    return item;
+                }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public override T Rent(out int age)
                 {
                     var item = RentInternal();
-                    // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
-                    var real = Unsafe.As<IHandleable<T>>(item);
+                    // Dev.Assert(typeof(IExistable).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
+                    var real = Unsafe.As<IExistable>(item);
                     age = real.Age;
                     return item;
                 }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                protected override void OnRentCore(T item)
-                {
-                    // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
-                    base.OnRentCore(item);
-                    var real = Unsafe.As<IHandleable<T>>(item);
-                    if (real.Age == 0) { real.Age = 1; }
-                }
-
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 protected override void ReturnCore(T item)
                 {
-                    // Dev.Assert(typeof(IHandleable<T>).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
-                    var real = Unsafe.As<IHandleable<T>>(item);
+                    // Dev.Assert(typeof(IExistable).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
+                    var real = Unsafe.As<IExistable>(item);
                     if (++real.Age == 0) { real.Age = 1; }
                     base.ReturnCore(item);
                 }

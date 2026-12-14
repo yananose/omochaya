@@ -193,7 +193,7 @@ namespace Omochaya.HiddenStory
             }
         }
 
-        sealed class MonoNode<S> : Piece.IUnsafeHandleable<MonoNode<S>>, INode
+        sealed class MonoNode<S> : Piece.IStockable<MonoNode<S>>, INode
             where S : struct, IAsyncStateMachine
         {
             // fields

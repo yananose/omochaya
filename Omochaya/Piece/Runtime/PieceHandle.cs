@@ -26,7 +26,7 @@ namespace Omochaya
     using System.Text;
     using HiddenPiece;
 
-/// <summary>Provides high-performance, zero-allocation object pooling and intrusive stock utilities.</summary>
+    /// <summary>Provides high-performance, zero-allocation object pooling and intrusive stock utilities.</summary>
     public static partial class Piece
     {
         /// <summary>Manages static state reset callbacks when Domain Reload is disabled in Play Mode.</summary>
@@ -135,22 +135,8 @@ namespace Omochaya
         /// <summary>Defines a pool or stock node capable of validating and releasing an element by generation-aware identifier.</summary>
         public interface INode : IUnsafeNode { bool IsValid(Id id); }
 
-        /// <summary>Safely releases the slot associated with the specified identifier if it is still valid.</summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Free<T>(this T self, Id id)
-            where T : class, INode
-        {
-            if (!self.IsValid(id)) { return; }
-            self.UnsafeFree(id.Index);
-        }
-
-        /// <summary>Safely releases the slot associated with the specified identifier through a non-generic node interface.</summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Free(this INode self, Id id)
-        {
-            if (!self.IsValid(id)) { return; }
-            self.UnsafeFree(id.Index);
-        }
+        /// <summary>Combines all lifecycle interfaces (<see cref="IStockable{T}"/>, <see cref="IExistable"/>, <see cref="INode"/>, and <see cref="IResettable"/>) for zero-overhead direct stocking across both typed and type-erased handles.</summary>
+        public interface IFullHandleable<T> : IStockable<T>, IExistable, INode, IResettable where T : class { }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool IsRefStruct<T>() => RuntimeHelpers.IsReferenceOrContainsReferences<T>() && typeof(T).IsValueType;
@@ -201,48 +187,50 @@ namespace Omochaya
         //--------------------------------------------------------------------------------------------
         // スロットとして扱う
         //--------------------------------------------------------------------------------------------
+
         /// <summary>Provides disposable, zero-allocation handles for value types and structs (including reference-containing structs).</summary>
         public static class Ref
         {
+
+// ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
+
+            sealed class MonoNode<T> : IStockable<MonoNode<T>>, IExistable, INode
+            {
+                // fields
+                public T Value;
+
+                // for IHandleable
+                MonoNode<T> IStockable<MonoNode<T>>.Next { get; set; }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void UnsafeFree(int _)
+                {
+                    this.Value = default;
+                    this.UnsafeFree();
+                }
+                public int Age { get; set; }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public bool IsValid(Id id) => id.Age == this.Age;
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
+                [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
+                    Unsafe.SizeOf<T>() +
+                    Unsafe.SizeOf<MonoNode<T>>() + // Next のサイズ
+                    Unsafe.SizeOf<int>(); // Age のサイズ（パディングぶんは取れないけど...）
+#endif
+            }
+
             //--------------------------------------------------------------------------------------------
             // Handle<T>（型付き・世代管理あり）
             //--------------------------------------------------------------------------------------------
 
-// ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
-
             /// <summary>Represents a typed, generation-aware handle for storing a struct or value of type <typeparamref name="T"/>.</summary>
             public readonly struct Handle<T> : IDisposable, IEquatable<Handle<T>>
             {
-                internal sealed class MonoNode : IHandleable<MonoNode>
-                {
-                    // fields
-                    public T Value;
-
-                    // for IStockable
-                    MonoNode IStockable<MonoNode>.Next { get; set; }
-
-                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                    public void UnsafeFree(int _)
-                    {
-                        this.Value = default;
-                        this.UnsafeFree();
-                    }
-                    public int Age { get; set; }
-
-                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                    public bool IsValid(Id id) => id.Age == this.Age;
-
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
-                    [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
-                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
-                        Unsafe.SizeOf<T>() +
-                        Unsafe.SizeOf<MonoNode>() + // Next のサイズ
-                        Unsafe.SizeOf<int>(); // Age のサイズ（パディングぶんは取れないけど...）
-#endif
-                }
-
                 // fields (16 Bytes)
-                readonly MonoNode mono;
+                readonly MonoNode<T> mono;
                 readonly Id id;
 
                 // properties
@@ -253,7 +241,7 @@ namespace Omochaya
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     get
                     {
-                        // 参照を含む構造体（Stock<MonoNode>）
+                        // 参照を含む構造体（Stock<MonoNode<T>>）
                         if (IsRefStruct<T>()) { return this.mono == null; }
 
                         // その他（プール）
@@ -267,7 +255,7 @@ namespace Omochaya
                     [MethodImpl(MethodImplOptions.AggressiveInlining)]
                     get
                     {
-                        // 参照を含む構造体（Stock<MonoNode>）
+                        // 参照を含む構造体（Stock<MonoNode<T>>）
                         if (IsRefStruct<T>()) { return this.mono != null && this.mono.IsValid(this.id); }
 
                         // その他（プール）
@@ -277,7 +265,7 @@ namespace Omochaya
 
                 // constructors
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                Handle(MonoNode mono, Id id)
+                Handle(MonoNode<T> mono, Id id)
                 {
                     this.mono = mono;
                     this.id = id;
@@ -289,10 +277,10 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static Handle<T> Alloc()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        var mono = Stock<MonoNode>.Rent();
+                        var mono = Stock<MonoNode<T>>.Rent();
                         return new(mono, new(-1, mono.Age));
                     }
 
@@ -305,7 +293,7 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
                         Dev.RuntimeAssert(this.mono != null && this.mono.IsValid(this.id));
@@ -313,26 +301,22 @@ namespace Omochaya
                     }
 
                     // その他（Pool）
-                    return ref Pool<T>.Shared.Get(this.id);
+                    else { return ref Pool<T>.Shared.Get(this.id); }
                 }
 
                 /// <summary>Releases the underlying slot back to the pool or stock.</summary>
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
-                    if (IsEmpty) { return; }
-
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        this.mono.Free(this.id);
-                        return;
+                        if (this.mono == null || !this.mono.IsValid(this.id)) { return; }
+                        this.mono.UnsafeFree(-1);
                     }
 
                     // その他（Pool）
-                    var pool = Pool<T>.Shared;
-                    if (!pool.IsValid(this.id)) { return; }
-                    pool.UnsafeFree(this.id.Index); // 参照を保持する心配がない場合でも使い勝手が良くないので default で初期化
+                    else { Pool<T>.Shared.Free(this.id); } // 参照を保持する心配がない場合でも使い勝手が良くないので default で初期化
                 }
 
 #region Boilerplate
@@ -404,10 +388,10 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static Handle Alloc<T>()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        var mono = Stock<Handle<T>.MonoNode>.Rent();
+                        var mono = Stock<MonoNode<T>>.Rent();
                         return new(mono, new(-1, mono.Age));
                     }
 
@@ -420,17 +404,15 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get<T>()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        Dev.Assert(this.node is Handle<T>.MonoNode);
-                        var mono = Unsafe.As<Handle<T>.MonoNode>(this.node);
-                        Dev.RuntimeAssert(mono != null && mono.IsValid(this.id));
-                        return ref mono.Value;
+                        Dev.RuntimeAssert(this.node is MonoNode<T> && this.node.IsValid(this.id));
+                        return ref Unsafe.As<MonoNode<T>>(this.node).Value;
                     }
 
                     // その他（Pool）
-                    Dev.Assert(this.node == Pool<T>.Shared);
+                    Dev.RuntimeAssert(this.node == Pool<T>.Shared);
                     return ref Pool<T>.Shared.Get(this.id);
                 }
 
@@ -440,8 +422,8 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public void Free()
                 {
-                    if (IsEmpty) { return; }
-                    this.node.Free(this.id);
+                    if (!IsValid) { return; }
+                    this.node.UnsafeFree(this.id.Index);
                 }
 
 #region Boilerplate
@@ -474,34 +456,34 @@ namespace Omochaya
 
 // ↓↓↓↓↓↓ ここからジェネリクスによるコードブロート対象 ↓↓↓↓↓↓
 
+            sealed class UnsafeMonoNode<T> : IStockable<UnsafeMonoNode<T>>, IUnsafeNode
+            {
+                // fields
+                public T Value;
+
+                // for IStockable
+                UnsafeMonoNode<T> IStockable<UnsafeMonoNode<T>>.Next { get; set; }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public void UnsafeFree(int _)
+                {
+                    this.Value = default;
+                    this.UnsafeFree();
+                }
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
+                [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
+                    Unsafe.SizeOf<T>() +
+                    Unsafe.SizeOf<UnsafeMonoNode<T>>(); // Next のサイズ
+#endif
+            }
+
             /// <summary>Represents a typed, lightweight handle without generation validation for maximum performance.</summary>
             public readonly struct UnsafeHandle<T> : IDisposable, IEquatable<UnsafeHandle<T>>
             {
-                internal sealed class MonoNode : IUnsafeHandleable<MonoNode>
-                {
-                    // fields
-                    public T Value;
-
-                    // for IStockable
-                    MonoNode IStockable<MonoNode>.Next { get; set; }
-
-                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                    public void UnsafeFree(int _)
-                    {
-                        this.Value = default;
-                        this.UnsafeFree();
-                    }
-
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
-                    [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
-                    [UnityEngine.Scripting.Preserve] public static int GetOriginSize() =>
-                        Unsafe.SizeOf<T>() +
-                        Unsafe.SizeOf<MonoNode>(); // Next のサイズ
-#endif
-                }
-
                 // fields (16 Bytes)
-                readonly MonoNode mono;
+                readonly UnsafeMonoNode<T> mono;
                 readonly int index;
                 readonly bool inUse; // index をずらす方法だと頻度の高い Get でオフセット演算が追加になって重くなるのでこっち。
 
@@ -516,7 +498,7 @@ namespace Omochaya
 
                 // constructors
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                UnsafeHandle(MonoNode mono, int index)
+                UnsafeHandle(UnsafeMonoNode<T> mono, int index)
                 {
                     this.mono = mono;
                     this.index = index;
@@ -529,10 +511,10 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static UnsafeHandle<T> Alloc()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<UnsafeMonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        var mono = Stock<MonoNode>.Rent();
+                        var mono = Stock<UnsafeMonoNode<T>>.Rent();
                         return new(mono, -1);
                     }
 
@@ -544,16 +526,13 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
-                    if (IsRefStruct<T>())
-                    {
-                        Dev.RuntimeAssert(this.mono != null);
-                        return ref this.mono.Value;
-                    }
+                    Dev.RuntimeAssert(!IsEmpty);
+
+                    // 参照を含む構造体（Stock<UnsafeMonoNode<T>>）
+                    if (IsRefStruct<T>()) { return ref this.mono.Value; }
 
                     // その他（Pool）
-                    Dev.RuntimeAssert(!IsEmpty);
-                    return ref UnsafePool<T>.Shared.UnsafeGet(this.index);
+                    else { return ref UnsafePool<T>.Shared.UnsafeGet(this.index); }
                 }
 
                 /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
@@ -562,15 +541,11 @@ namespace Omochaya
                 {
                     if (IsEmpty) { return; }
 
-                    // 参照を含む構造体（Stock<MonoNode>）
-                    if (IsRefStruct<T>())
-                    {
-                        this.mono.UnsafeFree(-1);
-                        return;
-                    }
+                    // 参照を含む構造体（Stock<UnsafeMonoNode<T>>）
+                    if (IsRefStruct<T>()) { this.mono.UnsafeFree(-1); }
 
                     // その他（Pool）
-                    UnsafePool<T>.Shared.UnsafeFree(this.index); // 参照を保持する心配がない場合でも使い勝手が良くないので default で初期化
+                    else { UnsafePool<T>.Shared.UnsafeFree(this.index); } // 参照を保持する心配がない場合でも使い勝手が良くないので default で初期化
                 }
 
 #region Boilerplate
@@ -637,10 +612,10 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public static UnsafeHandle Alloc<T>()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<UnsafeMonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        var mono = Stock<UnsafeHandle<T>.MonoNode>.Rent();
+                        var mono = Stock<UnsafeMonoNode<T>>.Rent();
                         return new(mono, -1);
                     }
 
@@ -653,17 +628,15 @@ namespace Omochaya
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public ref T Get<T>()
                 {
-                    // 参照を含む構造体（Stock<MonoNode>）
+                    // 参照を含む構造体（Stock<UnsafeMonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        Dev.Assert(this.node is UnsafeHandle<T>.MonoNode);
-                        var mono = Unsafe.As<UnsafeHandle<T>.MonoNode>(this.node);
-                        Dev.RuntimeAssert(mono != null);
-                        return ref mono.Value;
+                        Dev.RuntimeAssert(this.node is UnsafeMonoNode<T>);
+                        return ref Unsafe.As<UnsafeMonoNode<T>>(this.node).Value;
                     }
 
                     // その他（Pool）
-                    Dev.Assert(this.node == UnsafePool<T>.Shared);
+                    Dev.RuntimeAssert(this.node == UnsafePool<T>.Shared);
                     return ref UnsafePool<T>.Shared.UnsafeGet(this.index);
                 }
 
@@ -703,7 +676,7 @@ namespace Omochaya
         }
 
         //--------------------------------------------------------------------------------------------
-        // クラスのインスタンスを扱うやーつ
+        // クラスのインスタンスを扱う
         //--------------------------------------------------------------------------------------------
 
         /// <summary>Manages custom reset callbacks for non-stockable class instances recycled via <see cref="Handle{T}"/> or <see cref="UnsafeHandle{T}"/>.</summary>
@@ -719,8 +692,8 @@ namespace Omochaya
             }
 #endif
 
-            readonly bool IsStringBuilder = typeof(T) == typeof(StringBuilder);
-            readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
+            static readonly bool IsStringBuilder = typeof(T) == typeof(StringBuilder);
+            static readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
             Action<T> action;
             Cleaner()
             {
@@ -863,7 +836,9 @@ namespace Omochaya
             where T : class, new()
         {
             // statics
-            internal static readonly bool IsDirect = typeof(IHandleable<T>).IsAssignableFrom(typeof(T));
+            internal static readonly bool IsDirect =
+                typeof(IStockable<T>).IsAssignableFrom(typeof(T)) &&
+                typeof(IExistable).IsAssignableFrom(typeof(T));
 
             // fields (16 Bytes)
             readonly T item;
@@ -892,7 +867,7 @@ namespace Omochaya
                 get
                 {
                     // 直接扱えるクラス（Stock<T>）
-                    if (IsDirect) { return this.item != null && Unsafe.As<INode>(this.item).IsValid(this.id); }
+                    if (IsDirect) { return this.item != null && this.id.Age == Unsafe.As<IExistable>(this.item).Age; }
 
                     // その他のクラス（クラス配列）
                     else { return this.id.IsValid && BodyPool<T>.Shared.IsValid(this.id); }
@@ -909,22 +884,15 @@ namespace Omochaya
 
             // methods
 
-            /// <summary>Allocates a new slot from the shared pool or stock and returns its handle.</summary>
+            /// <summary>Rents a recycled instance from the shared stock or pool and returns its handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static Handle<T> Alloc()
+            public static Handle<T> Rent()
             {
-
                 // 直接扱えるクラス（Stock<T>）
-                if (IsDirect)
-                {
-                    return new(Stock<T>.Rent(out var age), new(-1, age));
-                }
+                if (IsDirect) { return new(Stock<T>.Rent(out var age), new(-1, age)); }
 
                 // その他のクラス（クラス配列）
-                else
-                {
-                    return new(null, BodyPool<T>.Shared.AllocAndEnsure());
-                }
+                else { return new(null, BodyPool<T>.Shared.AllocAndEnsure()); }
             }
 
             /// <summary>Gets the underlying recycled class instance.</summary>
@@ -934,7 +902,7 @@ namespace Omochaya
                 // 直接扱えるクラス（Stock<T>）
                 if (IsDirect)
                 {
-                    Dev.RuntimeAssert(IsValid);
+                    Dev.RuntimeAssert(this.item != null && this.id.Age == Unsafe.As<IExistable>(this.item).Age);
                     return this.item;
                 }
 
@@ -942,17 +910,15 @@ namespace Omochaya
                 else { return BodyPool<T>.Shared.Get(this.id); }
             }
 
-            /// <summary>Releases the underlying slot back to the pool or stock.</summary>
+            /// <summary>Returns the underlying instance back to the shared stock or pool.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Free()
+            public void Return()
             {
-                if (IsEmpty) { return; }
-
                 // 直接扱えるクラス（Stock<T>）
                 if (IsDirect)
                 {
-                    // Cleaner<T>.Clean(this.item); // IsDirect は Stockable を実装できてるということなので Stock 側の Resettable に任せる。つまり Clean が必要な場合は Resettable の実装が必須！
-                    Unsafe.As<INode>(this.item).Free(this.id);
+                    if (this.item == null || this.id.Age != Unsafe.As<IExistable>(this.item).Age) { return; }
+                    Stock<T>.Return(this.item);
                 }
 
                 // その他のクラス（クラス配列）
@@ -961,9 +927,9 @@ namespace Omochaya
 
 #region Boilerplate
 
-            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
+            /// <summary>Returns the underlying instance when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Dispose() => Free();
+            public void Dispose() => Return();
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -990,6 +956,15 @@ namespace Omochaya
         /// <summary>Represents a type-erased, generation-aware handle for recycling class instances.</summary>
         public readonly struct Handle : IDisposable, IEquatable<Handle>
         {
+            // nested types
+            static class Types<T> where T : class, new()
+            {
+                internal static readonly bool IsDirect =
+                    typeof(IStockable<T>).IsAssignableFrom(typeof(T)) &&
+                    typeof(IExistable).IsAssignableFrom(typeof(T)) &&
+                    typeof(INode).IsAssignableFrom(typeof(T));
+            }
+
             // fields (16 Bytes)
             readonly INode node;
             readonly Id id;
@@ -1012,20 +987,20 @@ namespace Omochaya
 
             // constructors
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            Handle(INode pool, Id id)
+            Handle(INode node, Id id)
             {
-                this.node = pool;
+                this.node = node;
                 this.id = id;
             }
 
             // methods
 
-            /// <summary>Allocates a new slot for type <typeparamref name="T"/> and returns a type-erased handle.</summary>
+            /// <summary>Rents a recycled instance of type <typeparamref name="T"/> and returns a type-erased handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static Handle Alloc<T>() where T : class, new()
+            public static Handle Rent<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
-                if (Handle<T>.IsDirect)
+                if (Types<T>.IsDirect)
                 {
                     var item = Stock<T>.Rent(out var age);
                     return new(Unsafe.As<INode>(item), new(-1, age));
@@ -1041,30 +1016,30 @@ namespace Omochaya
             public T Get<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
-                if (Handle<T>.IsDirect)
+                if (Types<T>.IsDirect)
                 {
-                    Dev.RuntimeAssert(IsValid);
+                    Dev.RuntimeAssert(this.node is T && this.node.IsValid(this.id));
                     return Unsafe.As<T>(this.node);
                 }
 
                 // その他のクラス（クラス配列）
-                Dev.Assert(this.node == BodyPool<T>.Shared);
+                Dev.RuntimeAssert(this.node == BodyPool<T>.Shared);
                 return BodyPool<T>.Shared.Get(this.id);
             }
 
-            /// <summary>Releases the underlying slot back to the pool or stock.</summary>
+            /// <summary>Returns the underlying instance back to the shared stock or pool.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Free()
+            public void Return()
             {
-                if (IsEmpty) { return; }
-                this.node.Free(this.id);
+                if (!IsValid) { return; }
+                this.node.UnsafeFree(this.id.Index);
             }
 
 #region Boilerplate
 
-            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
+            /// <summary>Returns the underlying instance when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Dispose() => Free();
+            public void Dispose() => Return();
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -1093,7 +1068,8 @@ namespace Omochaya
             where T : class, new()
         {
             // statics
-            internal static readonly bool IsDirect = typeof(IUnsafeHandleable<T>).IsAssignableFrom(typeof(T));
+            internal static readonly bool IsDirect =
+                typeof(IStockable<T>).IsAssignableFrom(typeof(T));
 
             // fields (16 Bytes)
             readonly T item;
@@ -1120,22 +1096,15 @@ namespace Omochaya
 
             // methods
 
-            /// <summary>Allocates a new slot without generation tracking and returns its unsafe handle.</summary>
+            /// <summary>Rents a recycled instance from the shared stock or pool and returns its handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static UnsafeHandle<T> Alloc()
+            public static UnsafeHandle<T> Rent()
             {
-
                 // 直接扱えるクラス（Stock<T>）
-                if (IsDirect)
-                {
-                    return new(Stock<T>.Rent(), -1);
-                }
+                if (IsDirect) { return new(Stock<T>.Rent(), -1); }
 
                 // その他のクラス（クラス配列）
-                else
-                {
-                    return new(null, UnsafeBodyPool<T>.Shared.AllocAndEnsure());
-                }
+                else { return new(null, UnsafeBodyPool<T>.Shared.AllocAndEnsure()); }
             }
 
             /// <summary>Gets the underlying recycled class instance without generation validation.</summary>
@@ -1151,17 +1120,14 @@ namespace Omochaya
                 else { return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index); }
             }
 
-            /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
+            /// <summary>Returns the underlying instance back to the shared stock or pool.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Free()
+            public void Return()
             {
                 if (IsEmpty) { return; }
 
                 // 直接扱えるクラス（Stock<T>）
-                if (IsDirect)
-                {
-                    Unsafe.As<IUnsafeNode>(this.item).UnsafeFree(-1);
-                }
+                if (IsDirect) { Stock<T>.Return(this.item); }
 
                 // その他のクラス（クラス配列）
                 else { UnsafeBodyPool<T>.Shared.UnsafeFree(this.index); }
@@ -1169,9 +1135,9 @@ namespace Omochaya
 
 #region Boilerplate
 
-            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
+            /// <summary>Returns the underlying instance when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Dispose() => Free();
+            public void Dispose() => Return();
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -1199,6 +1165,14 @@ namespace Omochaya
         /// <summary>Represents a type-erased, lightweight handle without generation validation for recycling class instances.</summary>
         public readonly struct UnsafeHandle : IDisposable, IEquatable<UnsafeHandle>
         {
+            // nested types
+            static class Types<T> where T : class, new()
+            {
+                internal static readonly bool IsDirect =
+                    typeof(IStockable<T>).IsAssignableFrom(typeof(T)) &&
+                    typeof(IUnsafeNode).IsAssignableFrom(typeof(T));
+            }
+
             // fields (16 Bytes)
             readonly IUnsafeNode node;
             readonly int index;
@@ -1214,20 +1188,20 @@ namespace Omochaya
 
             // constructors
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            UnsafeHandle(IUnsafeNode pool, int index)
+            UnsafeHandle(IUnsafeNode node, int index)
             {
-                this.node = pool;
+                this.node = node;
                 this.index = index;
             }
 
             // methods
 
-            /// <summary>Allocates a new slot for type <typeparamref name="T"/> without generation tracking.</summary>
+            /// <summary>Rents a recycled instance of type <typeparamref name="T"/> and returns a type-erased handle.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static UnsafeHandle Alloc<T>() where T : class, new()
+            public static UnsafeHandle Rent<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
-                if (UnsafeHandle<T>.IsDirect)
+                if (Types<T>.IsDirect)
                 {
                     var item = Stock<T>.Rent();
                     return new(Unsafe.As<IUnsafeNode>(item), -1);
@@ -1243,20 +1217,20 @@ namespace Omochaya
             public T Get<T>() where T : class, new()
             {
                 // 直接扱えるクラス（Stock<T>）
-                if (UnsafeHandle<T>.IsDirect)
+                if (Types<T>.IsDirect)
                 {
-                    Dev.RuntimeAssert(!IsEmpty);
+                    Dev.RuntimeAssert(this.node is T);
                     return Unsafe.As<T>(this.node);
                 }
 
                 // その他のクラス（クラス配列）
-                Dev.Assert(this.node == UnsafeBodyPool<T>.Shared);
+                Dev.RuntimeAssert(this.node == UnsafeBodyPool<T>.Shared);
                 return UnsafeBodyPool<T>.Shared.UnsafeGet(this.index);
             }
 
-            /// <summary>Releases the underlying slot back to the pool or stock without validation.</summary>
+            /// <summary>Returns the underlying instance back to the shared stock or pool.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Free()
+            public void Return()
             {
                 if (IsEmpty) { return; }
                 this.node.UnsafeFree(this.index);
@@ -1264,9 +1238,9 @@ namespace Omochaya
 
 #region Boilerplate
 
-            /// <summary>Releases the underlying slot when exiting a <c>using</c> scope.</summary>
+            /// <summary>Returns the underlying instance when exiting a <c>using</c> scope.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Dispose() => Free();
+            public void Dispose() => Return();
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

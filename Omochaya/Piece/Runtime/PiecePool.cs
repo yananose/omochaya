@@ -420,12 +420,12 @@ namespace Omochaya
                 return new(index, meta.Age);
             }
 
-            // /// <summary>Safely releases the slot associated with the specified identifier back to the pool.</summary>
-            // // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            // public void Free(Id id)
-            // {
-            //     if (IsValid(id)) { UnsafeFree(id.Index); }
-            // }
+            /// <summary>Safely releases the slot associated with the specified identifier back to the pool.</summary>
+            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
+            public void Free(Id id)
+            {
+                if (IsValid(id)) { UnsafeFree(id.Index); }
+            }
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

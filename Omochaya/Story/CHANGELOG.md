@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `GameObject.InstantiateAsync` をバックグラウンドで駆動し、プール在庫を自動補充するコンポーネントストック機能（`Story.CompStock`, `Story.ICompStockable<T>`, `Story.Existence`）を追加。
 - **フレーム時刻キャッシュ (`Story.Time`):**
   - `EarlyUpdate` フェーズでフレーム時刻をキャッシュして参照コストを削減する `Story.Time` を追加（`OMOCHAYA_STORY_NO_TIME_CACHE` / `OMOCHAYA_NO_RUNTIME_INIT` で制御可能）。
+- **IL2CPP ジェネリック深度の自動診断:**
+  - ステートマシンのジェネリックネスト階層が IL2CPP のデフォルト特殊化上限を超えた際、エディタおよびデバッグ実行時に警告ログを出力する診断機能を追加。
 
 ### Changed
 - **パッケージ分離（3パッケージ構成への移行）:**

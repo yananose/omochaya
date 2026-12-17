@@ -47,7 +47,7 @@ namespace Omochaya
 
             /// <summary>Creates a custom power deceleration easing implementation.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public static InverseImpl<PowImpl> PowDec(float pow) => new(new(pow));
+            public static PowInverseImpl PowDec(float pow) => new(pow);
 
             /// <summary>Creates an easing implementation that remaps the evaluation result between specified minimum and maximum values.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -365,6 +365,34 @@ namespace Omochaya
                     this.pow = pow;
                 }
             }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct PowInverseImpl : IEase
+            {
+                // for iease
+
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now)
+                {
+                    now = 1f - now;
+                    now = Mathf.Pow(now, this.pow);
+                    now = 1f - now;
+                    return now;
+                }
+
+                // fields
+                readonly float pow;
+
+                // constructors
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                internal PowInverseImpl(float pow)
+                {
+                    this.pow = pow;
+                }
+            }
          }
 
         // ------------------------------------------------------------------------------------------------------------
@@ -380,7 +408,7 @@ namespace Omochaya
             public static readonly ReverseImpl Reverse = default;
 
             /// <summary>Sinusoidal acceleration easing.</summary>
-            public static readonly Ease.InverseImpl<SineImpl> SineAcc = default;
+            public static readonly SineInverseImpl SineAcc = default;
 
             /// <summary>Sinusoidal deceleration easing.</summary>
             public static readonly SineImpl SineDec = default;
@@ -389,22 +417,22 @@ namespace Omochaya
             public static readonly QuadImpl QuadAcc = default;
 
             /// <summary>Quadratic deceleration easing.</summary>
-            public static readonly Ease.InverseImpl<QuadImpl> QuadDec = default;
+            public static readonly QuadInverseImpl QuadDec = default;
 
             /// <summary>Cubic acceleration easing.</summary>
             public static readonly CubicImpl CubicAcc = default;
 
             /// <summary>Cubic deceleration easing.</summary>
-            public static readonly Ease.InverseImpl<CubicImpl> CubicDec = default;
+            public static readonly CubicInverseImpl CubicDec = default;
 
             /// <summary>Quartic acceleration easing.</summary>
             public static readonly QuartImpl QuartAcc = default;
 
             /// <summary>Quartic deceleration easing.</summary>
-            public static readonly Ease.InverseImpl<QuartImpl> QuartDec = default;
+            public static readonly QuartInverseImpl QuartDec = default;
 
             /// <summary>Square root acceleration easing.</summary>
-            public static readonly Ease.InverseImpl<SqrtImpl> SqrtAcc = default;
+            public static readonly SqrtInverseImpl SqrtAcc = default;
 
             /// <summary>Square root deceleration easing.</summary>
             public static readonly SqrtImpl SqrtDec = default;
@@ -413,10 +441,10 @@ namespace Omochaya
             public static readonly ExpoImpl ExpoAcc = default;
 
             /// <summary>Exponential deceleration easing.</summary>
-            public static readonly Ease.InverseImpl<ExpoImpl> ExpoDec = default;
+            public static readonly ExpoInverseImpl ExpoDec = default;
 
             /// <summary>Circular acceleration easing.</summary>
-            public static readonly Ease.InverseImpl<CircImpl> CircAcc = default;
+            public static readonly CircInverseImpl CircAcc = default;
 
             /// <summary>Circular deceleration easing.</summary>
             public static readonly CircImpl CircDec = default;
@@ -425,16 +453,16 @@ namespace Omochaya
             public static readonly BackImpl BackAcc = default;
 
             /// <summary>Backing deceleration easing that slightly overshoots the target point.</summary>
-            public static readonly Ease.InverseImpl<BackImpl> BackDec = default;
+            public static readonly BackInverseImpl BackDec = default;
 
             /// <summary>Elastic acceleration easing simulating an oscillating spring.</summary>
             public static readonly ElasticImpl ElasticAcc = default;
 
             /// <summary>Elastic deceleration easing simulating an oscillating spring.</summary>
-            public static readonly Ease.InverseImpl<ElasticImpl> ElasticDec = default;
+            public static readonly ElasticInverseImpl ElasticDec = default;
 
             /// <summary>Bouncing acceleration easing simulating an inverted bounce effect.</summary>
-            public static readonly Ease.InverseImpl<BounceImpl> BounceAcc = default;
+            public static readonly BounceInverseImpl BounceAcc = default;
 
             /// <summary>Bouncing deceleration easing simulating a decay bounce effect.</summary>
             public static readonly BounceImpl BounceDec = default;
@@ -473,12 +501,32 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct SineInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(SineImpl).Calc(1f - now);
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public readonly struct QuadImpl : IEase
             {
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public readonly float Calc(float now) => now * now;
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct QuadInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(QuadImpl).Calc(1f - now);
             }
 
             /// <summary>Don't touch! Only for system.</summary>
@@ -493,12 +541,32 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct CubicInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(CubicImpl).Calc(1f - now);
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public readonly struct QuartImpl : IEase
             {
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public readonly float Calc(float now) => now * now * now * now;
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct QuartInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(QuartImpl).Calc(1f - now);
             }
 
             /// <summary>Don't touch! Only for system.</summary>
@@ -513,12 +581,32 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct SqrtInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(SqrtImpl).Calc(1f - now);
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public readonly struct ExpoImpl : IEase
             {
                 /// <summary>Don't touch! Only for system.</summary>
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 public readonly float Calc(float now) => now == 0f ? 0f : Mathf.Pow(2f, 10f * now - 10f);
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct ExpoInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(ExpoImpl).Calc(1f - now);
             }
 
             /// <summary>Don't touch! Only for system.</summary>
@@ -540,6 +628,16 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct CircInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(CircImpl).Calc(1f - now);
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
             public readonly struct BackImpl : IEase
             {
                 /// <summary>Don't touch! Only for system.</summary>
@@ -552,6 +650,16 @@ namespace Omochaya
 
                     return c3 * now * now * now - c1 * now * now;
                 }
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct BackInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(BackImpl).Calc(1f - now);
             }
 
             /// <summary>Don't touch! Only for system.</summary>
@@ -569,6 +677,16 @@ namespace Omochaya
                     const float c4 = 2f * Mathf.PI / 3f;
                     return -Mathf.Pow(2f, 10f * now - 10f) * Mathf.Sin((now * 10f - 10.75f) * c4);
                 }
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct ElasticInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(ElasticImpl).Calc(1f - now);
             }
 
             /// <summary>Don't touch! Only for system.</summary>
@@ -596,6 +714,16 @@ namespace Omochaya
                         return n1 * (now -= 2.625f / d1) * now + 0.984375f;
                     }
                 }
+            }
+
+            /// <summary>Don't touch! Only for system.</summary>
+            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+            public readonly struct BounceInverseImpl : IEase
+            {
+                /// <summary>Don't touch! Only for system.</summary>
+                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                public readonly float Calc(float now) => 1f - default(BounceImpl).Calc(1f - now);
             }
        }
 
@@ -746,8 +874,10 @@ namespace Omochaya
 
         // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
         // ease を加工する拡張メソッド。
-        // 加工を3つ以上重ねるとパフォーマンスが低下する場合があるため注意
-        // （ジェネリックの階層が7を超えるとフォールバック処理に置き換わるため）
+        // 加工を重ねるとパフォーマンスが低下する場合があるため注意。
+        // 標準イージング同士であれば 4段階（Mover 単体なら最大5段階）まで。
+        // Stitch はペア結合 (a.Stitch(b)).Stitch(c.Stitch(d)) を推奨。
+        // 上限を超えてフォールバックする組み合わせではエディタ実行時に警告ログが出力される
 
         /// <summary>Chains an easing function to remap its output range between specified minimum and maximum values.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

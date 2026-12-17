@@ -158,6 +158,50 @@ LoopBreak.Check("bad");
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static StringBuilder ToDebugString(StringBuilder sb, int num) => num < 0 ? sb.Append("_") : sb.Append(num);
 
+        internal static class GenericDepthValidator
+        {
+            // IL2CPP のデフォルト特殊化上限 (--maximum-recursive-generic-depth=7)
+            internal const int MaxIl2CppGenericDepth = 7;
+
+            internal static int GetGenericDepth(System.Type type)
+            {
+                if (type.IsArray)
+                {
+                    return 1 + GetGenericDepth(type.GetElementType());
+                }
+                if (type.IsByRef || type.IsPointer)
+                {
+                    return GetGenericDepth(type.GetElementType());
+                }
+                if (!type.IsGenericType)
+                {
+                    return 0;
+                }
+
+                var maxArgDepth = 0;
+                var args = type.GetGenericArguments();
+                for (var i = 0; i < args.Length; ++i)
+                {
+                    var d = GetGenericDepth(args[i]);
+                    if (maxArgDepth < d) { maxArgDepth = d; }
+                }
+                return 1 + maxArgDepth;
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            internal static void Validate<TContainer, TStateMachine>()
+            {
+                var depth = GetGenericDepth(typeof(TContainer));
+                if (depth <= MaxIl2CppGenericDepth) { return; }
+
+                Dev.LogWarning(string.Format(
+                    Messages.Warnings.GenericDepthExceeded,
+                    depth,
+                    MaxIl2CppGenericDepth,
+                    Dev.Type<TStateMachine>.Name));
+            }
+        }
+
 #else // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
         internal static bool EnableTaskTracking { get => false; set {} }

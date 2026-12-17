@@ -12,7 +12,7 @@ Tween オブジェクトをヒープに確保せず、値型のキャリア（`C
 - **部分成分の独立並列アニメーション:** `Vector3` の `x` 軸だけ、`Color` の `a`（アルファ）だけ、といった特定成分のみを指定して補間できるため、別軸のアニメーション同士が競合せず並列動作します。
 - **時間指定 (`Interval`) と速度指定 (`Speed`) の両対応:** 所要時間（秒）による補間だけでなく、移動速度・回転角速度（ユニット/秒、度/秒）からの自動時間算出に対応します。
 - **シームレスな連続スケジュール (`ref start`):** `double` 精度の開始時刻参照（`ref start`）を渡すことで、フレーム落ちによる累積誤差のない厳密な連続アニメーションを予約できます。
-- **合成可能な構造体イージング (`StoryTween.Ease`):** 22種の基本イージングに加え、`.Stitch()` による2〜4段階の継ぎ目なし連結、`.Reverse()`、`.Fix()`、`.FromTo()`、`AnimationCurve` 変換をゼロアロケーションで組み合わせられます。
+- **合成可能な構造体イージング (`StoryTween.Ease`):** 22種の基本イージングに加え、`.Stitch()` による複数段階の継ぎ目なし連結（直列で4段階、ペア結合で8段階まで推奨）、`.Reverse()`、`.Fix()`、`.FromTo()`、`AnimationCurve` 変換をゼロアロケーションで組み合わせられます。
 - **UnscaledTime 対応:** `Time.timeScale = 0` のポーズ画面や UI 演出でも動作する `UnscaledInterval` / `UnscaledSpeed` / `CreateUnscaled` を標準搭載しています。
 
 ---
@@ -161,16 +161,29 @@ async Story.Task ParallelAndSequenceTask()
 // 2つのイージングを継ぎ目（傾き）を合わせて連結（いわゆる EaseInOut）
 var easeInOut = StoryTween.Ease.QuadAcc.Stitch(StoryTween.Ease.QuadDec);
 
-// 3段階・4段階の連結も可能
+// 3段階の均等連結
 var threeStage = StoryTween.Ease.SineAcc
     .Stitch(StoryTween.Ease.None)
     .Stitch(StoryTween.Ease.SineDec);
 
-// 任意のべき乗イージング・反転・AnimationCurve 変換
-var customPow = StoryTween.Ease.PowAcc(3.5f);
-var reversed  = StoryTween.Ease.BounceDec.Reverse();
-var fromCurve = myAnimationCurve.ToEase();
+// 4段階以上の連結はペア結合（二分木）を推奨（ネスト階層を抑えて高速に展開されます）
+var fourStage = StoryTween.Ease.SineAcc.Stitch(StoryTween.Ease.None)
+    .Stitch(StoryTween.Ease.SineDec.Stitch(StoryTween.Ease.BounceDec));
+
+// 任意のべき乗イージング・反転・正規化・AnimationCurve 変換
+var customPow  = StoryTween.Ease.PowAcc(3.5f);
+var reversed   = StoryTween.Ease.BounceDec.Reverse();
+var normalized = StoryTween.Ease.ElasticDec.Fix();
+var fromCurve  = myAnimationCurve.ToEase();
 ```
+
+#### 加工・連結の段数目安とネスト上限の自動検出
+イージングの加工（`.Stitch()` / `.Reverse()` / `.Fix()` / `.FromTo()` 等）は構造体のジェネリックネストによって合成され、IL2CPP ビルド時に型専用の高速なコードへ展開されます。IL2CPP のデフォルト特殊化上限（ジェネリック階層深度 `7`）以内で最適に展開される段数の目安は以下の通りです。
+
+* **直列での連結・加工:** 標準イージング同士で **4段階**（コンポーネント拡張メソッド単体なら最大 **5段階**）まで。
+* **ペア結合（二分木）での `.Stitch()`:** `(a.Stitch(b)).Stitch(c.Stitch(d))` のようにペア同士を束ねるとネスト階層を節約でき、4段階でも3段階と同じ深さ、さらにペア同士を束ねた **8段階** でも4段階直列と同じ深さに収まります（※ペア同士の `.Stitch(pair)` は継ぎ目を `0.5f` で結合するため、`2+2` や `4+4` など左右同数の連結で自動的に均等配分になります。左右の段数が異なるペアを均等配分で束ねる場合は `.Stitch(seam, pair)` で比率を指定してください）。
+
+なお、加工の重ね掛けによってジェネリックのネスト階層が上限（`7`）を超え、IL2CPP で汎用共有コードへのフォールバック（パフォーマンス低下）が発生しうる組み合わせになった場合は、**エディタ実行時（または `OMOCHAYA_DEBUG` 有効時）に自動で警告ログが出力されます**。警告が出た場合は、ペア結合への書き換えや、`await` / `ref start` を使った複数 Tween タスクへの分割を検討してください。
 
 ---
 

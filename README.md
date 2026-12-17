@@ -20,15 +20,18 @@ Unity Package Manager（`Window > Package Manager`）左上の `+` ボタンか�
 ```text
 https://github.com/yananose/omochaya.git?path=/Omochaya/Piece#piece/2.0.0
 https://github.com/yananose/omochaya.git?path=/Omochaya/Story#story/2.0.0
-https://github.com/yananose/omochaya.git?path=/Omochaya/StoryTween#storytween/2.0.0
+https://github.com/yananose/omochaya.git?path=/Omochaya/StoryTween#story.tween/2.0.0
 ```
 
 詳しい使い方やサンプルについては、各ライブラリの README をご覧ください。
 
 ## 🛠 動作環境
 
-* **Unity:** 2022.3 LTS 以降（Tested on Unity 6.3）
+* **Tested on:** Unity 6.3
 * **Language:** C# 9.0 以上
+
+> **Note:**
+> 本フレームワークは C# 9.0 の機能や `System.Runtime.CompilerServices.Unsafe`、`GameObject.InstantiateAsync` などを利用しているため、**Unity 2022.3 LTS (2022.3.20f1) 以降** で動作します。
 
 ## 📄 ライセンス
 

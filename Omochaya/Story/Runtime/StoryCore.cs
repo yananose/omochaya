@@ -225,12 +225,18 @@ namespace Omochaya.HiddenStory
         static class Stock<S>
             where S : struct, IAsyncStateMachine
         {
-#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR || (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG)
+// #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static Core core;
             static Stock()
             {
                 Init();
+#if UNITY_EDITOR
                 Piece.DomainReloadResetter.Register(Init);
+#endif
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                StoryDev.GenericDepthValidator.Validate<Piece.StockBase<MonoNode<S>>, S>();
+#endif
             }
             static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
@@ -256,12 +262,18 @@ namespace Omochaya.HiddenStory
         static class Pool<S>
             where S : struct, IAsyncStateMachine
         {
-#if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
+#if UNITY_EDITOR || (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG)
+// #if UNITY_EDITOR // 呼ばなくても Shared が参照されてモニタへ登録されてしまうため（IL2CPPビルド時は参照されない）
             static Core core;
             static Pool()
             {
                 Init();
+#if UNITY_EDITOR
                 Piece.DomainReloadResetter.Register(Init);
+#endif
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                StoryDev.GenericDepthValidator.Validate<S[], S>();
+#endif
             }
             static void Init() => core = new();
             internal static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }

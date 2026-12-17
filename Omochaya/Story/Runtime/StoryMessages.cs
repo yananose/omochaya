@@ -76,6 +76,8 @@ namespace Omochaya.HiddenStory
             internal const string CompStockCanceledDuringInstantiate = "({0}) で生成中に終了したのでキャンセル";
             internal const string CompStockDestroyedOnCompletion = "({0}) で生成と同時に終了したので削除";
             internal const string CompStockInvalidStockItem = "[{0}] 在庫の {1} が無効";
+            internal const string GenericDepthExceeded =
+                "ジェネリックのネスト階層({0})が IL2CPP のデフォルト特殊化上限({1})を超えています。汎用共有コードへのフォールバックによりパフォーマンスが低下する可能性があるため、型引数や構造体のネスト（特に Tween の Ease 加工や Stitch の重ね掛けなど）を浅くするか、await によるタスク分割を検討してください : {2}";
         }
 
         // ------------------------------------------------------------------------
@@ -170,7 +172,8 @@ namespace Omochaya.HiddenStory
             internal const string CompStockCanceledDuringInstantiate = "Canceled instantiation for ({0}) because the task terminated.";
             internal const string CompStockDestroyedOnCompletion = "Destroyed instantiated objects for ({0}) because the task terminated upon completion.";
             internal const string CompStockInvalidStockItem = "[{0}] Stocked item {1} is invalid.";
-        }
+            internal const string GenericDepthExceeded =
+                "Generic nesting depth ({0}) exceeds IL2CPP's default specialization limit ({1}), which may cause fallback to generic sharing and degrade performance. Consider reducing type-argument or struct nesting (especially chaining Tween Ease modifiers or Stitch) or splitting the task with await : {2}";        }
 
         // ------------------------------------------------------------------------
         // Editor UI

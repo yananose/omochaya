@@ -295,7 +295,7 @@ namespace Omochaya.HiddenPiece
             double usageRate = grandTotalBytes > 0 ? grandTotalActiveBytes / grandTotalBytes : 0.0;
             string usageStr = string.Format(Messages.EditorUI.PieceMonitor_StatUsage, usageRate);
             
-            string memoryStr = string.Format(Messages.EditorUI.PieceMonitor_StatMemory, Dev.FormatMemorySize((int)Mathf.Min(grandTotalBytes, int.MaxValue)));
+            string memoryStr = string.Format(Messages.EditorUI.PieceMonitor_StatMemory, Dev.FormatMemorySize(grandTotalBytes));
 
             this.infoLabel.text = $"{countStr}    |    {usageStr}    |    {memoryStr}";
         }

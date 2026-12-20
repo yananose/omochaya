@@ -138,7 +138,7 @@ namespace Omochaya.HiddenPiece
                     if (1 < seek0) { sb.Append(" > "); }
 
                     // <Caller>
-                    var start = seek0;
+                    var start = name.LastIndexOf('<', seek1);
                     var end = seek1 + 1;
                     sb.Append(name, start, end - start);
                     offset = end;
@@ -158,7 +158,7 @@ namespace Omochaya.HiddenPiece
                 {
                     if (1 < seek0) { sb.Append(" > "); }
 
-                    var start = seek0;
+                    var start = name.LastIndexOf('<', seek1);
                     var end = seek1 + 1;
                     sb.Append(name, start, end - start);
                     offset = end;
@@ -195,9 +195,6 @@ namespace Omochaya.HiddenPiece
             return (int)method.Invoke(null, null);
         }
 
-        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static bool IsAllowed(UnityEngine.LogType type) => UnityEngine.Debug.unityLogger.IsLogTypeAllowed(type);
-
 #endif // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
 
@@ -207,36 +204,36 @@ namespace Omochaya.HiddenPiece
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0>(bool condition, string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0>(bool condition, string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1>(bool condition, string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2, T3>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void Log(string message) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning(string message) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogError(string message) {}
 
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0>(string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1>(string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0>(string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1>(string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0>(string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1>(string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0>(string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1>(string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0>(string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1>(string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0>(string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1>(string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0>(bool condition, string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0>(bool condition, string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1>(bool condition, string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
 
@@ -251,16 +248,16 @@ namespace Omochaya.HiddenPiece
         internal static void Assert(bool condition, string message) => RuntimeAssert(condition, message);
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Assert<T0>(bool condition, string format, T0 arg0) => RuntimeAssert(condition, format, arg0);
+        internal static void Assert<T0>(bool condition, string format, in T0 arg0) => RuntimeAssert(condition, format, arg0);
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Assert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) => RuntimeAssert(condition, format, arg0, arg1);
+        internal static void Assert<T0, T1>(bool condition, string format, in T0 arg0, in T1 arg1) => RuntimeAssert(condition, format, arg0, arg1);
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Assert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) => RuntimeAssert(condition, format, arg0, arg1, arg2);
+        internal static void Assert<T0, T1, T2>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2) => RuntimeAssert(condition, format, arg0, arg1, arg2);
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Assert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) => RuntimeAssert(condition, format, arg0, arg1, arg2, arg3);
+        internal static void Assert<T0, T1, T2, T3>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) => RuntimeAssert(condition, format, arg0, arg1, arg2, arg3);
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void Log(string message) => UnityEngine.Debug.Log(message);
@@ -271,74 +268,77 @@ namespace Omochaya.HiddenPiece
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void LogError(string message) => UnityEngine.Debug.LogError(message);
 
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool IsAllowed(UnityEngine.LogType type) => UnityEngine.Debug.unityLogger.IsLogTypeAllowed(type);
+
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void Log<T0>(string format, T0 arg0)
+        internal static void Log<T0>(string format, in T0 arg0)
         {
             if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void Log<T0, T1>(string format, T0 arg0, T1 arg1)
+        internal static void Log<T0, T1>(string format, in T0 arg0, in T1 arg1)
         {
             if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0, arg1)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void Log<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        internal static void Log<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2)
         {
             if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0, arg1, arg2)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void Log<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        internal static void Log<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3)
         {
             if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0, arg1, arg2, arg3)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogWarning<T0>(string format, T0 arg0)
+        internal static void LogWarning<T0>(string format, in T0 arg0)
         {
             if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogWarning<T0, T1>(string format, T0 arg0, T1 arg1)
+        internal static void LogWarning<T0, T1>(string format, in T0 arg0, in T1 arg1)
         {
             if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0, arg1)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogWarning<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        internal static void LogWarning<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2)
         {
             if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0, arg1, arg2)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogWarning<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        internal static void LogWarning<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3)
         {
             if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0, arg1, arg2, arg3)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogError<T0>(string format, T0 arg0)
+        internal static void LogError<T0>(string format, in T0 arg0)
         {
             if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogError<T0, T1>(string format, T0 arg0, T1 arg1)
+        internal static void LogError<T0, T1>(string format, in T0 arg0, in T1 arg1)
         {
             if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0, arg1)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogError<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        internal static void LogError<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2)
         {
             if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0, arg1, arg2)); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void LogError<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        internal static void LogError<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3)
         {
             if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0, arg1, arg2, arg3)); }
         }
@@ -356,42 +356,42 @@ namespace Omochaya.HiddenPiece
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0>(bool condition, string format, T0 arg0)
+        internal static void RuntimeAssert<T0>(bool condition, string format, in T0 arg0)
         {
             if (!condition) { AssertCore(format, arg0); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1)
+        internal static void RuntimeAssert<T0, T1>(bool condition, string format, in T0 arg0, in T1 arg1)
         {
             if (!condition) { AssertCore(format, arg0, arg1); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2)
+        internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2)
         {
             if (!condition) { AssertCore(format, arg0, arg1, arg2); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3)
         {
             if (!condition) { AssertCore(format, arg0, arg1, arg2, arg3); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        static void AssertCore<T0>(string format, T0 arg0) => AssertCore(string.Format(format, arg0));
+        static void AssertCore<T0>(string format, in T0 arg0) => AssertCore(string.Format(format, arg0));
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        static void AssertCore<T0, T1>(string format, T0 arg0, T1 arg1) => AssertCore(string.Format(format, arg0, arg1));
+        static void AssertCore<T0, T1>(string format, in T0 arg0, in T1 arg1) => AssertCore(string.Format(format, arg0, arg1));
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        static void AssertCore<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) => AssertCore(string.Format(format, arg0, arg1, arg2));
+        static void AssertCore<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) => AssertCore(string.Format(format, arg0, arg1, arg2));
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
-        static void AssertCore<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) => AssertCore(string.Format(format, arg0, arg1, arg2, arg3));
+        static void AssertCore<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) => AssertCore(string.Format(format, arg0, arg1, arg2, arg3));
 
-        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
         static void AssertCore()
         {
             UnityEngine.Debug.Assert(false);
@@ -414,65 +414,68 @@ namespace Omochaya.HiddenPiece
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0>(bool condition, string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0>(bool condition, string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1>(bool condition, string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2, T3>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void Log(string message) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning(string message) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void LogError(string message) {}
 
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0>(string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1>(string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0>(string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1>(string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0>(string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1>(string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0>(string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1>(string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0>(string format, T0 arg0) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1>(string format, T0 arg0, T1 arg1) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0>(string format, in T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1>(string format, in T0 arg0, in T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2>(string format, in T0 arg0, in T1 arg1, in T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2, T3>(string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3) {}
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void RuntimeAssert(bool condition)
         {
-            if (!condition) { throw new AssertException(); }
+            if (!condition) { AssertCore(); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void RuntimeAssert(bool condition, string message)
         {
-            if (!condition) { throw new AssertException(); }
+            if (!condition) { AssertCore(); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0>(bool condition, string format, T0 arg0)
+        internal static void RuntimeAssert<T0>(bool condition, string format, in T0 arg0)
         {
-            if (!condition) { throw new AssertException(); }
+            if (!condition) { AssertCore(); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1)
+        internal static void RuntimeAssert<T0, T1>(bool condition, string format, in T0 arg0, in T1 arg1)
         {
-            if (!condition) { throw new AssertException(); }
+            if (!condition) { AssertCore(); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2)
+        internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2)
         {
-            if (!condition) { throw new AssertException(); }
+            if (!condition) { AssertCore(); }
         }
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, in T0 arg0, in T1 arg1, in T2 arg2, in T3 arg3)
         {
-            if (!condition) { throw new AssertException(); }
+            if (!condition) { AssertCore(); }
         }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore() => throw new AssertException();
 
         [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void LogException(System.Exception exception) => UnityEngine.Debug.LogException(exception);

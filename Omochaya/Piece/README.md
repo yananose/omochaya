@@ -102,7 +102,7 @@ pool.Free(id);
 1. **必須条件:** 対象が `class` であり、引数なしコンストラクタ（`new()`）を持ち、**`Piece.IStockable<T>`**（`T Next { get; set; }`）を実装していること。
 2. **推奨条件 (`Piece.IResettable`):** 返却時にフィールドを初期状態へ戻すため、`IResettable` を実装してください（`Return` 時に自動で `Reset()` が呼ばれます）。
 3. **世代管理とハンドル高速連携 (`Piece.IExistable` / `Piece.IFullHandleable<T>`):** `IStockable<T>` に加えて **`Piece.IExistable`**（`int Age { get; set; }`）を実装するだけで、`Stock<T>` 内部で世代管理付きの専用ストック（`ExistableStock`）が有効になります。これにより `Stock<T>.Rent(out int age)` で世代番号を取得できるようになるほか、型付きの `Piece.Handle<T>` から利用した際にも内部配列を介さず直接 `Stock<T>` で効率的に処理されます（型消去版の `Piece.Handle` まで直接 `Stock<T>` 経路に対応させる場合は **`Piece.IFullHandleable<T>`** を実装します）。
-4. **安全性に関する制限:** `Stock<T>.Rent()` / `Return()` 単体では貸出先での世代照合が行われないため、**ABA 問題（返却後に別の用途で再貸出されたインスタンスを古い参照から触ってしまうバグ）や二重解放は防げません**（直前の先頭要素との二重返却のみ開発ビルドの Assert で検出されます）。これらを安全に防ぎたい場合は、`IStockable<T>` と `IExistable`（または `IFullHandleable<T>`）を実装した上で後述の `Piece.Handle<T>` 経由で利用してください。
+4. **安全性に関する制限:** `Stock<T>.Rent()` / `Return()` 単体では貸出先での世代照合が行われないため、**ABA 問題（返却後に別の用途で再貸出されたインスタンスを古い参照から触ってしまうバグ）や二重解放は防げません**（待機リストの先頭または途中にある要素への二重返却は開発ビルドの Assert で検出されますが、末尾要素や再貸出済み個体への二重返却は防げません）。これらを安全に防ぎたい場合は、`IStockable<T>` と `IExistable`（または `IFullHandleable<T>`）を実装した上で後述の `Piece.Handle<T>` 経由で利用してください。
 
 ```csharp
 // 基本形：IStockable<T>（必須）＋ IResettable（推奨）
@@ -269,9 +269,9 @@ Piece.DomainReloadResetter.Register(() =>
 | シンボル | 効果 |
 | :--- | :--- |
 | `OMOCHAYA_DEBUG` | 実機ビルドでも `Piece Monitor` 用の統計計測・リーク検出・アサートを有効にします。 |
-| `OMOCHAYA_NO_DEBUG` | Unity エディタ上でもデバッグ計測やアサートを無効化し、本番ビルドと同等のゼロアロケーション挙動にします。 |
-| `OMOCHAYA_FULL_TUNE` | リリース時にも残る `RuntimeAssert` 等をすべて除去し、実行速度を最優先にします。 |
-| `OMOCHAYA_NO_RUNTIME_INIT` | `DomainReloadResetter` の自動実行（`[RuntimeInitializeOnLoadMethod]`）を無効化します。定義した場合は、アプリの起動処理の冒頭で手動で `Piece.DomainReloadResetter.ResetAll()` を呼んでください。 |
+| `OMOCHAYA_NO_DEBUG` | Unity エディタ上でもデバッグ計測・`Assert`・各種ログ出力を無効化し、通常の本番ビルドと同等の挙動にします（`RuntimeAssert` と `LogException` は残ります）。 |
+| `OMOCHAYA_FULL_TUNE` | エディタや `OMOCHAYA_DEBUG` 定義時も含め、`Assert` / `RuntimeAssert` / 各種ログ・`LogException` をすべて除去し、実行速度を最優先にします（エディタ上の `Piece Monitor` 統計計測自体は残ります）。 |
+| `OMOCHAYA_NO_RUNTIME_INIT` | `DomainReloadResetter` の自動実行（`[RuntimeInitializeOnLoadMethod]`）を無効化します（エディタ実行時のみ有効）。定義した場合は、Reload Domain 無効の Play 開始時などに手動で `Piece.DomainReloadResetter.ResetAll()` を呼んでください。 |
 
 ---
 

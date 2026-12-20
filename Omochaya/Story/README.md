@@ -2,7 +2,7 @@
 
 **Omochaya Story** (`com.omochaya.story`) は、Unity のコルーチン（`IEnumerator`）を完全に置き換えるために設計された、**定常ゼロアロケーションの高性能 `async/await` 非同期タスクフレームワーク**です。
 
-独自の `AsyncMethodBuilder` と侵入型ステートマシンプールにより、タスクの生成・待機・合成・キャンセルのすべてをメインスレッド上で GC アロケーションゼロで実行します。
+独自の `AsyncMethodBuilder` と侵入型ステートマシンプールにより、タスクの生成・待機・合成・キャンセルのすべてをメインスレッド上で定常ゼロアロケーションで実行します。
 
 ---
 
@@ -253,6 +253,7 @@ public sealed class Bullet : Story.Behaviour, Story.ICompStockable<Bullet>, Piec
 Story.CompStock.Prepare(poolRootTransform);
 
 // 2. プレハブと目標ストック数の登録（バックグラウンド補充タスクが開始されます）
+// ※ runnerOwner が破棄されると補充が停止します（再開には Story.CompStock.Restore<Bullet>(newOwner) を呼びます）
 Story.CompStock.Init<Bullet>(runnerOwner, bulletPrefab, stock: 16);
 
 // 3. 貸出と返却
@@ -286,9 +287,9 @@ Unity メニューの **`Window > Omochaya > Story Monitor`** から、Play モ�
 | シンボル | 説明 |
 | :--- | :--- |
 | `OMOCHAYA_DEBUG` | 実機ビルドでも `Story Monitor` 用のデバッグ情報やアサートを有効化します。 |
-| `OMOCHAYA_NO_DEBUG` | エディタ上でもデバッグ計測・アサート・トレースをすべて無効化し、製品版と同等のパフォーマンスで動作させます。 |
-| `OMOCHAYA_FULL_TUNE` | リリースビルド時の `RuntimeAssert` や `LogException` を除去し、実行速度を最優先にします。 |
-| `OMOCHAYA_NO_RUNTIME_INIT` | `Story.Time.RegisterTimeCache()` の自動登録（`[RuntimeInitializeOnLoadMethod]`）を無効化します。定義した場合は初期化時に手動で `Story.Time.RegisterTimeCache();` を呼び出してください。 |
+| `OMOCHAYA_NO_DEBUG` | エディタ上でもデバッグ計測・`Assert`・各種ログ・トレースを無効化し、通常の本番ビルドと同等の挙動で動作させます（`RuntimeAssert` と `LogException` は残ります）。 |
+| `OMOCHAYA_FULL_TUNE` | エディタや `OMOCHAYA_DEBUG` 定義時も含め、`Assert` / `RuntimeAssert` / 各種ログ・`LogException` をすべて除去し、実行速度を最優先にします（未処理タスク例外のログ出力も無音になります）。 |
+| `OMOCHAYA_NO_RUNTIME_INIT` | `Story.Time.RegisterTimeCache()` および依存先の `Piece.DomainReloadResetter` の自動実行（`[RuntimeInitializeOnLoadMethod]`）を無効化します。定義した場合は、`OMOCHAYA_STORY_NO_TIME_CACHE` 未定義時に初期化処理で手動で `Story.Time.RegisterTimeCache();` を呼び出してください（エディタで Reload Domain 無効時は `Piece.DomainReloadResetter.ResetAll()` も手動実行）。 |
 | `OMOCHAYA_STORY_NO_TIME_CACHE` | `EarlyUpdate` での `Story.Time` フレーム時刻キャッシュを無効化し、`UnityEngine.Time` を直接参照します。 |
 
 ---

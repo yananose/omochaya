@@ -2,13 +2,13 @@
 
 **Omochaya Story Tween** (`com.omochaya.story.tween`) は、`Omochaya Story` 上に構築された**完全構造体ベース・定常ゼロアロケーションの Tween エンジン**です。
 
-Tween オブジェクトをヒープに確保せず、値型のキャリア（`Carrier`）・マッパー（`Mapper`）・イージング構造体（`IEase`）をインライン展開して `Story.Task` として駆動するため、大量の UI やオブジェクトを同時にアニメーションさせても GC アロケーションが一切発生しません。
+Tween オブジェクトをヒープに確保せず、値型のキャリア（`Carrier`）・マッパー（`Mapper`）・イージング構造体（`IEase`）をインライン展開して `Story.Task` として駆動するため、大量の UI やオブジェクトを同時にアニメーションさせても定常状態では GC アロケーションが発生しません。
 
 ---
 
 ## 主な特徴
 
-- **完全ゼロアロケーション設計:** Tween プラン・ステッパー・イージングのすべてが `readonly struct` / `struct` で構成され、実行中のメモリ確保がゼロです。
+- **定常ゼロアロケーション設計:** Tween プラン・ステッパー・イージングのすべてが `readonly struct` / `struct` で構成され、必要なステートマシンがストックされた後の実行中メモリ確保がゼロです。
 - **部分成分の独立並列アニメーション:** `Vector3` の `x` 軸だけ、`Color` の `a`（アルファ）だけ、といった特定成分のみを指定して補間できるため、別軸のアニメーション同士が競合せず並列動作します。
 - **時間指定 (`Interval`) と速度指定 (`Speed`) の両対応:** 所要時間（秒）による補間だけでなく、移動速度・回転角速度（ユニット/秒、度/秒）からの自動時間算出に対応します。
 - **シームレスな連続スケジュール (`ref start`):** `double` 精度の開始時刻参照（`ref start`）を渡すことで、フレーム落ちによる累積誤差のない厳密な連続アニメーションを予約できます。
@@ -24,10 +24,10 @@ Tween オブジェクトをヒープに確保せず、値型のキャリア（`C
 * **Dependencies:**
   * `com.omochaya.piece` (`2.0.0` 以上)
   * `com.omochaya.story` (`2.0.0` 以上)
-  * `UnityEngine.UI` / `Unity.TextMeshPro`
+  * `UnityEngine.UI` / `Unity.TextMeshPro` *(※UI・TMP モジュール / パッケージ参照)*
 
 > **Note:**
-> 本フレームワークは C# 9.0 の機能や `System.Runtime.CompilerServices.Unsafe` などを利用しているため、理論上は **Unity 2022.3 LTS 以降** で動作します。
+> 本フレームワークは C# 9.0 の機能や `System.Runtime.CompilerServices.Unsafe` などを利用しています。依存先の `com.omochaya.story`（`GameObject.InstantiateAsync` 使用）と合わせて、**Unity 2022.3 LTS (2022.3.20f1) 以降** で動作します。
 
 ---
 
@@ -118,10 +118,11 @@ async Story.Task ParallelAndSequenceTask()
 
     // ref start を使った誤差のない連続スケジュール
     // 呼び出しごとに start へ所要時間が自動加算されます
+    // ※同一プロパティを連続補間する場合は、開始時点の現在値を正しく反映するため .With() ではなく .Then()（または逐次 await）を使います
     double start = StoryTween.GetStart();
     var step1 = transform.TweenLocalScale().To(1.2f, 1.2f, 1.2f).Interval(0.15f, StoryTween.Ease.QuadDec, ref start);
     var step2 = transform.TweenLocalScale().To(1.0f, 1.0f, 1.0f).Interval(0.15f, StoryTween.Ease.QuadAcc, ref start);
-    await step1.With(step2).At(this);
+    await step1.Then(step2).At(this);
 }
 ```
 
@@ -201,7 +202,7 @@ await StoryTween.Create(0.5f, targetMaterial, static (mat, t) =>
 // from -> to を速度指定で補間する形式
 await StoryTween.Create(0f, 100f, 200f, scoreText, static (tmp, val) =>
 {
-    tmp.text = Mathf.RoundToInt(val).ToString();
+    tmp.SetText("{0}", Mathf.RoundToInt(val));
 }).At(this);
 ```
 
@@ -214,11 +215,11 @@ await StoryTween.Create(0f, 100f, 200f, scoreText, static (tmp, val) =>
 | シンボル | 説明 |
 | :--- | :--- |
 | `OMOCHAYA_DEBUG` | 実機ビルドでもデバッグログやアサートを有効化します。 |
-| `OMOCHAYA_NO_DEBUG` | エディタ上でもデバッグログやアサートをすべて無効化し、製品版と同等のパフォーマンスで動作させます。 |
-| `OMOCHAYA_FULL_TUNE` | リリースビルド時の `RuntimeAssert` や `LogException` を除去し、実行速度を最優先にします。 |
-| `OMOCHAYA_STORY_NO_TIME_CACHE` | `Story.Time` のフレーム時刻キャッシュが無効な場合、自動的に `UnityEngine.Time` へフォールバックします。 |
+| `OMOCHAYA_NO_DEBUG` | エディタ上でもデバッグ計測・`Assert`・各種ログを無効化し、通常の本番ビルドと同等の挙動で動作させます（`RuntimeAssert` と `LogException` は残ります）。 |
+| `OMOCHAYA_FULL_TUNE` | エディタや `OMOCHAYA_DEBUG` 定義時も含め、`Assert` / `RuntimeAssert` / 各種ログ・`LogException` をすべて除去し、実行速度を最優先にします。 |
+| `OMOCHAYA_STORY_NO_TIME_CACHE` | `Story.Time` のフレーム時刻キャッシュを無効化し、`UnityEngine.Time` を直接参照します。 |
 | `OMOCHAYA_TWEEN_EASE_COMPACT` | イージング実装を `EaseFast`（ジェネリック型別展開・最高速）から `EaseCompact`（`enum` 分岐・IL2CPP コードサイズ削減）へ切り替えます。 |
-| `OMOCHAYA_TWEEN_MOVER_FAST` | ベクトル／色マッパーの軸マスク分岐を `enum` スイッチから型特化 `GenericMapper` へ切り替え、最高速化します（コードサイズとトレードオフ）。 |
+| `OMOCHAYA_TWEEN_MOVER_FAST` | ベクトル／色／`Rect` マッパーの軸マスク分岐を `enum` スイッチから型特化 `GenericMapper` へ切り替え、最高速化します（コードサイズとトレードオフ）。 |
 
 ---
 

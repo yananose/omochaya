@@ -343,7 +343,7 @@ namespace Omochaya.HiddenPiece
 
 // === RuntimeAssert ===
 
-#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
+#if OMOCHAYA_FULL_TUNE
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
         [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}

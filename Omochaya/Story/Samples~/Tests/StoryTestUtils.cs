@@ -182,5 +182,14 @@ namespace OmochayaTests
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }
 #endif
 #endif
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
+        internal static void ExpectRuntimeAssert(string message, TestDelegate action) => ExpectAssert(message, action);
+#elif OMOCHAYA_FULL_TUNE
+        internal static void ExpectRuntimeAssert(string message, TestDelegate action) => action();
+#else
+        internal static void ExpectRuntimeAssert(string message, TestDelegate action) => Assert.Throws<Dev.AssertException>(action);
+#endif
+
     }
 }

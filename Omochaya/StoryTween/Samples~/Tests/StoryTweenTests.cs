@@ -36,7 +36,6 @@ namespace OmochayaTests
             }
 
             public Component Component => this.owner;
-            public Component Owner => this.owner;
             public Rect Current => this.box.Value;
             public void SetCurrent(Rect current) => this.box.Value = current;
         }
@@ -708,13 +707,19 @@ namespace OmochayaTests
             Assert.AreEqual(4f, remapped.Calc(0.5f), 0.0001f);
             Assert.AreEqual(6f, remapped.Calc(1f), 0.0001f);
 
-            // 3. 始点と終点が同じ場合の Fix() はエラーログを出しつつ NaN にならないこと
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
-            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(".*"));
+            // 3. 始点と終点が同じで途中が盛り上がるカーブの Fix() はエラーログを出しつつ有限値（NaN / Infinity 回避）を返すこと
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
+                System.Text.RegularExpressions.Regex.Escape(Messages.Exceptions.CannotNormalizeEase)));
 #endif
-            var degenerateFix = StoryTween.Ease.FromTo(5f, 5f).Fix();
+            var bellCurve = new AnimationCurve(
+                new Keyframe(0f, 0f),
+                new Keyframe(0.5f, 1f),
+                new Keyframe(1f, 0f));
+            var degenerateFix = bellCurve.ToEase().Fix();
             var val = degenerateFix.Calc(0.5f);
-            Assert.IsFalse(float.IsNaN(val), "始点==終点のFixでもNaNになってはいけない");
+            Assert.IsTrue(float.IsFinite(val), $"始点==終点のFixでも有限値であるべき（実測: {val}）");
+
         }
 
         [UnityTest]
@@ -738,5 +743,193 @@ namespace OmochayaTests
             Assert.AreEqual(40f, this.testTransform.localPosition.x, 0.001f, "差し替え後の最終目標値で完了するべき");
             Utils.LogGCAlloc();
         }
+
+        struct StatefulUpdater : StoryTween.IUpdater
+        {
+            public readonly FloatBox Box;
+            public int CallCount;
+
+            public StatefulUpdater(FloatBox box)
+            {
+                this.Box = box;
+                this.CallCount = 0;
+            }
+
+            public void Update(float now)
+            {
+                this.CallCount++;
+                this.Box.Value = this.CallCount;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_CreateおよびCreateUnscaledのSpeed_ref_start版が正しく補間しstartを加算すること()
+        {
+            // 1. Scaled
+            var box = new FloatBox { Value = 0f };
+            var start = StoryTween.GetStart();
+            var expectedEnd = start + 0.1;
+
+            var scaledTask = StoryTween.Create(1f, 3f, 20f, box, static (b, v) => b.Value = v, StoryTween.Ease.None, ref start);
+            Assert.AreEqual(expectedEnd, start, 0.001, "Create Speed(ref start) で所要時間0.1秒分が進むべき");
+
+            scaledTask.Start(this.owner);
+            while (scaledTask.IsValid) { yield return null; }
+            Assert.AreEqual(3f, box.Value, 0.001f);
+
+            // 2. Unscaled（TimeScale=0 下でも動作すること）
+            var originalTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+            try
+            {
+                var unscaledBox = new FloatBox { Value = 0f };
+                var uStart = StoryTween.GetUnscaledStart();
+                var uExpectedEnd = uStart + 0.1;
+
+                var unscaledTask = StoryTween.CreateUnscaled(10f, 30f, 200f, unscaledBox, static (b, v) => b.Value = v, StoryTween.Ease.None, ref uStart);
+                Assert.AreEqual(uExpectedEnd, uStart, 0.001, "CreateUnscaled Speed(ref start) で所要時間0.1秒分が進むべき");
+
+                unscaledTask.Start(this.owner);
+                var begin = Time.realtimeSinceStartup;
+                while (unscaledTask.IsValid && Time.realtimeSinceStartup - begin < 1.0f) { yield return null; }
+
+                Assert.IsFalse(unscaledTask.IsValid);
+                Assert.AreEqual(30f, unscaledBox.Value, 0.001f);
+            }
+            finally
+            {
+                Time.timeScale = originalTimeScale;
+            }
+
+            Utils.LogGCAlloc();
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_非readonlyなIUpdater構造体の内部状態がフレーム間で維持されること()
+        {
+            var box = new FloatBox { Value = 0f };
+            var updater = new StatefulUpdater(box);
+
+            var task = StoryTween.Create(0.08f, updater);
+            task.Start(this.owner);
+
+            while (task.IsValid) { yield return null; }
+
+            Assert.GreaterOrEqual(box.Value, 2f, $"ref渡しにより複数フレームにわたってCallCountが蓄積されるべき（実測: {box.Value}）");
+            Utils.LogGCAlloc();
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_極小speed指定でもInfinity化せず即座に完了すること()
+        {
+            var box = new FloatBox { Value = -1f };
+            var start = StoryTween.GetStart();
+
+            // 1. StoryTween.Create
+            var directTask = StoryTween.Create(0f, 10f, 1e-40f, box, static (b, v) => b.Value = v, StoryTween.Ease.None, ref start);
+            Assert.IsTrue(double.IsFinite(start), "ref start が Infinity になってはいけない");
+            Assert.IsFalse(directTask.Start(this.owner), "極小speedはオーバーフロー回避で即完了すべき");
+            Assert.IsFalse(directTask.IsValid);
+
+            // 2. Mover.Speed
+            this.testTransform.localPosition = Vector3.zero;
+            var moverTask = this.testTransform.TweenLocalPosition().To(Vector3.one * 10f).Speed(1e-40f);
+            Assert.IsFalse(moverTask.Start(this.testTransform), "Mover.Speed でも極小speedは即完了すべき");
+            Assert.IsFalse(moverTask.IsValid);
+
+            Utils.LogGCAlloc();
+            yield return null;
+        }
+
+        [Test]
+        public void Ease_Stitchで傾きが相反する組み合わせはエラーログを出し安全な値を返すこと()
+        {
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
+                System.Text.RegularExpressions.Regex.Escape(Messages.Exceptions.CannotStitchEase)));
+#endif
+            var invalidStitch = StoryTween.Ease.QuadAcc.Stitch(StoryTween.Ease.Reverse);
+            var val = invalidStitch.Calc(0.5f);
+            Assert.IsTrue(float.IsFinite(val));
+            Assert.IsTrue(val >= 0f && val <= 1f, $"weight暴発による範囲外値になってはいけない（実測: {val}）");
+        }
+
+        [UnityTest]
+        public IEnumerator Tween_遅延起動および未来ref_start待機時に誤警告が出ないこと()
+        {
+            var warnings = new System.Collections.Generic.List<string>();
+            void OnLog(string condition, string stackTrace, LogType type)
+            {
+                if (type == LogType.Warning) { warnings.Add(condition); }
+            }
+
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                this.testTransform.localPosition = Vector3.zero;
+
+                // 1. ref start なしの Then 連結（遅延起動）
+                var t1 = this.testTransform.TweenLocalPosition().To(x: 5f).Interval(0.05f);
+                var t2 = this.testTransform.TweenLocalPosition().To(x: 10f).Interval(0.05f);
+                var chain = t1.Then(t2);
+                chain.Start(this.owner);
+                while (chain.IsValid) { yield return null; }
+                Assert.AreEqual(10f, this.testTransform.localPosition.x, 0.001f);
+
+                // 2. 未来の ref start による待機
+                var futureStart = StoryTween.GetStart() + 0.1;
+                var futureTask = this.testTransform.TweenLocalPosition().To(x: 20f).Interval(0.05f, ref futureStart);
+                futureTask.Start(this.owner);
+                var begin = Time.time;
+                while (futureTask.IsValid && Time.time - begin < 1.0f) { yield return null; }
+                Assert.AreEqual(20f, this.testTransform.localPosition.x, 0.001f);
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+            }
+
+            Assert.AreEqual(0, warnings.Count, $"予期しない警告が発生しました:\n{string.Join("\n", warnings)}");
+            Utils.LogGCAlloc();
+        }
+
+        [Test]
+        public void Tween_StoryQuaternionSetおよびEase加工拡張がEaseFastと一致すること()
+        {
+            // 1. StoryQuaternion.Set
+            this.testTransform.localRotation = Quaternion.identity;
+            var targetRot = Quaternion.Euler(0f, 90f, 0f);
+            this.testTransform.TweenLocalRotation().Set(targetRot);
+            Assert.IsTrue(Mathf.Abs(Mathf.DeltaAngle(90f, this.testTransform.localEulerAngles.y)) < 0.1f);
+
+            // 2. Ease 加工拡張（OMOCHAYA_TWEEN_EASE_COMPACT の有無を問わず EaseFast と一致すること）
+            float[] samples = { 0f, 0.2f, 0.5f, 0.8f, 1f };
+            foreach (var t in samples)
+            {
+                Assert.AreEqual(StoryTween.EaseFast.SineAcc.Calc(t), StoryTween.Ease.None.SineAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SineDec.Calc(t), StoryTween.Ease.None.SineDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuadAcc.Calc(t), StoryTween.Ease.None.QuadAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuadDec.Calc(t), StoryTween.Ease.None.QuadDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CubicAcc.Calc(t), StoryTween.Ease.None.CubicAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CubicDec.Calc(t), StoryTween.Ease.None.CubicDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuartAcc.Calc(t), StoryTween.Ease.None.QuartAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.QuartDec.Calc(t), StoryTween.Ease.None.QuartDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SqrtAcc.Calc(t), StoryTween.Ease.None.SqrtAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.SqrtDec.Calc(t), StoryTween.Ease.None.SqrtDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ExpoAcc.Calc(t), StoryTween.Ease.None.ExpoAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ExpoDec.Calc(t), StoryTween.Ease.None.ExpoDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CircAcc.Calc(t), StoryTween.Ease.None.CircAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.CircDec.Calc(t), StoryTween.Ease.None.CircDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BackAcc.Calc(t), StoryTween.Ease.None.BackAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BackDec.Calc(t), StoryTween.Ease.None.BackDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ElasticAcc.Calc(t), StoryTween.Ease.None.ElasticAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.ElasticDec.Calc(t), StoryTween.Ease.None.ElasticDec().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BounceAcc.Calc(t), StoryTween.Ease.None.BounceAcc().Calc(t));
+                Assert.AreEqual(StoryTween.EaseFast.BounceDec.Calc(t), StoryTween.Ease.None.BounceDec().Calc(t));
+                Assert.AreEqual(StoryTween.Ease.PowAcc(3f).Calc(t), StoryTween.Ease.None.PowAcc(3f).Calc(t));
+                Assert.AreEqual(StoryTween.Ease.PowDec(3f).Calc(t), StoryTween.Ease.None.PowDec(3f).Calc(t));
+            }
+        }
+
     }
 }

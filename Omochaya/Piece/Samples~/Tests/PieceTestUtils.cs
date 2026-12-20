@@ -33,12 +33,12 @@ namespace OmochayaTests.PieceTests
             }
             public void Dispose()
             {
-                var delta = (int)(Utils.LastValue - this.lastValue);
+                var delta = Utils.LastValue - this.lastValue;
                 if (0 < delta) { Utils.GCAlloc += delta; }
             }
         }
 
-        internal static int GCAlloc { get; set; }
+        internal static long GCAlloc { get; set; }
         internal static long LastValue => GC.GetTotalMemory(false);
 
         internal static Checker Check() => new Checker(0);

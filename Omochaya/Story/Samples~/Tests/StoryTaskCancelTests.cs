@@ -996,6 +996,7 @@ namespace OmochayaTests
             }
         }
 
+#if (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG) || UNITY_EDITOR
         [UnityTest]
         public IEnumerator Task_CancelMode_デフォルトモードの切り替えが新規タスクに反映されること()
         {
@@ -1043,6 +1044,7 @@ namespace OmochayaTests
                 }
             }
         }
+#endif
 
         [UnityTest]
         public IEnumerator Task_CancelMode_DontThrow_例外を出さずにIsCanceledがtrueになり正常なフローで終了できること()
@@ -1307,6 +1309,62 @@ namespace OmochayaTests
             async Story.Task SurvivorTask()
             {
                 await Story.Yield;
+                await Story.Yield;
+                isSurvivorExecuted = true;
+            }
+        }
+
+#if UNITY_EDITOR
+        [Test]
+        public void Task_CancelMode_未開始状態でDefaultCancelModeにDontThrowを設定すると弾かれること()
+        {
+            StoryTestRunner.Dispose();
+            Piece.DomainReloadResetter.ResetAll();
+            try
+            {
+                Utils.ExpectAssert(Messages.Exceptions.CannotSetDontThrowAsDefault, () =>
+                {
+                    Story.DefaultCancelMode = Story.CancelMode.DontThrow;
+                });
+            }
+            finally
+            {
+                Piece.DomainReloadResetter.ResetAll();
+                StoryTestRunner.Require();
+            }
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator Task_未処理例外がUpdate前半で発生しても残りのタスクが処理され次フレームに再発しないこと()
+        {
+            Utils.ExpectException("UnhandledFirstException");
+
+            var isSurvivorExecuted = false;
+            var unhandledException = new System.Exception("UnhandledFirstException");
+
+            var survivorTask = SurvivorTask();
+            var throwTask = ThrowTask();
+
+            // BandInvoke は後着優先のため、throwTask が先に実行される
+            survivorTask.Start(this.owner);
+            throwTask.Start(this.owner);
+
+            yield return null;
+            Assert.IsTrue(isSurvivorExecuted, "前半の未処理例外の後も同じUpdate内の別タスクが実行されるべき");
+
+            // 次フレーム以降に同じ例外が再出力されないこと
+            yield return null;
+            yield return null;
+
+            async Story.Task ThrowTask()
+            {
+                await Story.Yield;
+                throw unhandledException;
+            }
+
+            async Story.Task SurvivorTask()
+            {
                 await Story.Yield;
                 isSurvivorExecuted = true;
             }

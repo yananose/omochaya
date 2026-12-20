@@ -33,7 +33,9 @@ namespace OmochayaTests
                 this.ownerObj = null;
                 this.owner = null;
             }
+#if (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG) || UNITY_EDITOR
             StoryManager.Shared.DefaultCancelModeForDebug = Story.CancelMode.Safe;
+#endif
 
             yield return null;
             Utils.GCAlloc = 0;
@@ -85,12 +87,12 @@ namespace OmochayaTests
             }
             public void Dispose()
             {
-                var delta = (int)(Utils.LastValue - this.lastValue);
+                var delta = Utils.LastValue - this.lastValue;
                 if (0 < delta) { Utils.GCAlloc += delta; }
             }
         }
 
-        internal static int GCAlloc { get; set; }
+        internal static long GCAlloc { get; set; }
         internal static long LastValue => GC.GetTotalMemory(false);
 
         internal static Checker Check() => new Checker(0);

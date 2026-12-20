@@ -179,7 +179,8 @@ namespace OmochayaTests
             Utils.ExpectAssert(Messages.Exceptions.OwnerNotSet, () => {
                 task.Start();
             });
-            // Utils.ExpectAssert(Messages.Exceptions.OwnerCannotBeNull);
+            yield return null;
+            task.Stop();
 
             yield return null;
             Utils.LogGCAlloc();
@@ -683,13 +684,19 @@ namespace OmochayaTests
             var fixedDeltaTime = Time.fixedDeltaTime;
             Time.fixedDeltaTime = 0.1f;
 
-            var task = RootStory();
-            task.Start(this.owner);
-            this.owner.StartCoroutine(RootCoroutine());
+            try
+            {
+                var task = RootStory();
+                task.Start(this.owner);
+                this.owner.StartCoroutine(RootCoroutine());
 
-            while (task.IsValid) { yield return null; }
+                while (task.IsValid) { yield return null; }
+            }
+            finally
+            {
+                Time.fixedDeltaTime = fixedDeltaTime;
+            }
 
-            Time.fixedDeltaTime = fixedDeltaTime;
             Utils.LogGCAlloc();
 
             async Story.Task RootStory()
@@ -886,6 +893,7 @@ namespace OmochayaTests
                 tasks.Add(t);
             }
 
+#if (OMOCHAYA_DEBUG && !OMOCHAYA_NO_DEBUG) || UNITY_EDITOR
             var monitors = Omochaya.HiddenPiece.IPieceMonitorForDebug.Monitors;
             if (0 < monitors.Count)
             {
@@ -893,6 +901,7 @@ namespace OmochayaTests
                 Assert.IsNotNull(monitor, "対象のプールモニターが見つかること");
                 Assert.IsTrue(monitor.WorstCount >= 50, $"WorstCountは瞬間的なスパイク数(50)を記録しているべき 実測: {monitor.WorstCount}");
             }
+#endif
 
             foreach (var t in tasks) { t.Stop(); }
             Utils.LogGCAlloc();
@@ -1003,5 +1012,112 @@ namespace OmochayaTests
             }
         }
 #endif
+
+#if UNITY_EDITOR
+        [Test]
+        public void Task_BandUpdateの未初期化ガードと範囲境界アサートが機能すること()
+        {
+            StoryTestRunner.Dispose();
+            Piece.DomainReloadResetter.ResetAll();
+            try
+            {
+                // 未初期化状態で呼んでも NullReferenceException が出ないこと
+                Assert.DoesNotThrow(() =>
+                {
+                    Story.LateUpdate();
+                    Story.FixedUpdate();
+                });
+
+                var band0Msg = System.Text.RegularExpressions.Regex.Escape(
+                    string.Format(Messages.Exceptions.NotSupportedBandUpdate, 0));
+                Utils.ExpectAssert(band0Msg, () => Story.BandUpdate(0));
+
+#if !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
+                // 3バンドで初期化後、範囲外 bandNo = 3 を弾くこと
+                // ※ StoryManager.BandUpdate のメッセージ定数を InvalidBandCount 以外にした場合は合わせてください
+                Story.Warmup(64);
+                var outOfRangeMsg = System.Text.RegularExpressions.Regex.Escape(
+                    string.Format(Messages.Exceptions.InvalidBandCount, 3));
+                Utils.ExpectAssert(outOfRangeMsg, () => Story.BandUpdate(3));
+#endif
+            }
+            finally
+            {
+                Piece.DomainReloadResetter.ResetAll();
+                StoryTestRunner.Require();
+            }
+        }
+#endif
+
+#if UNITY_EDITOR && !OMOCHAYA_NO_DEBUG
+        [Test]
+        public void Task_StoryDevToStringが無効および再利用済みタスクで例外を起こさず6カラムを維持すること()
+        {
+            // 1. 未初期化状態の default(Story.Task).ToString()
+            StoryTestRunner.Dispose();
+            Piece.DomainReloadResetter.ResetAll();
+            try
+            {
+                string emptyStr = null;
+                Assert.DoesNotThrow(() => emptyStr = default(Story.Task).ToString());
+                Assert.AreEqual(6, emptyStr.Split('|').Length, $"6カラム形式を維持すべき: {emptyStr}");
+                StringAssert.Contains("INVALID Task", emptyStr);
+            }
+            finally
+            {
+                Piece.DomainReloadResetter.ResetAll();
+                StoryTestRunner.Require();
+            }
+
+            // 2. 解放後に別タスクへ再利用された旧ハンドルの ToString()
+            var oldTask = OldTargetTask();
+            oldTask.Stop();
+            var newTask = NewTargetTask();
+            try
+            {
+                Assert.AreEqual(oldTask.Id.Index, newTask.Id.Index, "同一スロットが再利用されている前提");
+
+                var oldStr = oldTask.ToString();
+                Assert.AreEqual(6, oldStr.Split('|').Length, $"6カラム形式を維持すべき: {oldStr}");
+                StringAssert.Contains("INVALID Task", oldStr);
+                Assert.IsFalse(oldStr.Contains("NewTargetTask"), $"再利用先の新タスク名を出してはいけない: {oldStr}");
+            }
+            finally
+            {
+                newTask.Stop();
+            }
+
+            async Story.Task OldTargetTask() { await Story.Yield; }
+            async Story.Task NewTargetTask() { await Story.Yield; }
+        }
+#endif
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+        [Test]
+        public void Task_WarmupMode外でのWarmupが既確保プールを指定サイズまで拡張すること()
+        {
+            var t1 = ResizeTargetTask();
+            t1.Stop(); // 初期拡張(16)を済ませる
+
+            var t2 = ResizeTargetTask();
+            try
+            {
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("割り当て済みのプールをリサイズ"));
+                t2.Warmup(64);
+
+                var monitor = Omochaya.HiddenPiece.IPieceMonitorForDebug.Monitors.Find(
+                    m => m != null && m.PieceName.Contains("ResizeTargetTask"));
+                Assert.IsNotNull(monitor);
+                Assert.GreaterOrEqual(monitor.CapacityCount, 64);
+            }
+            finally
+            {
+                t2.Stop();
+            }
+
+            async Story.Task ResizeTargetTask() { await Story.Yield; }
+        }
+#endif
+
     }
 }

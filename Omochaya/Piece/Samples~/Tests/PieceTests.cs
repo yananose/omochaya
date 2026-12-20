@@ -121,6 +121,9 @@ namespace OmochayaTests.PieceTests
             warmRef.Get() = new RefStructData { Text = "init", Number = 1 };
             warmRef.Free();
 
+            string capturedText;
+            int capturedNumber;
+
             Utils.GCAlloc = 0;
             using (Utils.Check())
             {
@@ -128,11 +131,14 @@ namespace OmochayaTests.PieceTests
                 {
                     h.Get().Text = "hello";
                     h.Get().Number = 7;
-                    Assert.AreEqual("hello", h.Get().Text);
-                    Assert.AreEqual(7, h.Get().Number);
+                    capturedText = h.Get().Text;
+                    capturedNumber = h.Get().Number;
                 }
             }
             Utils.LogGCAlloc();
+
+            Assert.AreEqual("hello", capturedText);
+            Assert.AreEqual(7, capturedNumber);
 
             // 2. クラスインスタンス + Cleaner<T>
             Piece.Cleaner<CleanableBox>.Register(static b => b.Value = -1);
@@ -143,16 +149,19 @@ namespace OmochayaTests.PieceTests
             warmObj.Return();
             Assert.AreEqual(-1, rawInstance.Value, "Free時にCleanerの登録処理が実行されるべき");
 
+            CleanableBox rentedObj;
             Utils.GCAlloc = 0;
             using (Utils.Check())
             {
                 using (var h = Piece.Handle<CleanableBox>.Rent())
                 {
-                    Assert.AreSame(rawInstance, h.Get());
-                    h.Get().Value = 888;
+                    rentedObj = h.Get();
+                    rentedObj.Value = 888;
                 }
             }
             Utils.LogGCAlloc();
+
+            Assert.AreSame(rawInstance, rentedObj);
             Assert.AreEqual(-1, rawInstance.Value);
         }
 
@@ -188,50 +197,71 @@ namespace OmochayaTests.PieceTests
         [Test]
         public void Handle_IHandleable実装クラスの型付きおよび型消去Handleで世代管理とResetが機能すること()
         {
-            // 初回確保（JIT・静的初期化を先に済ませる）
             using (var warmup = Piece.Handle<HandleableNode>.Rent()) { } // ここで ResetCount = 1
+
+            bool h1Empty, h1ValidBefore, h1ValidAfterDispose, h1ValidAfterReuse;
+            bool h2ValidBefore, h2ValidAfterReturn;
+            HandleableNode node, reusedNode;
+            int valueAfterH1, resetAfterH1, valueAfterH2, resetAfterH2;
 
             Utils.GCAlloc = 0;
             using (Utils.Check())
             {
                 // 1. 型付き Handle<HandleableNode>（Stock<T> 直接経路）
                 var h1 = Piece.Handle<HandleableNode>.Rent();
-                Assert.IsFalse(h1.IsEmpty);
-                Assert.IsTrue(h1.IsValid);
+                h1Empty = h1.IsEmpty;
+                h1ValidBefore = h1.IsValid;
 
-                var node = h1.Get();
+                node = h1.Get();
                 node.Value = 123;
                 h1.Dispose();
 
-                Assert.IsFalse(h1.IsValid, "Dispose後は世代が進み旧Handleは無効になるべき");
-                Assert.AreEqual(0, node.Value, "IResettable.Resetにより返却時に値がクリアされるべき");
-                Assert.AreEqual(2, node.ResetCount);
+                h1ValidAfterDispose = h1.IsValid;
+                valueAfterH1 = node.Value;
+                resetAfterH1 = node.ResetCount;
 
                 // 2. 型消去 Piece.Handle での再貸出・世代更新検証
                 var h2 = Piece.Handle.Rent<HandleableNode>();
-                Assert.IsTrue(h2.IsValid);
-                Assert.IsFalse(h1.IsValid, "同一インスタンスが再貸出されても旧Handleは有効化してはいけない");
-                Assert.AreSame(node, h2.Get<HandleableNode>());
-                h2.Get<HandleableNode>().Value = 456;
+                h2ValidBefore = h2.IsValid;
+                h1ValidAfterReuse = h1.IsValid;
+                reusedNode = h2.Get<HandleableNode>();
+                reusedNode.Value = 456;
                 h2.Return();
 
-                Assert.IsFalse(h2.IsValid);
-                Assert.AreEqual(0, node.Value);
-                Assert.AreEqual(3, node.ResetCount);
+                h2ValidAfterReturn = h2.IsValid;
+                valueAfterH2 = node.Value;
+                resetAfterH2 = node.ResetCount;
             }
             Utils.LogGCAlloc();
+
+            Assert.IsFalse(h1Empty);
+            Assert.IsTrue(h1ValidBefore);
+            Assert.IsFalse(h1ValidAfterDispose, "Dispose後は世代が進み旧Handleは無効になるべき");
+            Assert.AreEqual(0, valueAfterH1, "IResettable.Resetにより返却時に値がクリアされるべき");
+            Assert.AreEqual(2, resetAfterH1);
+
+            Assert.IsTrue(h2ValidBefore);
+            Assert.IsFalse(h1ValidAfterReuse, "同一インスタンスが再貸出されても旧Handleは有効化してはいけない");
+            Assert.AreSame(node, reusedNode);
+            Assert.IsFalse(h2ValidAfterReturn);
+            Assert.AreEqual(0, valueAfterH2);
+            Assert.AreEqual(3, resetAfterH2);
         }
 
         [Test]
         public void UnsafePool_および各種UnsafeHandleがアロケーションなしで再利用できること()
         {
-            // 初回確保（JIT・プール拡張を先に済ませる）
             var warmupIndex = Piece.UnsafePool<int>.Shared.Alloc();
             Piece.UnsafePool<int>.Shared.UnsafeFree(warmupIndex);
             using (Piece.UnsafeHandle<UnsafeHandleableNode>.Rent()) { }
             using (Piece.UnsafeHandle.Rent<UnsafeHandleableNode>()) { }
             using (Piece.Ref.UnsafeHandle<Vector3>.Alloc()) { }
             using (Piece.Ref.UnsafeHandle.Alloc<Vector3>()) { }
+
+            int poolBeforeFree, poolAfterFree;
+            bool uhEmpty, rawUhEmpty, rUhEmpty, rawRUhEmpty;
+            int rawUhValue;
+            Vector3 rUhValue, rawRUhValue;
 
             Utils.GCAlloc = 0;
             using (Utils.Check())
@@ -240,36 +270,46 @@ namespace OmochayaTests.PieceTests
                 var pool = Piece.UnsafePool<int>.Shared;
                 var idx = pool.Alloc();
                 pool.UnsafeGet(idx) = 777;
-                Assert.AreEqual(777, pool.UnsafeGet(idx));
+                poolBeforeFree = pool.UnsafeGet(idx);
                 pool.UnsafeFree(idx);
-                Assert.AreEqual(0, pool.UnsafeGet(idx), "UnsafeFree後はdefaultクリアされるべき");
+                poolAfterFree = pool.UnsafeGet(idx);
 
                 // 2. クラス用 UnsafeHandle<T> / 型消去 UnsafeHandle
                 using (var uh = Piece.UnsafeHandle<UnsafeHandleableNode>.Rent())
                 {
-                    Assert.IsFalse(uh.IsEmpty);
+                    uhEmpty = uh.IsEmpty;
                     uh.Get().Value = 99;
                 }
                 using (var rawUh = Piece.UnsafeHandle.Rent<UnsafeHandleableNode>())
                 {
-                    Assert.IsFalse(rawUh.IsEmpty);
-                    Assert.AreEqual(0, rawUh.Get<UnsafeHandleableNode>().Value, "返却時のResetにより0に戻っているべき");
+                    rawUhEmpty = rawUh.IsEmpty;
+                    rawUhValue = rawUh.Get<UnsafeHandleableNode>().Value;
                 }
 
                 // 3. 値型用 Ref.UnsafeHandle<T> / 型消去 Ref.UnsafeHandle
                 using (var rUh = Piece.Ref.UnsafeHandle<Vector3>.Alloc())
                 {
-                    Assert.IsFalse(rUh.IsEmpty);
+                    rUhEmpty = rUh.IsEmpty;
                     rUh.Get() = new Vector3(1f, 2f, 3f);
-                    Assert.AreEqual(new Vector3(1f, 2f, 3f), rUh.Get());
+                    rUhValue = rUh.Get();
                 }
                 using (var rawRUh = Piece.Ref.UnsafeHandle.Alloc<Vector3>())
                 {
-                    Assert.IsFalse(rawRUh.IsEmpty);
-                    Assert.AreEqual(Vector3.zero, rawRUh.Get<Vector3>(), "再利用時はdefaultクリアされているべき");
+                    rawRUhEmpty = rawRUh.IsEmpty;
+                    rawRUhValue = rawRUh.Get<Vector3>();
                 }
             }
             Utils.LogGCAlloc();
+
+            Assert.AreEqual(777, poolBeforeFree);
+            Assert.AreEqual(0, poolAfterFree, "UnsafeFree後はdefaultクリアされるべき");
+            Assert.IsFalse(uhEmpty);
+            Assert.IsFalse(rawUhEmpty);
+            Assert.AreEqual(0, rawUhValue, "返却時のResetにより0に戻っているべき");
+            Assert.IsFalse(rUhEmpty);
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), rUhValue);
+            Assert.IsFalse(rawRUhEmpty);
+            Assert.AreEqual(Vector3.zero, rawRUhValue, "再利用時はdefaultクリアされているべき");
         }
 
         [Test]
@@ -325,7 +365,7 @@ namespace OmochayaTests.PieceTests
                 Assert.AreEqual(555, pool.Get(rebornId));
                 id = rebornId;
 
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 // 未解放要素がある状態で Dump(forLeak: true) を呼ぶと警告ログが出力されること
                 LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(".*Leaked !!!.*"));
                 Piece.Dump(forLeak: true);
@@ -521,10 +561,15 @@ namespace OmochayaTests.PieceTests
         [Test]
         public void RefHandle_純粋値型および参照を含む構造体の型消去Handleで世代管理と再利用が機能すること()
         {
-            // ウォームアップ
             using (Piece.Ref.Handle<int>.Alloc()) { }
             using (Piece.Ref.Handle.Alloc<int>()) { }
             using (Piece.Ref.Handle.Alloc<RefStructData>()) { }
+
+            bool h1ValidAfterFree, h1ValidAfterReuse;
+            bool eh1ValidAfterFree, eh1ValidAfterReuse;
+            bool erh1ValidAfterFree, erh1ValidAfterReuse;
+            int h2Val, eh2Val;
+            RefStructData erh2Val;
 
             Utils.GCAlloc = 0;
             using (Utils.Check())
@@ -533,38 +578,87 @@ namespace OmochayaTests.PieceTests
                 var h1 = Piece.Ref.Handle<int>.Alloc();
                 h1.Get() = 123;
                 h1.Free();
-                Assert.IsFalse(h1.IsValid);
+                h1ValidAfterFree = h1.IsValid;
 
                 var h2 = Piece.Ref.Handle<int>.Alloc();
-                Assert.IsFalse(h1.IsValid);
-                Assert.AreEqual(0, h2.Get(), "Free後はdefaultクリアされているべき");
+                h1ValidAfterReuse = h1.IsValid;
+                h2Val = h2.Get();
                 h2.Free();
 
                 // 2. 純粋値型の型消去 Ref.Handle
                 var eh1 = Piece.Ref.Handle.Alloc<int>();
                 eh1.Get<int>() = 456;
                 eh1.Free();
-                Assert.IsFalse(eh1.IsValid);
+                eh1ValidAfterFree = eh1.IsValid;
 
                 var eh2 = Piece.Ref.Handle.Alloc<int>();
-                Assert.IsFalse(eh1.IsValid);
-                Assert.AreEqual(0, eh2.Get<int>());
+                eh1ValidAfterReuse = eh1.IsValid;
+                eh2Val = eh2.Get<int>();
                 eh2.Free();
 
                 // 3. 参照を含む構造体の型消去 Ref.Handle
                 var erh1 = Piece.Ref.Handle.Alloc<RefStructData>();
                 erh1.Get<RefStructData>() = new RefStructData { Text = "erased", Number = 9 };
                 erh1.Free();
-                Assert.IsFalse(erh1.IsValid);
+                erh1ValidAfterFree = erh1.IsValid;
 
                 var erh2 = Piece.Ref.Handle.Alloc<RefStructData>();
-                Assert.IsFalse(erh1.IsValid);
-                Assert.IsNull(erh2.Get<RefStructData>().Text);
-                Assert.AreEqual(0, erh2.Get<RefStructData>().Number);
+                erh1ValidAfterReuse = erh1.IsValid;
+                erh2Val = erh2.Get<RefStructData>();
                 erh2.Free();
             }
             Utils.LogGCAlloc();
+
+            Assert.IsFalse(h1ValidAfterFree);
+            Assert.IsFalse(h1ValidAfterReuse);
+            Assert.AreEqual(0, h2Val, "Free後はdefaultクリアされているべき");
+
+            Assert.IsFalse(eh1ValidAfterFree);
+            Assert.IsFalse(eh1ValidAfterReuse);
+            Assert.AreEqual(0, eh2Val);
+
+            Assert.IsFalse(erh1ValidAfterFree);
+            Assert.IsFalse(erh1ValidAfterReuse);
+            Assert.IsNull(erh2Val.Text);
+            Assert.AreEqual(0, erh2Val.Number);
         }
 
+        sealed class NotStockableBox { }
+
+        sealed class DoubleReturnNode : Piece.IStockable<DoubleReturnNode>
+        {
+            public DoubleReturnNode Next { get; set; }
+        }
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
+        [Test]
+        public void Stock_二重返却およびIStockable未実装型でアサートが発生すること()
+        {
+            var notStockableMsg = System.Text.RegularExpressions.Regex.Escape(
+                string.Format(Messages.Exceptions.NotStockable, typeof(NotStockableBox)));
+
+            Utils.ExpectAssert(notStockableMsg, () =>
+            {
+                Piece.Stock<NotStockableBox>.Rent();
+            });
+
+            var node = Piece.Stock<DoubleReturnNode>.Rent();
+            Piece.Stock<DoubleReturnNode>.Return(node);
+
+            Utils.ExpectAssert(Messages.Exceptions.DoubleReturn, () =>
+            {
+                Piece.Stock<DoubleReturnNode>.Return(node);
+            });
+        }
+#endif
+
+        [Test]
+        public void FormatMemorySize_int上限を超えるlong値でも負数にならずGB表示になること()
+        {
+            long overIntMax = (long)int.MaxValue + 1L; // 2 GB
+            var text = Dev.FormatMemorySize(overIntMax).ToString();
+            Assert.IsFalse(text.StartsWith("-"), $"負数にオーバーフローしてはいけない: {text}");
+            Assert.AreEqual("2.00 GB", text);
+        }
     }
 }

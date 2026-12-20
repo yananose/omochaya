@@ -72,6 +72,7 @@ namespace OmochayaTests
             Story.CompStock.Clear<OrphanedStockItem>();
             Story.CompStock.Clear<LifecycleStockItem>();
             Story.CompStock.Clear<CancelStockItem>();
+            Story.CompStock.Clear<OnEnableTaskStockItem>();
 
             foreach (var prefab in this.tempPrefabs)
             {
@@ -144,14 +145,14 @@ namespace OmochayaTests
             // ストックに残っている2体も消化して補充を走らせた後、定常状態での貸出・返却が 0 B であること
             Assert.IsTrue(Story.CompStock.TryRent<BasicStockItem>(out var second, this.activeParentObj.transform));
             Assert.IsTrue(Story.CompStock.TryRent<BasicStockItem>(out var third, this.activeParentObj.transform));
-            Story.CompStock.Return(second);
+            // LIFO順のため third → second の順で返却すると、再貸出時に first と同一インスタンスが返る
             Story.CompStock.Return(third);
+            Story.CompStock.Return(second);
 
             // 再貸出後も旧世代の Existence は復活しないこと
             var reused = Story.CompStock.Rent<BasicStockItem>(this.activeParentObj.transform);
+            Assert.AreSame(first, reused, "同一インスタンスが再貸出されていること");
             Assert.IsFalse(existence.IsAlive, "再貸出された同一インスタンスに対しても旧Existenceは無効のままであるべき");
-            var newExistence = new Story.Existence(reused);
-            Assert.IsTrue(newExistence.IsAlive);
 
             Utils.GCAlloc = 0;
             using (Utils.Check())
@@ -297,6 +298,53 @@ namespace OmochayaTests
             yield return null;
 
             Assert.IsFalse(Story.CompStock.TryRent<CancelStockItem>(out _), "キャンセル・Clear後はストックが空のままであるべき");
+        }
+
+        sealed class OnEnableTaskStockItem : StockItemBase, Story.ICompStockable<OnEnableTaskStockItem>
+        {
+            public OnEnableTaskStockItem Next { get; set; }
+            public bool StartedInOnEnabled;
+            public bool CompletedInOnEnabled;
+
+            protected override void OnEnabled()
+            {
+                this.CompletedInOnEnabled = false;
+                this.StartedInOnEnabled = SelfTask().Start(this);
+            }
+
+            async Story.Task SelfTask()
+            {
+                await Story.Yield;
+                this.CompletedInOnEnabled = true;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompStock_Rent時のOnEnabledから起動したタスクが即キャンセルされず完走すること()
+        {
+            var prefab = CreateInactivePrefab<OnEnableTaskStockItem>("OnEnableTaskPrefab");
+            Story.CompStock.Init<OnEnableTaskStockItem>(this.owner, prefab, stock: 2);
+
+            OnEnableTaskStockItem item = null;
+            var waitStart = Time.realtimeSinceStartup;
+            while (!Story.CompStock.TryRent(out item, this.activeParentObj.transform))
+            {
+                yield return null;
+                if (Time.realtimeSinceStartup - waitStart > 2.0f) { Assert.Fail("InstantiateAsync による補充がタイムアウトしました"); }
+            }
+
+            Assert.IsTrue(item.StartedInOnEnabled, "Rent直後のOnEnabled内でStartしたタスクが即キャンセルされてはいけない");
+            yield return null;
+            Assert.IsTrue(item.CompletedInOnEnabled, "OnEnabled内で起動したタスクが完走しているべき");
+
+            // 返却→再貸出時にも同様に完走すること
+            Story.CompStock.Return(item);
+            Assert.IsTrue(Story.CompStock.TryRent(out OnEnableTaskStockItem reused, this.activeParentObj.transform));
+            Assert.IsTrue(reused.StartedInOnEnabled);
+            yield return null;
+            Assert.IsTrue(reused.CompletedInOnEnabled);
+
+            Story.CompStock.Return(reused);
         }
     }
 }

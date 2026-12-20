@@ -796,5 +796,24 @@ namespace OmochayaTests
                 raw.Free();
             }
         }
+
+        [UnityTest]
+        public IEnumerator Task_3引数以上のWithにdefaultタスクが混ざってもエラーなく有効タスクが完走すること()
+        {
+            var doneCount = 0;
+            Story.Task empty = default;
+            var task = empty.With(DoneTask(), empty, DoneTask());
+            task.Start(this.owner);
+
+            while (task.IsValid) { yield return null; }
+            Assert.AreEqual(2, doneCount);
+
+            async Story.Task DoneTask()
+            {
+                await Story.Yield;
+                doneCount++;
+            }
+        }
+
     }
 }

@@ -270,9 +270,9 @@ namespace Omochaya
         public static Task With(this Task a, Task b, Task c)
         {
             var ret = With2(a, b, c);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
             return ret;
         }
         static async Task With2(this Task a, Task b, Task c)
@@ -288,10 +288,10 @@ namespace Omochaya
         public static Task With(this Task a, Task b, Task c, Task d)
         {
             var ret = With2(a, b, c, d);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
             return ret;
         }
         static async Task With2(this Task a, Task b, Task c, Task d)
@@ -308,11 +308,11 @@ namespace Omochaya
         public static Task With(this Task a, Task b, Task c, Task d, Task e)
         {
             var ret = With2(a, b, c, d, e);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
-            e.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
+            if (e.IsValid) { e.By(ret); }
             return ret;
         }
         static async Task With2(this Task a, Task b, Task c, Task d, Task e)
@@ -330,12 +330,12 @@ namespace Omochaya
         public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f)
         {
             var ret = With2(a, b, c, d, e, f);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
-            e.By(ret);
-            f.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
+            if (e.IsValid) { e.By(ret); }
+            if (f.IsValid) { f.By(ret); }
             return ret;
         }
         static async Task With2(this Task a, Task b, Task c, Task d, Task e, Task f)
@@ -354,13 +354,13 @@ namespace Omochaya
         public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g)
         {
             var ret = With2(a, b, c, d, e, f, g);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
-            e.By(ret);
-            f.By(ret);
-            g.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
+            if (e.IsValid) { e.By(ret); }
+            if (f.IsValid) { f.By(ret); }
+            if (g.IsValid) { g.By(ret); }
             return ret;
         }
         static async Task With2(this Task a, Task b, Task c, Task d, Task e, Task f, Task g)
@@ -380,14 +380,14 @@ namespace Omochaya
         public static Task With(this Task a, Task b, Task c, Task d, Task e, Task f, Task g, Task h)
         {
             var ret = With2(a, b, c, d, e, f, g, h);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
-            e.By(ret);
-            f.By(ret);
-            g.By(ret);
-            h.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
+            if (e.IsValid) { e.By(ret); }
+            if (f.IsValid) { f.By(ret); }
+            if (g.IsValid) { g.By(ret); }
+            if (h.IsValid) { h.By(ret); }
             return ret;
         }
         static async Task With2(this Task a, Task b, Task c, Task d, Task e, Task f, Task g, Task h)
@@ -413,8 +413,8 @@ namespace Omochaya
         public static Task Until(this Task a, Task b)
         {
             var ret = Until2(a, b);
-            a.By(ret);
-            b.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
             return ret;
         }
         static async Task Until2(this Task a, Task b)
@@ -435,9 +435,9 @@ namespace Omochaya
         public static Task Until(this Task a, Task b, Task c)
         {
             var ret = Until2(a, b, c);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
             return ret;
         }
         static async Task Until2(this Task a, Task b, Task c)
@@ -462,10 +462,10 @@ namespace Omochaya
         public static Task Until(this Task a, Task b, Task c, Task d)
         {
             var ret = Until2(a, b, c, d);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
             return ret;
         }
         static async Task Until2(this Task a, Task b, Task c, Task d)
@@ -501,8 +501,8 @@ namespace Omochaya
         public static Task<R> Until<R>(this Task<R> a, Task<R> b)
         {
             var ret = Until2(a, b);
-            a.By(ret);
-            b.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
             return ret;
         }
         static async Task<R> Until2<R>(this Task<R> a, Task<R> b)
@@ -525,9 +525,9 @@ namespace Omochaya
         public static Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c)
         {
             var ret = Until2(a, b, c);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
             return ret;
         }
         static async Task<R> Until2<R>(this Task<R> a, Task<R> b, Task<R> c)
@@ -551,10 +551,10 @@ namespace Omochaya
         public static Task<R> Until<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)
         {
             var ret = Until2(a, b, c, d);
-            a.By(ret);
-            b.By(ret);
-            c.By(ret);
-            d.By(ret);
+            if (a.IsValid) { a.By(ret); }
+            if (b.IsValid) { b.By(ret); }
+            if (c.IsValid) { c.By(ret); }
+            if (d.IsValid) { d.By(ret); }
             return ret;
         }
         static async Task<R> Until2<R>(this Task<R> a, Task<R> b, Task<R> c, Task<R> d)

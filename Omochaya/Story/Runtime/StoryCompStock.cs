@@ -50,7 +50,7 @@ namespace Omochaya
             public static void Prepare(Transform root)
             {
                 CompStock.Root = root;
-                Dev.Assert(!root.gameObject.activeSelf);
+                Dev.Assert(root != null && !root.gameObject.activeSelf);
             }
 
             /// <summary>Initializes the stock for component type <typeparamref name="T"/> with a target prefab and starts background replenishment.</summary>
@@ -114,7 +114,7 @@ namespace Omochaya
                 void Destroy(T item) => GameObject.Destroy(item.GameObject);
                 protected override T Create()
                 {
-                    Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockInstantiateAsyncDelayed, this.prefab.name, typeof(T)));
+                    Dev.LogWarning(HiddenStory.Messages.Warnings.CompStockInstantiateAsyncDelayed, this.prefab.name, typeof(T));
                     var gameObject = GameObject.Instantiate(this.prefab, CompStock.Root);
                     var item = PrepareItem(gameObject);
                     return item;
@@ -123,7 +123,7 @@ namespace Omochaya
                 {
                     if (!gameObject.TryGetComponent<T>(out var comp))
                     {
-                        Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockComponentAdded, this.prefab.name, typeof(T)));
+                        Dev.LogWarning(HiddenStory.Messages.Warnings.CompStockComponentAdded, this.prefab.name, typeof(T));
                         comp = gameObject.AddComponent<T>();
                     }
                     comp.GameObject = gameObject;
@@ -174,12 +174,12 @@ namespace Omochaya
                             {
                                 if (!handler.isDone)
                                 {
-                                    Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockCanceledDuringInstantiate, typeof(T)));
+                                    Dev.LogWarning(HiddenStory.Messages.Warnings.CompStockCanceledDuringInstantiate, typeof(T));
                                     handler.Cancel();
                                 }
                                 else if (handler.Result != null && 0 < handler.Result.Length)
                                 {
-                                    Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockDestroyedOnCompletion, typeof(T)));
+                                    Dev.LogWarning(HiddenStory.Messages.Warnings.CompStockDestroyedOnCompletion, typeof(T));
                                     var result = handler.Result;
                                     for (var i=0; i<result.Length; ++i) { GameObject.Destroy(result[i]); }
                                 }
@@ -224,7 +224,7 @@ namespace Omochaya
                         if (!TryPop(out item)) { return false; }
                         Need++;
                         if (IsValid(item)) { break; }
-                        Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.CompStockInvalidStockItem, typeof(Impl<T>), item));
+                        Dev.LogWarning(HiddenStory.Messages.Warnings.CompStockInvalidStockItem, typeof(Impl<T>), item);
                     }
 
                     OnRentCore(item, parent);
@@ -243,9 +243,9 @@ namespace Omochaya
                 {
                     base.OnRentCore(item);
                     if (item.Age == 0) { item.Age = 1; }
+                    item.IsDestroyed = false; // ↓ で OnEnable するのでこの位置なら OnEnable 内でも task.Start(item) できる
                     if (parent != item.Transform.parent) { item.Transform.SetParent(parent, false); }
                     item.GameObject.SetActive(true); // ここで OnEnable を発火させたいならパフォーマンスを犠牲にしてでも他2箇所で SetActive(false) しておくこと。
-                    item.IsDestroyed = false;
                 }
                 internal new void ReturnInternal(T item)
                 {

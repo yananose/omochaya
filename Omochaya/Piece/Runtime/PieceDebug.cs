@@ -5,13 +5,13 @@
 // </copyright>
 // <summary>
 //   Defines internal diagnostic tools, validation utilities, and custom assertion systems
-//   to monitor and debug the execution runtime of the Omochaya Story framework.
+//   to monitor and debug the execution runtime of the Omochaya framework.
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
 // #define OMOCHAYA_NO_DEBUG
-// ↑ここのコメントアウトを外すと簡易的にエディタ上でも Story をある程度製品版のロジックで動作させることができます
-// が、Story を完全に製品版ロジックで動作させるには Scripting Define Symbols に OMOCHAYA_NO_DEBUG を追加してください
+// ↑ここのコメントアウトを外すと簡易的にエディタ上でも Omochaya をある程度製品版のロジックで動作させることができます
+// が、Omochaya を完全に製品版ロジックで動作させるには Scripting Define Symbols に OMOCHAYA_NO_DEBUG を追加してください
 
 // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
 // これ以降は間接的に使用されます。利用者が直接使用することは想定していません
@@ -53,9 +53,7 @@ namespace Omochaya.HiddenPiece
 // --------------------------------------------------------------------------------------------------------------------
 // 開発向け機能
 
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
-
-    internal class Dev : UnityEngine.Debug
+    internal class Dev
     {
         internal class AssertException : Exception
         {
@@ -63,43 +61,30 @@ namespace Omochaya.HiddenPiece
             internal AssertException(string message) : base(message) {}
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static new void Assert(bool condition, string message)
+        internal readonly struct FormatMemorySizeValue
         {
-            if (!condition)
+            static readonly string[] Units = { "B", "KB", "MB", "GB", "TB" };
+            readonly int bytes;
+
+            public FormatMemorySizeValue(int bytes) => this.bytes = bytes;
+
+            public override string ToString()
             {
-                UnityEngine.Debug.Assert(false, message);
-                throw new AssertException(message); // catch されるとログが重複するが無限ループを回避
-            }
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static new void Assert(bool condition)
-        {
-            if (!condition)
-            {
-                UnityEngine.Debug.Assert(false);
-                throw new AssertException(); // catch されるとログが重複するが無限ループを回避
+                var i = 0;
+                float ret = bytes;
+                while (ret >= 1024f && i < Units.Length - 1)
+                {
+                    ret /= 1024f;
+                    i++;
+                }
+                return $"{ret:F2} {Units[i]}";
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition, string message) => Assert(condition, message);
+        internal static FormatMemorySizeValue FormatMemorySize(int bytes) => new(bytes);
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition) => Assert(condition);
-
-        internal static string FormatMemorySize(int bytes)
-        {
-            string[] units = { "B", "KB", "MB", "GB", "TB" };
-            var i = 0;
-            float ret = bytes;
-            while (ret >= 1024 && i < units.Length - 1)
-            {
-                ret /= 1024f;
-                i++;
-            }
-            return $"{ret:F2} {units[i]}";
-        }
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
         // for debug only
 
@@ -209,48 +194,308 @@ namespace Omochaya.HiddenPiece
             if (method == null || method.ReturnType != typeof(int)) { return typeof(T).IsValueType ? Unsafe.SizeOf<T>() : 0; }
             return (int)method.Invoke(null, null);
         }
-    }
 
-#else // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG == false
-
-    internal class Dev
-    {
-
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void Log(object message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning(object message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError(object message) {}
-
-#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG // 製品版でパフォーマンスを重視したい時（あるいはテスト時等にデバッグを無効にしたい時）
-
-        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
-        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
-
-#else // 製品版でリスクヘッジしたいとき
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void LogException(System.Exception exception) => UnityEngine.Debug.LogException(exception);
-        internal class AssertException : Exception
-        {
-            internal AssertException() : base() {}
-            internal AssertException(string message) : base(message) {}
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition, string message) { if (!condition) { throw new AssertException(message); } }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void RuntimeAssert(bool condition) { if (!condition) { throw new AssertException(); } }
-
-#endif // OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
-
-        internal static string FormatMemorySize(int bytes) => string.Empty;
-
-    }
-
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool IsAllowed(UnityEngine.LogType type) => UnityEngine.Debug.unityLogger.IsLogTypeAllowed(type);
 
 #endif // (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 
+// === Assert (Editor / Debug かつ非 FULL_TUNE のみ有効) ===
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Assert(bool condition) => RuntimeAssert(condition);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Assert(bool condition, string message) => RuntimeAssert(condition, message);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Assert<T0>(bool condition, string format, T0 arg0) => RuntimeAssert(condition, format, arg0);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Assert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) => RuntimeAssert(condition, format, arg0, arg1);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Assert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) => RuntimeAssert(condition, format, arg0, arg1, arg2);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Assert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) => RuntimeAssert(condition, format, arg0, arg1, arg2, arg3);
+
+#else
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert(bool condition, string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0>(bool condition, string format, T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Assert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+
+#endif
+
+// === Log / Type Info (Editor / Debug のみ有効) ===
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Log(string message) => UnityEngine.Debug.Log(message);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void LogWarning(string message) => UnityEngine.Debug.LogWarning(message);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void LogError(string message) => UnityEngine.Debug.LogError(message);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void Log<T0>(string format, T0 arg0)
+        {
+            if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void Log<T0, T1>(string format, T0 arg0, T1 arg1)
+        {
+            if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0, arg1)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void Log<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        {
+            if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0, arg1, arg2)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void Log<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        {
+            if (IsAllowed(UnityEngine.LogType.Log)) { UnityEngine.Debug.Log(string.Format(format, arg0, arg1, arg2, arg3)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogWarning<T0>(string format, T0 arg0)
+        {
+            if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogWarning<T0, T1>(string format, T0 arg0, T1 arg1)
+        {
+            if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0, arg1)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogWarning<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        {
+            if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0, arg1, arg2)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogWarning<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        {
+            if (IsAllowed(UnityEngine.LogType.Warning)) { UnityEngine.Debug.LogWarning(string.Format(format, arg0, arg1, arg2, arg3)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogError<T0>(string format, T0 arg0)
+        {
+            if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogError<T0, T1>(string format, T0 arg0, T1 arg1)
+        {
+            if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0, arg1)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogError<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        {
+            if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0, arg1, arg2)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogError<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        {
+            if (IsAllowed(UnityEngine.LogType.Error)) { UnityEngine.Debug.LogError(string.Format(format, arg0, arg1, arg2, arg3)); }
+        }
+
+#else
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log(string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning(string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError(string message) {}
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0>(string format, T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1>(string format, T0 arg0, T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void Log<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0>(string format, T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1>(string format, T0 arg0, T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogWarning<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0>(string format, T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1>(string format, T0 arg0, T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogError<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+
+#endif
+
+// === RuntimeAssert ===
+
+#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert(bool condition, string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0>(bool condition, string format, T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+
+#else
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void RuntimeAssert(bool condition)
+        {
+            if (!condition) { AssertCore(); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void RuntimeAssert(bool condition, string message)
+        {
+            if (!condition) { AssertCore(message); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void RuntimeAssert<T0>(bool condition, string format, T0 arg0)
+        {
+            if (!condition) { AssertCore(format, arg0); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void RuntimeAssert<T0, T1>(bool condition, string format, T0 arg0, T1 arg1)
+        {
+            if (!condition) { AssertCore(format, arg0, arg1); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void RuntimeAssert<T0, T1, T2>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2)
+        {
+            if (!condition) { AssertCore(format, arg0, arg1, arg2); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void RuntimeAssert<T0, T1, T2, T3>(bool condition, string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        {
+            if (!condition) { AssertCore(format, arg0, arg1, arg2, arg3); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore<T0>(string format, T0 arg0) => AssertCore(string.Format(format, arg0));
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore<T0, T1>(string format, T0 arg0, T1 arg1) => AssertCore(string.Format(format, arg0, arg1));
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) => AssertCore(string.Format(format, arg0, arg1, arg2));
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) => AssertCore(string.Format(format, arg0, arg1, arg2, arg3));
+
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore()
+        {
+            UnityEngine.Debug.Assert(false);
+            throw new AssertException();
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        static void AssertCore(string message)
+        {
+            UnityEngine.Debug.Assert(false, message);
+            throw new AssertException(message);
+        }
+
+#else
+
+        [MethodImpl(MethodImplOptions.NoInlining)] static void AssertCore() => throw new AssertException();
+        [MethodImpl(MethodImplOptions.NoInlining)] static void AssertCore(string message) => throw new AssertException(message);
+
+#endif
+
+#endif // OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
+
+// === LogException ===
+
+#if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG
+
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException(System.Exception exception) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException(string message) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException<T0>(string format, T0 arg0) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException<T0, T1>(string format, T0 arg0, T1 arg1) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) {}
+        [System.Diagnostics.Conditional("DUMMY")] internal static void LogException<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) {}
+
+#elif (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void LogException(System.Exception exception) => UnityEngine.Debug.LogException(exception);
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException(string message)
+        {
+            if (IsAllowed(UnityEngine.LogType.Exception)) { UnityEngine.Debug.LogException(new(message)); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0>(string format, T0 arg0)
+        {
+            if (IsAllowed(UnityEngine.LogType.Exception)) { UnityEngine.Debug.LogException(new(string.Format(format, arg0))); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0, T1>(string format, T0 arg0, T1 arg1)
+        {
+            if (IsAllowed(UnityEngine.LogType.Exception)) { UnityEngine.Debug.LogException(new(string.Format(format, arg0, arg1))); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
+        {
+            if (IsAllowed(UnityEngine.LogType.Exception)) { UnityEngine.Debug.LogException(new(string.Format(format, arg0, arg1, arg2))); }
+        }
+
+        [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
+        {
+            if (IsAllowed(UnityEngine.LogType.Exception)) { UnityEngine.Debug.LogException(new(string.Format(format, arg0, arg1, arg2, arg3))); }
+        }
+
+#else
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException(System.Exception exception)
+            => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException(string message) => throw new(message);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0>(string format, T0 arg0) => throw new(string.Format(format, arg0));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0, T1>(string format, T0 arg0, T1 arg1) => throw new(string.Format(format, arg0, arg1));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2) => throw new(string.Format(format, arg0, arg1, arg2));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void LogException<T0, T1, T2, T3>(string format, T0 arg0, T1 arg1, T2 arg2, T3 arg3) => throw new(string.Format(format, arg0, arg1, arg2, arg3));
+
+#endif
+    }
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 

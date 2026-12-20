@@ -50,7 +50,7 @@ namespace OmochayaTests.PieceTests
             AssertIsTrue(count == 0, string.Format("[アロケーションが発生していないこと] {0}", count));
         }
 
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
         internal static void ExpectAssert(string message, TestDelegate action)
         {
             LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex($".*{message}.*"));

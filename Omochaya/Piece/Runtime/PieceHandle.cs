@@ -76,21 +76,25 @@ namespace Omochaya
             internal void SetCleanUpForFinishInternal(Action action) => this.action = action;
             internal void DumpInternal(bool forLeak = false, string format = null)
             {
-                var sb = new System.Text.StringBuilder();
-                format ??= "Active: {0}, Worst: {1}, Capacity: {2}, Memory: {3}, Name: {4}";
-                format += "\n";
+                StringBuilder sb = null;
                 foreach (var monitor in IPieceMonitorForDebug.Monitors)
                 {
                     if (forLeak && monitor.ActiveCount == 0) { continue; }
+                    if (sb == null)
+                    {
+                        sb = new();
+                        format ??= "Active: {0}, Worst: {1}, Capacity: {2}, Memory: {3}, Name: {4}";
+                        format += "\n";
+                    }
                     sb.AppendFormat(format
                     , monitor.ActiveCount
                     , monitor.WorstCount
                     , monitor.CapacityCount
-                    , monitor.TotalBytes == 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes)
+                    , monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes)
                     , monitor.PieceName);
                 }
-                if (!forLeak) { Dev.Log(sb); }
-                else if (0 < sb.Length) { Dev.LogWarning(string.Format(Messages.Warnings.LeakedDetected, sb)); }
+                if (!forLeak) { Dev.Log("{0}", sb); }
+                else if (sb != null) { Dev.LogWarning(Messages.Warnings.LeakedDetected, sb); }
                 else { Dev.Log(Messages.DebugInfo.NoLeaked); }
             }
             internal void DumpOnFinishInternal()
@@ -448,6 +452,7 @@ namespace Omochaya
 
 #endregion
 
+                public override string ToString() => $"{base.ToString()} [{this.node}]";
             }
 
             //--------------------------------------------------------------------------------------------
@@ -672,6 +677,7 @@ namespace Omochaya
 
 #endregion
 
+                public override string ToString() => $"{base.ToString()} [{this.node}]";
             }
         }
 
@@ -731,7 +737,7 @@ namespace Omochaya
                 else if (!this.hasWarned)
                 {
                     this.hasWarned = true;
-                    Dev.LogWarning(string.Format(Messages.Warnings.CleanerNotRegistered, typeof(T).Name));
+                    Dev.LogWarning(Messages.Warnings.CleanerNotRegistered, typeof(T));
                 }
 #endif
             }
@@ -1057,6 +1063,7 @@ namespace Omochaya
 
 #endregion
 
+            public override string ToString() => $"{base.ToString()} [{this.node}]";
         }
 
         //--------------------------------------------------------------------------------------------
@@ -1258,6 +1265,7 @@ namespace Omochaya
 
 #endregion
 
+            public override string ToString() => $"{base.ToString()} [{this.node}]";
         }
     }
 }

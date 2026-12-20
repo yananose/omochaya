@@ -557,6 +557,12 @@ namespace Omochaya
             self.GetExtra<E>() = extra;
         }
 
+        /// <summary>Gets a reference to the custom extra metadata structure bound to this specific task handle.</summary>
+        public static ref E GetExtra<E, R>(this Task<R> self) => ref self.Raw.GetExtra<E>();
+
+        /// <summary>Assigns a custom extra metadata structure directly to the specified task handle.</summary>
+        public static void SetExtra<E, R>(this Task<R> self, in E extra) => self.Raw.SetExtra(extra);
+
 #if OMOCHAYA_STORY_NO_TIME_CACHE
 #else
 
@@ -970,6 +976,7 @@ namespace Omochaya.HiddenStory
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
         public StringBuilder GetMethodName(StringBuilder sb) => sb.Append(this.stateMachine.Name);
         public string GetMethodName() => GetMethodName(new StringBuilder()).ToString();
+        public override string ToString() => GetMethodName();
 #else
         public string GetMethodName() => string.Empty;
 #endif

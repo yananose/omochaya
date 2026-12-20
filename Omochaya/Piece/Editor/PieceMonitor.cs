@@ -155,9 +155,9 @@ namespace Omochaya.HiddenPiece
             element.Q<Label>("Active").text = monitor.ActiveCount.ToString();
             element.Q<Label>("Worst").text = monitor.WorstCount.ToString();
             element.Q<Label>("Capacity").text = monitor.CapacityCount.ToString();
-            element.Q<Label>("Memory").text = monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes);
+            element.Q<Label>("Memory").text = monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes).ToString();
             element.Q<Label>("Name").text = monitor.PieceName;
-            element.style.color = new StyleColor(0 < monitor.ActiveCount ? Color.white : Color.gray5);
+            element.style.color = new StyleColor(0 < monitor.ActiveCount ? Color.white : Color.gray);
         }
 
         void Update()
@@ -284,10 +284,9 @@ namespace Omochaya.HiddenPiece
             foreach (var monitor in this.displayList)
             {
                 grandTotalBytes += monitor.TotalBytes;
-                int totalCount = monitor.ActiveCount + monitor.CapacityCount;
-                if (totalCount > 0)
+                if (monitor.CapacityCount > 0)
                 {
-                    grandTotalActiveBytes += monitor.TotalBytes * (monitor.ActiveCount / (double)totalCount);
+                    grandTotalActiveBytes += monitor.TotalBytes * (monitor.ActiveCount / (double)monitor.CapacityCount);
                 }
             }
 

@@ -218,7 +218,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
                 return;
             }
 
-            Dev.Assert(1 <= bandCount && bandCount <= 7, string.Format(Messages.Exceptions.InvalidBandCount, bandCount));
+            Dev.Assert(1 <= bandCount && bandCount <= 7, Messages.Exceptions.InvalidBandCount, bandCount);
 
             // band
             this.manualBand.Expand(capacity);
@@ -279,15 +279,15 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             ref var info = ref pool.UnsafeGet(index);
             if (!info.IsTop && info.Owner is not null)
             {
-                Dev.LogException(new(Messages.Exceptions.CannotChangeOwnerWhileAwaiting));
+                Dev.LogException(Messages.Exceptions.CannotChangeOwnerWhileAwaiting);
                 return;
             }
 
             // 自身から子方向へオーナー未設定の連続したタスクに同じオーナーを設定する（自身がtopならオーナー変更も受け付ける）
-StoryDev.LoopBreak.Init();
+var loopBreak = StoryDev.LoopBreak.Create();
             while (true)
             {
-StoryDev.LoopBreak.Check(info.GetMethodName());
+loopBreak.Check(info);
                 info.SetOwner(owner);
                 if (info.IsTop) { return; }
                 index = pool.UnsafeGet2(index).Prev;
@@ -375,8 +375,9 @@ StoryDev.LoopBreak.Check(info.GetMethodName());
 
         internal void BandUpdate(int bandNo)
         {
-            Dev.Assert(0 < bandNo, string.Format(Messages.Exceptions.NotSupportedBandUpdate, bandNo));
+            Dev.Assert(0 < bandNo, Messages.Exceptions.NotSupportedBandUpdate, bandNo);
             if (!IsPrepared) { return; }
+            Dev.Assert((uint)bandNo < (uint)this.bandArray.Length, Messages.Exceptions.InvalidBandCount, bandNo);
 
             FrameCheckDisable();
 
@@ -433,10 +434,10 @@ StoryDev.LoopBreak.Check(info.GetMethodName());
             // チェインをたどりながら全てキャンセル要求
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
             ref var topInfo = ref pool.UnsafeGet(topIndex);
-StoryDev.LoopBreak.Init();
+var loopBreak = StoryDev.LoopBreak.Create();
             while (true)
             {
-StoryDev.LoopBreak.Check(topInfo.GetMethodName());
+loopBreak.Check(topInfo);
                 topInfo.WillCancel = true; // 削除要求
                 topIndex = pool.UnsafeGet2(topIndex).Next;
                 topInfo = ref pool.UnsafeGet(topIndex);
@@ -480,7 +481,11 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void AddTopOnBand(ref TaskInfo topInfo, int topIndex, int toBandNo) => topInfo.Offset = this.bandArray[toBandNo].Add(topIndex);
+        void AddTopOnBand(ref TaskInfo topInfo, int topIndex, int toBandNo)
+        {
+            Dev.Assert((uint)toBandNo < (uint)this.bandArray.Length, Messages.Exceptions.InvalidBandCount, toBandNo);
+            topInfo.Offset = this.bandArray[toBandNo].Add(topIndex);
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int GetIndexOnBand(int offset)
@@ -504,7 +509,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             // 受け皿のない結果があれば解放する
             if (!this.runningResult.IsEmpty)
             {
-                Dev.Log(string.Format(Messages.Warnings.UnhandledResult, this.runningResult));
+                Dev.LogWarning(Messages.Warnings.UnhandledResult, this.runningResult);
                 this.runningResult.Free();
                 this.runningResult = default;
             }
@@ -516,8 +521,9 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             // 受け皿のない例外があればログを出す
             if (this.runningException != null)
             {
-                Dev.LogException(this.runningException);
+                var runningException = this.runningException;
                 this.runningException = null;
+                Dev.LogException(runningException);
             }
         }
 
@@ -540,10 +546,10 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             var offset = topInfo.Offset;
             Dev.Assert(0 <= offset);
 
-StoryDev.LoopBreak.Init();
+var loopBreak = StoryDev.LoopBreak.Create();
             while (true)
             {
-StoryDev.LoopBreak.Check(topInfo.GetMethodName());
+loopBreak.Check(topInfo);
 
                 Dev.Assert(!topInfo.IsRunning);
 
@@ -644,8 +650,8 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             // band の繋ぎ変え：情報取得
             ref var prevTopInfo = ref pool.UnsafeGet(prevTopIndex);
             ref var nextTopInfo = ref pool.UnsafeGet(nextTopIndex);
-            Dev.RuntimeAssert(prevTopInfo.IsTop, string.Format(Messages.Exceptions.DoubleAwait, pool.UnsafeGet(prevRootIndex).GetMethodName(), nextTopInfo.GetMethodName()));
-            Dev.RuntimeAssert(nextTopInfo.IsTop, string.Format(Messages.Exceptions.AwaitingWhileAwaited, pool.UnsafeGet(prevRootIndex).GetMethodName(), nextTopInfo.GetMethodName()));
+            Dev.RuntimeAssert(prevTopInfo.IsTop, Messages.Exceptions.DoubleAwait, pool.UnsafeGet(prevRootIndex), nextTopInfo);
+            Dev.RuntimeAssert(nextTopInfo.IsTop, Messages.Exceptions.AwaitingWhileAwaited, pool.UnsafeGet(prevRootIndex), nextTopInfo);
             var prevOffset = prevTopInfo.Offset;
             var nextOffset = nextTopInfo.Offset;
 
@@ -704,7 +710,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             HasValidResult = false; // クリア（このタスクの結果を見る時のゴミをなくす。なのでタスク内で Start した場合は必ずここまで通す必要がある！）
             if (!task.IsValid)
             {
-                Dev.LogException(new(string.Format(Messages.Exceptions.CannotOperateInvalidTask)));
+                Dev.LogException(Messages.Exceptions.CannotOperateInvalidTask);
                 return false;
             }
 
@@ -761,7 +767,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
 
             if (runningInfo.ShouldCancel)
             {
-                Dev.LogWarning(string.Format(Messages.Warnings.SkipMoveNextDueToCancel, runningInfo.GetMethodName(), task.Info().GetMethodName()));
+                Dev.LogWarning(Messages.Warnings.SkipMoveNextDueToCancel, runningInfo, task.Info());
                 // return true; // 直後に await Yield していることが多いが絶対ではないので...
             }
             else
@@ -780,7 +786,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
                 {
                     if (GetRunningInfo().ShouldCancel)
                     {
-                        Dev.LogWarning(string.Format(Messages.Warnings.AbortMoveNextDueToCancel, GetRunningInfo().GetMethodName(), task.Info().GetMethodName()));
+                        Dev.LogWarning(Messages.Warnings.AbortMoveNextDueToCancel, GetRunningInfo(), task.Info());
                         // return true; // 直後に await Yield していることが多いが絶対ではないので...
                     }
                     else
@@ -801,7 +807,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
             HasValidResult = false; // クリア（このタスクの結果を見る時のゴミをなくす。なのでタスク内で await した場合は必ずここまで通す必要がある！）
             Dev.Assert(IsRunningValid);
 
-            Dev.RuntimeAssert(task.IsValid, string.Format(Messages.Exceptions.CannotOperateInvalidTaskFormat, task));
+            Dev.RuntimeAssert(task.IsValid, Messages.Exceptions.CannotOperateInvalidTaskFormat, task);
 
             // 必要な情報をローカル変数へ退避
             var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
@@ -815,7 +821,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
 
             if (runningInfo.ShouldCancel)
             {
-                Dev.LogWarning(string.Format(Messages.Warnings.SkipAwaitDueToCancel, runningInfo.GetMethodName(), task.Info().GetMethodName()));
+                Dev.LogWarning(Messages.Warnings.SkipAwaitDueToCancel, runningInfo, task.Info());
 
                 LastAwaitBandNo = SAME_BAND;
                 return true; // マネージャに処理を返して解放処理を行う
@@ -837,7 +843,7 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
                 {
                     if (GetRunningInfo().ShouldCancel)
                     {
-                        Dev.LogWarning(string.Format(Messages.Warnings.AbortAwaitDueToCancel, GetRunningInfo().GetMethodName(), task.Info().GetMethodName()));
+                        Dev.LogWarning(Messages.Warnings.AbortAwaitDueToCancel, GetRunningInfo(), task.Info());
 
                         LastAwaitBandNo = SAME_BAND;
                         return true; // マネージャに処理を返して解放処理を行う
@@ -947,10 +953,10 @@ StoryDev.LoopBreak.Check(topInfo.GetMethodName());
 
             // 先頭までキャンセル指示
             var index = task.Id.Index;
-StoryDev.LoopBreak.Init();
+var loopBreak = StoryDev.LoopBreak.Create();
             while (true)
             {
-StoryDev.LoopBreak.Check(task.ToString());
+loopBreak.Check(task);
                 ref var info = ref pool.UnsafeGet(index);
                 info.WillCancel = true;
                 if (info.IsTop)
@@ -999,15 +1005,39 @@ StoryDev.LoopBreak.Check(task.ToString());
         }
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
-        internal int BandCountForDebug() => this.bandArray.Length;
+        internal int BandCountForDebug() => this.bandArray != null ? this.bandArray.Length : 0;
 
         internal int TopCountForDebug() => this.manualBand.Count;
-        internal int TopCountForDebug(int bandNo) => this.bandArray[bandNo].Count;
+        internal int TopCountForDebug(int bandNo)
+            => this.bandArray != null && (uint)bandNo < (uint)this.bandArray.Length ? this.bandArray[bandNo].Count : 0;
 
         internal int TopIndexForDebug(int rawOffset) => this.manualBand[rawOffset].Index;
         internal int TopIndexForDebug(int bandNo, int rawOffset) => this.bandArray[bandNo][rawOffset].Index;
 
         internal Story.Task GetCallerForDebug(int rawOffset) => this.manualBand[rawOffset].Caller;
+
+        internal int ActiveTopCountForDebug()
+        {
+            var active = 0;
+            for (var i = 0; i < this.manualBand.Count; ++i)
+            {
+                if (0 <= this.manualBand[i].Index) { active++; }
+            }
+            return active;
+        }
+
+        internal int ActiveTopCountForDebug(int bandNo)
+        {
+            if (this.bandArray == null || (uint)this.bandArray.Length <= (uint)bandNo) { return 0; }
+            ref readonly var band = ref this.bandArray[bandNo];
+            var active = 0;
+            for (var i = 0; i < band.Count; ++i)
+            {
+                if (0 <= band[i].Index) { active++; }
+            }
+            return active;
+        }
+
 #endif
     }
 }

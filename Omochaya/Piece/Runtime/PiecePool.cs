@@ -28,7 +28,7 @@ namespace Omochaya
                 else
                 {
                     Dev.Assert(array.Length < count);
-                    Dev.LogWarning(string.Format(Messages.Warnings.ArrayExpanded, array.Length, count, Dev.FormatMemorySize(Unsafe.SizeOf<T>() * count), typeof(T).Name));
+                    Dev.LogWarning(Messages.Warnings.ArrayExpanded, array.Length, count, Dev.FormatMemorySize(Unsafe.SizeOf<T>() * count), typeof(T));
                     System.Array.Resize(ref array, count);
                 }
             }
@@ -281,7 +281,7 @@ namespace Omochaya
                 }
                 else if (newCount <= oldCount)
                 {
-                    Dev.LogWarning(string.Format(Messages.Warnings.ExpandOnly, oldCount, newCount));
+                    Dev.LogWarning(Messages.Warnings.ExpandOnly, oldCount, newCount);
                     return;
                 }
                 if (this.nextFree == null)

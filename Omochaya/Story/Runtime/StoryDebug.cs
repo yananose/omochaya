@@ -35,19 +35,25 @@ namespace Omochaya.HiddenStory
 
         internal static void ValidateAwaiter<T>()
         {
-            if (!AwaiterValidator<T>.IsValid) { throw new NotSupportedException(string.Format(Messages.Exceptions.NotSupportedAwait, HiddenPiece.Dev.Type<T>.Name)); }
+            Dev.Assert(AwaiterValidator<T>.IsValid, Messages.Exceptions.NotSupportedAwait, HiddenPiece.Dev.Type<T>.Name);
         }
 
-        internal static class LoopBreak
+        internal struct LoopBreak
         {
-            static int count;
+            int count;
 
-            internal static void Init() => count = 0;
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal static LoopBreak Create() => default;
 
-            internal static void Check(string str = "")
+            [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal void Check<T>(in T arg)
             {
-                if (255 < ++count) { throw new(string.Format(Messages.Exceptions.InfiniteLoop, str, StoryManager.Shared.GetRunningInfo().GetMethodName())); }
+                if (++this.count > 255) { Fail(in arg); }
             }
+
+            [UnityEngine.HideInCallstack, MethodImpl(MethodImplOptions.NoInlining)]
+            static void Fail<T>(in T arg)
+                => Dev.Assert(false, Messages.Exceptions.InfiniteLoop, arg, StoryManager.Shared.GetRunningInfo());
         }
 
         internal static class StateMachinePool<S> { internal static readonly string Name = string.Format("[SM:Pool] {0}", Dev.Type<S>.Name); }
@@ -56,8 +62,8 @@ namespace Omochaya.HiddenStory
 
         internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message)
         {
-            HiddenPiece.Dev.Assert(topInfo.IsTop, string.Format(Messages.Exceptions.AlreadyAwaited, rootInfo.GetMethodName()));
-            HiddenPiece.Dev.Assert(StoryManager.Shared.IsManualBand(topInfo.Offset), string.Format(message, topInfo.GetMethodName()));
+            Dev.Assert(topInfo.IsTop, Messages.Exceptions.AlreadyAwaited, rootInfo);
+            Dev.Assert(StoryManager.Shared.IsManualBand(topInfo.Offset), message, topInfo);
         }
 
         // for debug only
@@ -81,6 +87,8 @@ namespace Omochaya.HiddenStory
 
         internal static string ToString(Story.Task self)
         {
+            if (!self.IsValid) { return $"_ | _ | {self.Id.Index} [{self.Id.Age}] | _ : _ | {string.Format(Messages.DebugInfo.InvalidTask, self.Id.Index, self.Id.Age)} | @_"; }
+
             ref var info = ref self.Info();
             ref var info2 = ref self.Info2();
 
@@ -132,10 +140,10 @@ namespace Omochaya.HiddenStory
             if (offset < 0)
             {
                 var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
-LoopBreak.Init();
+var loopBreak = LoopBreak.Create();
                 while (offset < 0)
                 {
-LoopBreak.Check("bad");
+loopBreak.Check("bad");
                     var index = info2.Prev;
                     if (index < 0)
                     {
@@ -194,11 +202,11 @@ LoopBreak.Check("bad");
                 var depth = GetGenericDepth(typeof(TContainer));
                 if (depth <= MaxIl2CppGenericDepth) { return; }
 
-                Dev.LogWarning(string.Format(
+                Dev.LogWarning(
                     Messages.Warnings.GenericDepthExceeded,
                     depth,
                     MaxIl2CppGenericDepth,
-                    Dev.Type<TStateMachine>.Name));
+                    Dev.Type<TStateMachine>.Name);
             }
         }
 
@@ -208,10 +216,10 @@ LoopBreak.Check("bad");
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateAwaiter<T>() {}
 
-        internal static class LoopBreak
+        internal struct LoopBreak
         {
-            [System.Diagnostics.Conditional("DUMMY")] internal static void Init() {}
-            [System.Diagnostics.Conditional("DUMMY")] internal static void Check(string str) {}
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] internal static LoopBreak Create() => default;
+            [System.Diagnostics.Conditional("DUMMY")] internal void Check<T>(in T arg) {}
         }
 
         [System.Diagnostics.Conditional("DUMMY")] internal static void ValidateManualTask(ref TaskInfo rootInfo, ref TaskInfo topInfo, string message) {}

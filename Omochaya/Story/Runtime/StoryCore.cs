@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="StoryCcore.cs" company="Omochaya">
+// <copyright file="StoryCore.cs" company="Omochaya">
 //   Copyright (c) 2026 Omochaya. All rights reserved.
 //   Licensed under the MIT License. See LICENSE in the project root for license information.
 // </copyright>
@@ -342,7 +342,7 @@ namespace Omochaya.HiddenStory
 
                 void INode.Warmup(int count)
                 {
-                    if (this.Length == 1) { Expand(count); }
+                    if (this.Length < count) { Expand(count); } // 再拡張も許可しておく（問題が起きないか注意！）
                 }
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG

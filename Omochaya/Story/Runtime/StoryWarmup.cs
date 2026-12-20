@@ -29,14 +29,14 @@ namespace Omochaya
         {
             if (StoryWarmupper.IsValid)
             {
-                Dev.RuntimeAssert(!self.IsValid, string.Format(HiddenStory.Messages.Exceptions.CannotWarmupAllocatedPool, self));
+                Dev.RuntimeAssert(!self.IsValid, HiddenStory.Messages.Exceptions.CannotWarmupAllocatedPool, self);
                 StoryWarmupper.Shared.Warmup(count);
             }
             else
             {
                 ref var info = ref self.Info();
                 Dev.RuntimeAssert(info.IsValid, HiddenStory.Messages.Exceptions.MustWarmupInBlock);
-                Dev.LogWarning(string.Format(HiddenStory.Messages.Warnings.ResizingAllocatedPool, self));
+                Dev.LogWarning(HiddenStory.Messages.Warnings.ResizingAllocatedPool, self);
                 info.Warmup(count);
             }
         }
@@ -88,7 +88,7 @@ namespace Omochaya.HiddenStory
 
         internal void Setup<S>() where S : struct, IAsyncStateMachine
         {
-            Dev.Assert(this.pool == null, string.Format(Messages.Exceptions.MustWarmupImmediately, this.type));
+            Dev.Assert(this.pool == null, Messages.Exceptions.MustWarmupImmediately, this.type);
             this.type = typeof(S);
             if (RuntimeHelpers.IsReferenceOrContainsReferences<S>())
             {
@@ -107,7 +107,7 @@ namespace Omochaya.HiddenStory
             }
             else
             {
-                if (this.pool.IsValid) { Dev.LogWarning(string.Format(Messages.Warnings.IgnoredWarmupForAllocatedPool, this.type)); }
+                if (this.pool.IsValid) { Dev.LogWarning(Messages.Warnings.IgnoredWarmupForAllocatedPool, this.type); }
                 else { this.pool.Expand(count); }
                 this.pool = null;
                 this.type = null;

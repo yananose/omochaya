@@ -325,7 +325,7 @@ namespace OmochayaTests.PieceTests
                 Assert.AreEqual(555, pool.Get(rebornId));
                 id = rebornId;
 
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
                 // 未解放要素がある状態で Dump(forLeak: true) を呼ぶと警告ログが出力されること
                 LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(".*Leaked !!!.*"));
                 Piece.Dump(forLeak: true);

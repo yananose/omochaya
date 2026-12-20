@@ -52,13 +52,13 @@ namespace Omochaya.HiddenStory
     {
         internal static class StoryMonitorAPI
         {
-            internal static void FetchAutoCount(ref int count) => count = StoryManager.Shared.TopCountForDebug(0);
+            internal static void FetchAutoCount(ref int count) => count = StoryManager.Shared.ActiveTopCountForDebug(0);
 
-            internal static void FetchManualCount(ref int count) => count = StoryManager.Shared.TopCountForDebug();
+            internal static void FetchManualCount(ref int count) => count = StoryManager.Shared.ActiveTopCountForDebug();
 
-            internal static void FetchLateCount(ref int count) => count = StoryManager.Shared.TopCountForDebug(1);
+            internal static void FetchLateCount(ref int count) => count = StoryManager.Shared.ActiveTopCountForDebug(1);
 
-            internal static void FetchFixedCount(ref int count) => count = StoryManager.Shared.TopCountForDebug(2);
+            internal static void FetchFixedCount(ref int count) => count = StoryManager.Shared.ActiveTopCountForDebug(2);
 
             internal static void ExtractOwner(ref Component owner, Story.Task task) => owner = task.Info().Owner;
 
@@ -92,10 +92,10 @@ namespace Omochaya.HiddenStory
                 var pool = Piece.Pool<TaskInfo, TaskInfo2>.Shared;
                 ref var info = ref pool.UnsafeGet(index);
                 var sortKey = ((long)info.Offset + 1) << 32;
-StoryDev.LoopBreak.Init();
+var loopBreak = StoryDev.LoopBreak.Create();
                 do
                 {
-StoryDev.LoopBreak.Check(index.ToString());
+loopBreak.Check(index);
                     ref var info2 = ref pool.UnsafeGet2(index);
                     info2.SortKeyForDebug = sortKey--;
                     outTasks.Add(Story.Task.UnsafeCreate(index));
@@ -300,7 +300,7 @@ StoryDev.LoopBreak.Check(index.ToString());
                     element.Q<Label>("Owner").text = parts.Length > 5 ? parts[5].Trim() : string.Empty;
 
                     var isNumeric = int.TryParse(offsetText, out _);
-                    element.style.color = new StyleColor(isNumeric ? Color.white : Color.gray5);
+                    element.style.color = new StyleColor(isNumeric ? Color.white : Color.gray);
                 }
             };
 

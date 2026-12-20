@@ -65,7 +65,7 @@ namespace Omochaya
 #endif
             public static T Rent()
             {
-                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
+                Dev.Assert(Shared != null, Messages.Exceptions.NotStockable, typeof(T));
                 return Shared.Rent();
             }
 
@@ -77,7 +77,7 @@ namespace Omochaya
 #endif
             public static T Rent(out int age)
             {
-                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
+                Dev.Assert(Shared != null, Messages.Exceptions.NotStockable, typeof(T));
                 return Shared.Rent(out age);
             }
 
@@ -89,7 +89,7 @@ namespace Omochaya
 #endif
             public static void Return(T item)
             {
-                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
+                Dev.Assert(Shared != null, Messages.Exceptions.NotStockable, typeof(T));
                 Shared.Return(item);
             }
 
@@ -101,7 +101,7 @@ namespace Omochaya
 #endif
             public static void Clear()
             {
-                Dev.Assert(Shared != null, string.Format(Messages.Exceptions.NotStockable, typeof(T)));
+                Dev.Assert(Shared != null, Messages.Exceptions.NotStockable, typeof(T));
                 Shared.Clear();
             }
 

@@ -93,9 +93,9 @@ namespace Omochaya
                     , monitor.TotalBytes == 0 && monitor.CapacityCount != 0 ? "(ref)" : Dev.FormatMemorySize(monitor.TotalBytes)
                     , monitor.PieceName);
                 }
-                if (!forLeak) { Dev.Log("{0}", sb); }
-                else if (sb != null) { Dev.LogWarning(Messages.Warnings.LeakedDetected, sb); }
-                else { Dev.Log(Messages.DebugInfo.NoLeaked); }
+                if (sb == null) { Dev.Log(Messages.DebugInfo.NoLeaked); }
+                else if (!forLeak) { Dev.Log("{0}", sb); }
+                else { Dev.LogWarning(Messages.Warnings.LeakedDetected, sb); }
             }
             internal void DumpOnFinishInternal()
             {
@@ -284,8 +284,8 @@ namespace Omochaya
                     // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        var mono = Stock<MonoNode<T>>.Rent();
-                        return new(mono, new(-1, mono.Age));
+                        var mono = Stock<MonoNode<T>>.Rent(out var age);
+                        return new(mono, new(-1, age));
                     }
 
                     // その他（Pool） 
@@ -395,8 +395,8 @@ namespace Omochaya
                     // 参照を含む構造体（Stock<MonoNode<T>>）
                     if (IsRefStruct<T>())
                     {
-                        var mono = Stock<MonoNode<T>>.Rent();
-                        return new(mono, new(-1, mono.Age));
+                        var mono = Stock<MonoNode<T>>.Rent(out var age);
+                        return new(mono, new(-1, age));
                     }
 
                     // その他（Pool）
@@ -452,7 +452,9 @@ namespace Omochaya
 
 #endregion
 
-                public override string ToString() => $"{base.ToString()} [{this.node}]";
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                public override string ToString() => $"{base.ToString()} [{(this.node is IPieceMonitorForDebug m ? m.PieceName : this.node?.ToString())}]";
+#endif
             }
 
             //--------------------------------------------------------------------------------------------
@@ -677,7 +679,9 @@ namespace Omochaya
 
 #endregion
 
-                public override string ToString() => $"{base.ToString()} [{this.node}]";
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                public override string ToString() => $"{base.ToString()} [{(this.node is IPieceMonitorForDebug m ? m.PieceName : this.node?.ToString())}]";
+#endif
             }
         }
 
@@ -728,7 +732,7 @@ namespace Omochaya
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void CleanInternal(T item)
+            void CleanInternal(T item)
             {
                 if (IsStringBuilder) { Unsafe.As<StringBuilder>(item).Clear(); }
                 else if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); } // インライン展開されて他の分岐が消えるなら全部この形式にしたい気分...
@@ -1063,7 +1067,9 @@ namespace Omochaya
 
 #endregion
 
-            public override string ToString() => $"{base.ToString()} [{this.node}]";
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+            public override string ToString() => $"{base.ToString()} [{(this.node is IPieceMonitorForDebug m ? m.PieceName : this.node?.ToString())}]";
+#endif
         }
 
         //--------------------------------------------------------------------------------------------
@@ -1265,7 +1271,9 @@ namespace Omochaya
 
 #endregion
 
-            public override string ToString() => $"{base.ToString()} [{this.node}]";
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+            public override string ToString() => $"{base.ToString()} [{(this.node is IPieceMonitorForDebug m ? m.PieceName : this.node?.ToString())}]";
+#endif
         }
     }
 }

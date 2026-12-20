@@ -64,9 +64,9 @@ namespace Omochaya.HiddenPiece
         internal readonly struct FormatMemorySizeValue
         {
             static readonly string[] Units = { "B", "KB", "MB", "GB", "TB" };
-            readonly int bytes;
+            readonly long bytes;
 
-            public FormatMemorySizeValue(int bytes) => this.bytes = bytes;
+            public FormatMemorySizeValue(long bytes) => this.bytes = bytes;
 
             public override string ToString()
             {
@@ -82,7 +82,7 @@ namespace Omochaya.HiddenPiece
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static FormatMemorySizeValue FormatMemorySize(int bytes) => new(bytes);
+        internal static FormatMemorySizeValue FormatMemorySize(long bytes) => new(bytes);
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
 

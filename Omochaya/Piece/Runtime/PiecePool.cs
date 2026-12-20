@@ -28,7 +28,7 @@ namespace Omochaya
                 else
                 {
                     Dev.Assert(array.Length < count);
-                    Dev.LogWarning(Messages.Warnings.ArrayExpanded, array.Length, count, Dev.FormatMemorySize(Unsafe.SizeOf<T>() * count), typeof(T));
+                    Dev.LogWarning(Messages.Warnings.ArrayExpanded, array.Length, count, Dev.FormatMemorySize((long)Unsafe.SizeOf<T>() * count), typeof(T));
                     System.Array.Resize(ref array, count);
                 }
             }
@@ -120,7 +120,7 @@ namespace Omochaya
             /// <summary>The globally shared singleton instance of this split hot/cool data pool.</summary>
             public static Core Shared { [MethodImpl(MethodImplOptions.NoInlining)] get => core; }
 #else
-            /// <summary>The globally shared singleton instance of this single-type pool.</summary>
+            /// <summary>The globally shared singleton instance of this split hot/cool data pool.</summary>
             public static readonly Core Shared = new();
 #endif
             /// <summary>The underlying core implementation of the split hot/cool data pool.</summary>

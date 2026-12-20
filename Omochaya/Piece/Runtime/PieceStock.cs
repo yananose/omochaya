@@ -164,7 +164,7 @@ namespace Omochaya
             // methods
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public virtual T Rent() => RentInternal();
+            public T Rent() => RentInternal();
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public virtual T Rent(out int age)
@@ -174,10 +174,10 @@ namespace Omochaya
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public virtual void Return(T item) => ReturnInternal(item);
+            public void Return(T item) => ReturnInternal(item);
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public virtual void Clear() => ClearInternal();
+            public void Clear() => ClearInternal();
 
             protected bool TryPop(out T item)
             {
@@ -194,14 +194,6 @@ namespace Omochaya
                 this.node = next;
                 return true;
             }
-            protected void Push(T item)
-            {
-                Dev.Assert(IsStockable);
-                var node = Unsafe.As<IStockable<T>>(item);
-                Dev.Assert(node.Next == null && this.node != node, Messages.Exceptions.DoubleReturn);
-                node.Next = this.node;
-                this.node = item;
-            }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected void ClearInternal() => this.node = null;
@@ -215,7 +207,7 @@ namespace Omochaya
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            protected virtual void OnRentCore(T item)
+            protected void OnRentCore(T item)
             {
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 OnRentForDebug();
@@ -227,6 +219,10 @@ namespace Omochaya
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected void ReturnInternal(T item)
             {
+                Dev.Assert(IsStockable);
+                var node = Unsafe.As<IStockable<T>>(item);
+                Dev.Assert(node != null && node.Next == null && this.node != node, Messages.Exceptions.DoubleReturn);
+
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 OnReturnForDebug();
 #endif
@@ -236,7 +232,11 @@ namespace Omochaya
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected virtual void ReturnCore(T item)
-                => Push(item);
+            {
+                var node = Unsafe.As<IStockable<T>>(item);
+                node.Next = this.node;
+                this.node = item;
+            }
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             // fields

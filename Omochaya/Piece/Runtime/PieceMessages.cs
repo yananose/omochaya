@@ -59,7 +59,7 @@ namespace Omochaya.HiddenPiece
         internal static class DebugInfo
         {
             internal const string TypeUnknown = "Unknown";
-            internal const string NoLeaked = "No Leaked.";
+            internal const string NoLeaked = "No leaks.";
         }
 #else
         // ------------------------------------------------------------------------
@@ -76,8 +76,8 @@ namespace Omochaya.HiddenPiece
         // ------------------------------------------------------------------------
         internal static class Warnings
         {
-            internal const string ExpandOnly = "Expands can only expand the pool. ({0} -> {1})";
-            internal const string ArrayExpanded = "Array is expanded: {0} -> {1}({2}) [{3}]";
+            internal const string ExpandOnly = "Expand() can only increase pool capacity ({0} -> {1}).";
+            internal const string ArrayExpanded = "Array expanded: {0} -> {1}({2}) [{3}]";
             internal const string CleanerNotRegistered = "[Piece] {0} is being reused without a registered reset action.";
             internal const string LeakedDetected = "Leaked !!!\n{0}";
         }
@@ -104,7 +104,7 @@ namespace Omochaya.HiddenPiece
         internal static class DebugInfo
         {
             internal const string TypeUnknown = "Unknown";
-            internal const string NoLeaked = "No Leaked.";
+            internal const string NoLeaked = "No leaks.";
         }
 #endif
     }

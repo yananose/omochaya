@@ -234,7 +234,8 @@ namespace Omochaya
                     if (Mathf.Approximately(this.length, 0f))
                     {
                         Dev.LogError(HiddenStoryTween.Messages.Exceptions.CannotNormalizeEase);
-                        this.length = this.length < 0f ? -float.Epsilon : float.Epsilon;
+                        // this.length = this.length < 0f ? -float.Epsilon : float.Epsilon;
+                        this.length = 1f; // どの道正しい値にならないので
                     }
                 }
             }
@@ -311,9 +312,13 @@ namespace Omochaya
                     // 傾きがゼロに近いときは計算誤差が暴発するので seam をそのまま適用する
                     if (-tip < p*q && p*q < tip) { return seam; }
 
-                    var a = q * seam;
-                    var b = p - p * seam + q * seam;
-                    if (!Mathf.Approximately(b, 0f)) { return a / b; }
+                    if (0f <= p * q) // 傾きが相反（異符号）しててもダメ
+                    {
+                        var a = q * seam;
+                        var b = p - p * seam + q * seam;
+                        if (!Mathf.Approximately(b, 0f)) { return a / b; }
+                    }
+
                     Dev.LogError(HiddenStoryTween.Messages.Exceptions.CannotStitchEase);
                     return seam;
                 }
@@ -875,7 +880,7 @@ namespace Omochaya
         // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
         // ease を加工する拡張メソッド。
         // 加工を重ねるとパフォーマンスが低下する場合があるため注意。
-        // 標準イージング同士であれば 4段階（Mover 単体なら最大5段階）まで。
+        // 標準イージング同士であれば 4 段階まで。
         // Stitch はペア結合 (a.Stitch(b)).Stitch(c.Stitch(d)) を推奨。
         // 上限を超えてフォールバックする組み合わせではエディタ実行時に警告ログが出力される
 
@@ -921,6 +926,98 @@ namespace Omochaya
         /// <summary>Applies a reversal modifier to an existing easing function.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Ease.ReverseImpl<E> Reverse<E>(this E prev) where E : struct, IEase => new(prev);
+
+#if OMOCHAYA_TWEEN_EASE_COMPACT
+
+        /// <summary>Applies sinusoidal acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> SineAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.SineAcc));
+
+        /// <summary>Applies sinusoidal deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> SineDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.SineDec));
+
+        /// <summary>Applies quadratic acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> QuadAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.QuadAcc));
+
+        /// <summary>Applies quadratic deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> QuadDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.QuadDec));
+
+        /// <summary>Applies cubic acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> CubicAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.CubicAcc));
+
+        /// <summary>Applies cubic deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> CubicDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.CubicDec));
+
+        /// <summary>Applies quartic acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> QuartAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.QuartAcc));
+
+        /// <summary>Applies quartic deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> QuartDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.QuartDec));
+
+        /// <summary>Applies square root acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> SqrtAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.SqrtAcc));
+
+        /// <summary>Applies square root deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> SqrtDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.SqrtDec));
+
+        /// <summary>Applies a custom power acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, Ease.PowImpl> PowAcc<E>(this E prev, float pow) where E : struct, IEase => new(prev, new(pow));
+
+        /// <summary>Applies a custom power deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.InverseImpl<E, Ease.PowImpl> PowDec<E>(this E prev, float pow) where E : struct, IEase => new(prev, new(pow));
+
+        /// <summary>Applies exponential acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> ExpoAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.ExpoAcc));
+
+        /// <summary>Applies exponential deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> ExpoDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.ExpoDec));
+
+        /// <summary>Applies circular acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> CircAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.CircAcc));
+
+        /// <summary>Applies circular deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> CircDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.CircDec));
+
+        /// <summary>Applies backing acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> BackAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.BackAcc));
+
+        /// <summary>Applies backing deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> BackDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.BackDec));
+
+        /// <summary>Applies elastic acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> ElasticAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.ElasticAcc));
+
+        /// <summary>Applies elastic deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> ElasticDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.ElasticDec));
+
+        /// <summary>Applies bouncing acceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> BounceAcc<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.BounceAcc));
+
+        /// <summary>Applies bouncing deceleration as a modifier to an existing easing function.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Ease.DirectImpl<E, EaseCompact.Impl> BounceDec<E>(this E prev) where E : struct, IEase => new(prev, new(EaseCompact.Type.BounceDec));
+
+#else
 
         /// <summary>Applies sinusoidal acceleration as a modifier to an existing easing function.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1009,6 +1106,8 @@ namespace Omochaya
         /// <summary>Applies bouncing deceleration as a modifier to an existing easing function.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Ease.DirectImpl<E, EaseFast.BounceImpl> BounceDec<E>(this E prev) where E : struct, IEase => new(prev, default);
+
+#endif
 
         // 〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜〜
         // utils

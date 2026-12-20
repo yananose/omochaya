@@ -351,7 +351,6 @@ namespace Omochaya
 
             // properties
 
-            /// <summary></summary>
             internal Task Raw
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]

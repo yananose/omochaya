@@ -41,7 +41,7 @@ namespace OmochayaTests
             public void SetCurrent(Rect current) => this.box.Value = current;
         }
 
-        readonly struct SkipTimeSource : StoryTween.ITimeSource
+        readonly struct SkipTimeSource : ITimeSource
         {
             public double TimeAsDouble => 0.0;
             public double DeltaTime => 0.016;
@@ -342,8 +342,8 @@ namespace OmochayaTests
             var updater = new BoxUpdater(box);
             var start = 0.0;
 
-            var stepper = new StoryTween.Stepper<SkipTimeSource>(5.0f, ref start);
-            var isBusy = stepper.Step(updater, StoryTween.Ease.None);
+            var stepper = new Stepper<SkipTimeSource>(5.0f, start);
+            var isBusy = stepper.Step(ref updater, StoryTween.Ease.None);
 
             Assert.IsFalse(isBusy, "IsSkipがtrueの場合はintervalが1秒を超えていても1回で完了(false)するべき");
             Assert.AreEqual(1.0f, box.Value, "完了時に終点値(1f)が更新されているべき");
@@ -709,7 +709,7 @@ namespace OmochayaTests
             Assert.AreEqual(6f, remapped.Calc(1f), 0.0001f);
 
             // 3. 始点と終点が同じ場合の Fix() はエラーログを出しつつ NaN にならないこと
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
             LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(".*"));
 #endif
             var degenerateFix = StoryTween.Ease.FromTo(5f, 5f).Fix();

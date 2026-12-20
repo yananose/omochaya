@@ -220,7 +220,7 @@ namespace Omochaya
         public static Mover.Plan<C, Mapper, float> By<C>(this C self, float p) where C : struct, Mover.ICarrier<float> => new(self, true, default, p);
 
         /// <summary>Immediately sets the target <see cref="float"/> value.</summary>
-        public static void Set<C>(this C self, float p, XY _ = default) where C : struct, Mover.ICarrier<float> => To(self, p).SetEnd();
+        public static void Set<C>(this C self, float p) where C : struct, Mover.ICarrier<float> => To(self, p).SetEnd();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -978,11 +978,14 @@ namespace Omochaya
     {
         /// <summary>Creates a zero-allocation tween plan to interpolate the value towards an absolute target.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Plan<C, Mapper, Quaternion> To<C>(this C self, Quaternion p) where C : struct, Mover.ICarrier<Quaternion> => new(self, false, default, p);
+        public static Mover.Plan<C, Mapper, Quaternion> To<C>(this C self, in Quaternion p) where C : struct, Mover.ICarrier<Quaternion> => new(self, false, default, p);
 
         /// <summary>Creates a zero-allocation tween plan to interpolate the value by a relative delta amount.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Mover.Plan<C, Mapper, Quaternion> By<C>(this C self, Quaternion p) where C : struct, Mover.ICarrier<Quaternion> => new(self, true, default, p);
+        public static Mover.Plan<C, Mapper, Quaternion> By<C>(this C self, in Quaternion p) where C : struct, Mover.ICarrier<Quaternion> => new(self, true, default, p);
+
+        /// <summary>Immediately sets the target value.</summary>
+        public static void Set<C>(this C self, in Quaternion p) where C : struct, Mover.ICarrier<Quaternion> => To(self, p).SetEnd();
 
         /// <summary>Don't touch! Only for system.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

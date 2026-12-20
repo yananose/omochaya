@@ -102,7 +102,7 @@ namespace OmochayaTests
             AssertIsTrue(count == 0, string.Format("[アロケーションが発生していないこと] {0}", count));
         }
 
-#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG && !OMOCHAYA_FULL_TUNE
         [Conditional("DUMMY")] static void AssertIsTrue(bool condition, string message) { }
 #else
 #if OMOCHAYA_FULL_TUNE || OMOCHAYA_NO_DEBUG

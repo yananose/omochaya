@@ -281,7 +281,7 @@ namespace OmochayaTests
             task.SetOwner(this.owner);
 
             Utils.ExpectError(Messages.Exceptions.CannotOperateInvalidTask);
-            Utils.ExpectException(Messages.Exceptions.CannotOperateInvalidTask);
+            Utils.ExpectError(Messages.Exceptions.CannotOperateInvalidTask);
             task.Start(this.owner);
 
             caller.Stop();

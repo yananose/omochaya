@@ -279,7 +279,7 @@ ShouldCancel(=IsCanceled) が成立しているタスクに到達した際の挙
             ref var info = ref pool.UnsafeGet(index);
             if (!info.IsTop && info.Owner is not null)
             {
-                Dev.LogException(Messages.Exceptions.CannotChangeOwnerWhileAwaiting);
+                Dev.LogError(Messages.Exceptions.CannotChangeOwnerWhileAwaiting);
                 return;
             }
 
@@ -710,7 +710,7 @@ loopBreak.Check(topInfo);
             HasValidResult = false; // クリア（このタスクの結果を見る時のゴミをなくす。なのでタスク内で Start した場合は必ずここまで通す必要がある！）
             if (!task.IsValid)
             {
-                Dev.LogException(Messages.Exceptions.CannotOperateInvalidTask);
+                Dev.LogError(Messages.Exceptions.CannotOperateInvalidTask);
                 return false;
             }
 

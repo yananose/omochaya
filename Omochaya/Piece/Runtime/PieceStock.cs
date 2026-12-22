@@ -117,9 +117,20 @@ namespace Omochaya
                 protected override T Create()
                 {
                     var item = new T();
-                    var real = Unsafe.As<IExistable>(item);
-                    if (real.Age == 0) { real.Age = 1; }
+                    Unsafe.As<IExistable>(item).Age = 0;
                     return item;
+                }
+
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
+                protected override void OnRentCore(T item)
+                {
+                    base.OnRentCore(item);
+                    // Dev.Assert(typeof(IExistable).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
+                    var real = Unsafe.As<IExistable>(item);
+                    Dev.Assert(real.Age <= 0);
+                    var age = unchecked(1 - real.Age);
+                    if (age <= 0) { age = 1; }
+                    real.Age = age;
                 }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -127,8 +138,7 @@ namespace Omochaya
                 {
                     var item = RentInternal();
                     // Dev.Assert(typeof(IExistable).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
-                    var real = Unsafe.As<IExistable>(item);
-                    age = real.Age;
+                    age = Unsafe.As<IExistable>(item).Age;
                     return item;
                 }
 
@@ -137,7 +147,8 @@ namespace Omochaya
                 {
                     // Dev.Assert(typeof(IExistable).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
                     var real = Unsafe.As<IExistable>(item);
-                    if (++real.Age == 0) { real.Age = 1; }
+                    Dev.Assert(0 < real.Age);
+                    real.Age = -real.Age;
                     base.ReturnCore(item);
                 }
             }
@@ -207,7 +218,7 @@ namespace Omochaya
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            protected void OnRentCore(T item)
+            protected virtual void OnRentCore(T item)
             {
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 OnRentForDebug();

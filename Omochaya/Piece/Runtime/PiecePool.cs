@@ -158,21 +158,28 @@ namespace Omochaya
 
         /// <summary>Forcibly advances the generation age of the metadata at the raw index without validation.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void UnsafeReborn<M, V>(this PoolBase<M, V> self, int index)
+        public static Id UnsafeReborn<M, V>(this PoolBase<M, V> self, int index)
             where M : struct, IPoolMeta
         {
             ref var meta = ref self.UnsafeGetMeta(index);
             var age = meta.Age;
-            if (++age == 0) { age = 1; }
+            Dev.Assert(0 < age);
+            if (unchecked(++age) <= 0) { age = 1; }
             meta.Age = age;
+            return new(index, age);
         }
 
         /// <summary>Advances the generation age of the metadata associated with the specified identifier.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Reborn<M, V>(this PoolBase<M, V> self, Id id)
+        public static Id Reborn<M, V>(this PoolBase<M, V> self, Id id)
             where M : struct, IPoolMeta
         {
-            if (self.IsValid(id)) { self.UnsafeReborn(id.Index); }
+            if (!self.IsValid(id)) { return default; }
+            ref var meta = ref self.UnsafeGetMeta(id.Index);
+            var age = meta.Age;
+            if (unchecked(++age) <= 0) { age = 1; }
+            meta.Age = age;
+            return new(id.Index, age);
         }
 
         /// <summary>Retrieves the current identifier for the raw index using its active generation age.</summary>
@@ -367,7 +374,9 @@ namespace Omochaya
 
             /// <summary>Releases the slot at the raw index back to the pool without identifier validation.</summary>
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public virtual void UnsafeFree(int index)
+            public virtual void UnsafeFree(int index) => UnsafeFreeInternal(index);
+
+            internal virtual void UnsafeFreeInternal(int index)
             {
                 UnsafeFreeOnly(index);
                 if (this.array == null) { this.origin.Value = default; }
@@ -416,15 +425,24 @@ namespace Omochaya
             {
                 var index = base.Alloc();
                 ref var meta = ref this.UnsafeGetSlot(index).Meta;
-                if (meta.Age == 0) { meta.Age = 1; }
-                return new(index, meta.Age);
+                var age = unchecked(1 - meta.Age);
+                if (age < 0) { age = 1; }
+                meta.Age = age;
+                return new(index, age);
             }
 
             /// <summary>Safely releases the slot associated with the specified identifier back to the pool.</summary>
             // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
             public void Free(Id id)
             {
-                if (IsValid(id)) { UnsafeFree(id.Index); }
+                if (IsValid(id)) { UnsafeFreeInternal(id.Index); }
+            }
+
+            /// <summary>Releases the slot at the raw index back to the pool without identifier validation.</summary>
+            public override void UnsafeFree(int index)
+            {
+                Dev.Assert(0 < UnsafeGetSlot(index).Meta.Age);
+                UnsafeFreeInternal(index);
             }
 
             /// <summary>Don't touch! Only for system.</summary>
@@ -433,9 +451,7 @@ namespace Omochaya
             {
                 base.UnsafeFreeOnly(index);
                 ref var meta = ref this.UnsafeGetSlot(index).Meta;
-                var age = meta.Age;
-                if (++age == 0) { age = 1; }
-                meta.Age = age;
+                meta.Age = -meta.Age;
             }
 
             /// <summary>Determines whether the specified identifier is valid within the underlying slot array.</summary>
@@ -468,8 +484,40 @@ namespace Omochaya
             public ref V Get(Id id)
             {
                 Dev.RuntimeAssert(IsValid(id));
-                return ref UnsafeGet(id.Index);
+                return ref UnsafeGetInternal(id.Index);
             }
+
+            /// <summary>Gets a direct reference to the element at the raw index without identifier validation.</summary>
+            /// <remarks>
+            /// <b>WARNING: Reference Invalidation Risk</b><br/>
+            /// Do not hold the returned <c>ref T</c> in a local variable across calls to <c>Alloc()</c> on the same pool.<br/>
+            /// If the pool expands (resizes) its internal array, the held reference will point to invalid memory, leading to critical bugs or data loss.<br/>
+            /// <br/>
+            /// <i>Note: <c>UnsafeGet()</c> is highly optimized and lightweight. Always re-fetch the reference after any operation that might allocate.</i>
+            /// </remarks>
+            /// <example>
+            /// <code>
+            /// // ❌ BAD:
+            /// ref var item = ref pool.UnsafeGet(index);
+            /// pool.Alloc(); // Expansion might invalidate 'item'!
+            /// item.Value = 10;
+            /// 
+            /// // ⭕ GOOD:
+            /// pool.UnsafeGet(index).Value = 10;
+            /// pool.Alloc();
+            /// pool.UnsafeGet(index).Value = 20;
+            /// </code>
+            /// </example>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            public new ref V UnsafeGet(int index)
+            {
+                Dev.Assert(0 < UnsafeGetSlot(index).Meta.Age);
+                return ref UnsafeGetInternal(index);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            internal ref V UnsafeGetInternal(int index)
+                => ref base.UnsafeGet(index);
         }
 
         /// <summary>Don't touch! Only for system.（継承しないでください）</summary>
@@ -500,11 +548,10 @@ namespace Omochaya
                 if (copy) { this.array[0] = this.origin; this.origin = default; }
             }
 
-            /// <summary>Releases the slot at the raw index without validation, resetting its hot and cool data.</summary>
-            // [MethodImpl(MethodImplOptions.AggressiveInlining)] // コンパイラに任せる
-            public override void UnsafeFree(int index)
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            internal override void UnsafeFreeInternal(int index)
             {
-                base.UnsafeFree(index);
+                base.UnsafeFreeInternal(index);
                 if (this.array == null) { this.origin = default; }
                 else { this.array[index] = default; }
             }
@@ -534,7 +581,7 @@ namespace Omochaya
             public new ref HOT Get(Id id)
             {
                 Dev.RuntimeAssert(IsValid(id));
-                return ref UnsafeGet(id.Index);
+                return ref UnsafeGetInternal(id.Index);
             }
 
             /// <summary>Gets a direct reference to the hot data associated at the raw index without identifier validation.</summary>
@@ -560,6 +607,13 @@ namespace Omochaya
             /// </example>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
             public new ref HOT UnsafeGet(int index)
+            {
+                Dev.Assert(0 < UnsafeGetSlot(index).Meta.Age);
+                return ref UnsafeGetInternal(index);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            internal new ref HOT UnsafeGetInternal(int index)
             {
                 if (this.array == null) { return ref this.origin; }
                 else { return ref this.array[index]; }
@@ -612,6 +666,10 @@ namespace Omochaya
             /// </example>
             [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
             public ref COOL UnsafeGet2(int index) => ref base.UnsafeGet(index);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
+            internal ref COOL UnsafeGet2Internal(int index)
+                => ref base.UnsafeGetInternal(index);
 
 // ↑↑↑↑↑↑ ここまでジェネリクスによるコードブロート対象 ↑↑↑↑↑↑
 

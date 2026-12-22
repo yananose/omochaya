@@ -165,7 +165,7 @@ namespace Omochaya
             public readonly bool IsValid
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)] // サイズが小さい
-                get => this.Age != 0;
+                get => 0 < this.Age;
             }
 
             // methods
@@ -768,16 +768,16 @@ namespace Omochaya
                 public Id AllocAndEnsure()
                 {
                     var id = Alloc();
-                    ref var item = ref UnsafeGet(id.Index);
+                    ref var item = ref UnsafeGetInternal(id.Index);
                     if (item is null) { item = new(); } // Unity Object は扱えないはずだけど一応偽装nullは見ないように。
                     return id;
                 }
 
                 // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                public override void UnsafeFree(int index)
+                internal override void UnsafeFreeInternal(int index)
                 {
-                    Cleaner<T>.Clean(UnsafeGet(index));
+                    Cleaner<T>.Clean(UnsafeGetInternal(index));
                     UnsafeFreeOnly(index);
                 }
 

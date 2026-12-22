@@ -143,12 +143,23 @@ namespace Omochaya
                 }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                protected override void ReturnCore(T item)
+                protected override void ReturnInternal(T item)
                 {
+                    AssertCanReturn(item);
                     // Dev.Assert(typeof(IExistable).IsAssignableFrom(typeof(T))); // 明らかなのでチェックしない
                     var real = Unsafe.As<IExistable>(item);
-                    Dev.Assert(0 < real.Age);
-                    real.Age = -real.Age;
+                    var age = real.Age;
+                    Dev.Assert(0 < age, Messages.Exceptions.DoubleReturn);
+                    real.Age = -age; // Reset 内での自己解放を阻止
+                    if (IsResettable)
+                    {
+                        Unsafe.As<IResettable>(item).Reset();
+                        Dev.Assert(real.Age == -age, Messages.Exceptions.AgeModifiedInReset);
+                        real.Age = -age;
+                    }
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
+                    OnReturnForDebug();
+#endif
                     base.ReturnCore(item);
                 }
             }
@@ -161,7 +172,7 @@ namespace Omochaya
 #endif
             where T : class
         {
-            static readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
+            protected static readonly bool IsResettable = typeof(IResettable).IsAssignableFrom(typeof(T));
             public static readonly bool IsStockable = typeof(IStockable<T>).IsAssignableFrom(typeof(T));
 
             // fields
@@ -194,20 +205,23 @@ namespace Omochaya
             {
                 if (this.node == null)
                 {
-                    item = default;
+                    item = null;
                     return false;
                 }
                 Dev.Assert(IsStockable);
                 var node = Unsafe.As<IStockable<T>>(this.node);
                 var next = node.Next;
-                node.Next = default;
+                node.Next = null;
                 item = this.node;
-                this.node = next;
+                this.node = object.ReferenceEquals(this.node, next) ? null : next;
                 return true;
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            protected void ClearInternal() => this.node = null;
+            protected void ClearInternal()
+            {
+                while (TryPop(out _)) { }
+            }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             protected T RentInternal()
@@ -227,17 +241,26 @@ namespace Omochaya
 
             protected abstract T Create();
 
+#if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            protected void ReturnInternal(T item)
+            protected void AssertCanReturn(T item)
             {
                 Dev.Assert(IsStockable);
                 var node = Unsafe.As<IStockable<T>>(item);
-                Dev.Assert(node != null && node.Next == null && this.node != node, Messages.Exceptions.DoubleReturn);
+                Dev.Assert(node != null && node.Next == null, Messages.Exceptions.DoubleReturn);
+            }
+#else
+            [System.Diagnostics.Conditional("DUMMY")] protected void AssertCanReturn(T item) {}
+#endif
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            protected virtual void ReturnInternal(T item)
+            {
+                AssertCanReturn(item);
+                if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); }
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 OnReturnForDebug();
 #endif
-                if (IsResettable) { Unsafe.As<IResettable>(item).Reset(); }
                 ReturnCore(item);
             }
 
@@ -245,7 +268,7 @@ namespace Omochaya
             protected virtual void ReturnCore(T item)
             {
                 var node = Unsafe.As<IStockable<T>>(item);
-                node.Next = this.node;
+                node.Next = this.node ?? item;
                 this.node = item;
             }
 

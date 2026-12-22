@@ -24,6 +24,7 @@ namespace Omochaya.HiddenPiece
         {
             internal const string NotStockable = "{0} は IStockable を実装していません";
             internal const string DoubleReturn = "二重返却または不正なReturnです";
+            internal const string AgeModifiedInReset = "Reset() 内で Age を変更しないでください";
         }
 
         // ------------------------------------------------------------------------
@@ -69,6 +70,7 @@ namespace Omochaya.HiddenPiece
         {
             internal const string NotStockable = "{0} does not implement IStockable.";
             internal const string DoubleReturn = "Double return or invalid Return detected.";
+            internal const string AgeModifiedInReset = "Do not modify Age inside Reset().";
         }
 
         // ------------------------------------------------------------------------

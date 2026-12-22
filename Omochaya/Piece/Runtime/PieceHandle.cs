@@ -215,7 +215,7 @@ namespace Omochaya
                 public int Age { get; set; }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                public bool IsValid(Id id) => id.Age == this.Age;
+                public bool IsValid(Id id) => id.IsValid && id.Age == this.Age;
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 [UnityEngine.Scripting.Preserve] public static Type GetOriginType() => typeof(T);
@@ -773,11 +773,14 @@ namespace Omochaya
                     return id;
                 }
 
-                // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+                // BodyPoolの解放時の挙動を Age無効化 -> cleanあり -> defaultクリアなし に統一
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 internal override void UnsafeFreeInternal(int index)
                 {
-                    Cleaner<T>.Clean(UnsafeGetInternal(index));
+                    ref var slot = ref this.UnsafeGetSlot(index);
+                    slot.Meta.Age = -slot.Meta.Age;
+                    var item = slot.Value;
+                    Cleaner<T>.Clean(item);
                     UnsafeFreeOnly(index);
                 }
 
@@ -818,13 +821,15 @@ namespace Omochaya
                     return index;
                 }
 
-                // BodyPoolの開場時の挙動を cleanあり、defaultクリアなし に統一
+                // BodyPoolの解放時の挙動を cleanあり、defaultクリアなし に統一
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                public override void UnsafeFree(int index)
+                internal override void UnsafeFreeInternal(int index)
                 {
-                    Cleaner<T>.Clean(UnsafeGet(index));
+                    var item = this.UnsafeGetSlot(index).Value;
+                    Cleaner<T>.Clean(item);
                     UnsafeFreeOnly(index);
                 }
+
 
 #if (OMOCHAYA_DEBUG || UNITY_EDITOR) && !OMOCHAYA_NO_DEBUG
                 /// <summary>Don't touch! Only for system.</summary>

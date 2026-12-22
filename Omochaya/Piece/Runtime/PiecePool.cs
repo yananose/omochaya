@@ -325,7 +325,7 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            protected virtual void UnsafeFreeOnly(int index)
+            protected void UnsafeFreeOnly(int index)
             {
                 if (this.nextFree == null) { Dev.Assert(index == 0); }
                 else { this.nextFree[index] = this.freeHead; }
@@ -425,8 +425,9 @@ namespace Omochaya
             {
                 var index = base.Alloc();
                 ref var meta = ref this.UnsafeGetSlot(index).Meta;
+                Dev.Assert(meta.Age <= 0);
                 var age = unchecked(1 - meta.Age);
-                if (age < 0) { age = 1; }
+                if (age <= 0) { age = 1; }
                 meta.Age = age;
                 return new(index, age);
             }
@@ -447,11 +448,12 @@ namespace Omochaya
 
             /// <summary>Don't touch! Only for system.</summary>
             [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-            protected override void UnsafeFreeOnly(int index)
+            internal override void UnsafeFreeInternal(int index)
             {
-                base.UnsafeFreeOnly(index);
-                ref var meta = ref this.UnsafeGetSlot(index).Meta;
-                meta.Age = -meta.Age;
+                ref var slot = ref this.UnsafeGetSlot(index);
+                slot.Meta.Age = -slot.Meta.Age;
+                slot.Value = default;
+                UnsafeFreeOnly(index);
             }
 
             /// <summary>Determines whether the specified identifier is valid within the underlying slot array.</summary>
